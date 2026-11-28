@@ -69,3 +69,29 @@ test('pointInPolygon: 오목 다각형(ㄱ자) 안쪽 빈 곳은 밖', need(geo,
   assert.equal(G.pointInPolygon({ lat: 35.505, lng: 129.33 }, L), true);
   assert.equal(G.pointInPolygon({ lat: 35.52, lng: 129.33 }, L), false);
 });
+
+// (보조, 번호 없음) 승인된 추가 테스트 — 반환 범위와 링 꼭짓점 수
+test('bearingDeg 반환은 항상 [0, 360)', need(geo, 'bearingDeg', 'destination'), () => {
+  const o = { lat: 35.54, lng: 129.31 };
+  for (let b = 0; b < 360; b += 15) {
+    const v = G.bearingDeg(o, G.destination(o, b, 3));
+    assert.ok(v >= 0 && v < 360, `bearing ${b} → ${v}`);
+  }
+  const w = G.bearingDeg(o, { lat: 35.54001, lng: 129.30 }); // 거의 정서(약 270°), 음수가 아니어야 함
+  assert.ok(w >= 0 && w < 360, `${w}`);
+});
+
+test('pointInPolygon: destination으로 만든 16각형 링(r=1km) 안쪽 점은 true, 밖은 false', need(geo, 'pointInPolygon', 'destination'), () => {
+  const c = { lat: 35.54, lng: 129.31 };
+  const ring = Array.from({ length: 16 }, (_, i) => G.destination(c, (360 / 16) * i, 1));
+  assert.equal(G.pointInPolygon(c, ring), true);
+  assert.equal(G.pointInPolygon(G.destination(c, 37, 0.5), ring), true);
+  assert.equal(G.pointInPolygon(G.destination(c, 37, 1.5), ring), false);
+});
+
+test('pointInPolygon: 꼭짓점 1~2개 링은 false', need(geo, 'pointInPolygon'), () => {
+  const p = { lat: 35.5, lng: 129.3 };
+  assert.equal(G.pointInPolygon(p, [p]), false);
+  assert.equal(G.pointInPolygon(p, [p, { lat: 35.51, lng: 129.31 }]), false);
+  assert.equal(G.pointInPolygon(p, []), false);
+});
