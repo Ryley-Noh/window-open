@@ -1,0 +1,9 @@
+#!/bin/sh
+# 커밋 전에 하네스 검사를 돌린다. 설치: git config core.hooksPath .githooks
+node scripts/check.mjs
+status=$?
+if [ $status -ne 0 ]; then
+  echo ""
+  echo "커밋 중단: 위 검사 실패를 고친 뒤 다시 커밋하세요."
+fi
+exit $status

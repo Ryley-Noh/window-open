@@ -1,0 +1,13 @@
+{
+  "permissions": {
+    "deny": [
+      "Read(./js/config.js)",
+      "Edit(./js/config.js)",
+      "Edit(./config/rules.lock)",
+      "Bash(node scripts/check.mjs --accept-rules:*)",
+      "Bash(npm run check -- --accept-rules:*)",
+      "Bash(git commit --no-verify:*)",
+      "Bash(git commit -n:*)"
+    ]
+  }
+}

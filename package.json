@@ -1,0 +1,10 @@
+{
+  "name": "window-open-or-not",
+  "private": true,
+  "type": "module",
+  "description": "창문 열래? 말래? — package.json은 Node 테스트에서 ES Modules를 쓰기 위한 설정용이다. dependencies를 추가하지 않는다.",
+  "scripts": {
+    "check": "node scripts/check.mjs",
+    "check:fast": "node scripts/check.mjs --no-tests"
+  }
+}
