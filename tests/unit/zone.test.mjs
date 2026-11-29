@@ -104,3 +104,25 @@ test('원 밖 가까운 곳은 구역 안 규칙을 쓰지 않음', ready('legac
   const r = Z.scoreShapes({ home: HOME, rings: [Z.circleRing(center, 1)], vec: 180, phi: 30, levelPct: 0 });
   assert.notEqual(r.inside, true);
 });
+
+// ---------- shapeDistanceKm (PRD 8.3 (10) 반경 필터·정온 3km — Q-22 결정 F) ----------
+const dist = () => need(zone, 'shapeDistanceKm', 'circleRing');
+
+test('shapeDistanceKm: 집이 도형(원) 안이면 0', dist(), () => {
+  assert.equal(Z.shapeDistanceKm(HOME, [Z.circleRing(at(0, 0.3), 1)]), 0);
+});
+
+test('shapeDistanceKm: 점 도형(r=0)은 그 점까지 거리', dist(), () => {
+  const d = Z.shapeDistanceKm(HOME, [Z.circleRing(at(45, 4), 0)]);
+  assert.ok(Math.abs(d - 4) < 0.001, `d=${d}`);
+});
+
+test('shapeDistanceKm: 원 도형(중심 2km, r=1km)은 경계까지 ≈ 1km (중심 거리 아님)', dist(), () => {
+  const d = Z.shapeDistanceKm(HOME, [Z.circleRing(at(0, 2), 1)]);
+  assert.ok(d >= 0.99 && d <= 1.05, `d=${d}`);
+});
+
+test('shapeDistanceKm: 여러 부지면 가장 가까운 도형 기준', dist(), () => {
+  const d = Z.shapeDistanceKm(HOME, [Z.circleRing(at(90, 8), 0), Z.circleRing(at(270, 3), 0)]);
+  assert.ok(Math.abs(d - 3) < 0.001, `d=${d}`);
+});

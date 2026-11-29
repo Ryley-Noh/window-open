@@ -2,6 +2,9 @@
 // φ는 이 파일에서만 계산한다(PRD 12.3). halfAngle(v0.6 분해)은 F-07 4단계에서 추가한다.
 // v0.4 숫자는 PRD가 고정한 규칙이라 상수로 둔다(사용자 승인 A안). 보정 대상(v0.6)은 cfg 인자로 받는다.
 
+// PRD 8.3 (6)·(7) 정온 기준 (가정) — WSD < 0.5 m/s면 방향 판정 불가. 판정 종합(grade.js)·halfAngle이 같이 쓴다
+export const CALM_WSD = 0.5;
+
 // PRD 8.3 (6) v0.4 허용각 표 (가정)
 const WS_STRONG = 3;      // PRD 8.3 (6) (가정) WSD ≥ 3 m/s
 const WS_MODERATE = 1;    // PRD 8.3 (6) (가정) 1 ≤ WSD < 3 m/s

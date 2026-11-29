@@ -2,7 +2,7 @@
 // 규칙은 rules.js의 scoreFacility·levelScore를 그대로 호출한다(복제 금지, PRD 12.3).
 // φ는 인자로 받기만 한다. 정온(WSD < 0.5 m/s) 처리는 호출부(판정 종합)에서 먼저 한다.
 import { haversineKm, bearingDeg, angleDiff, interpolate, destination, pointInPolygon } from './geo.js';
-import { scoreFacility, levelScore } from './rules.js';
+import { scoreFacility } from './rules.js';
 
 const CIRCLE_VERTICES = 16;  // PRD 8.3 (10) (가정) 원 → 16각형 링
 const SAMPLE_STEP_KM = 0.5;  // PRD 8.3 (10) (가정) 경계 대표점 간격 0.5km
@@ -25,17 +25,29 @@ export function sampleRing(ring, stepKm = SAMPLE_STEP_KM) {
   return pts;
 }
 
+// PRD 8.3 (10) 집이 도형(꼭짓점 3개 이상 — 원의 16각형 링 포함) 안에 있는지
+function isInside(home, rings) {
+  return rings.some((ring) => ring.length >= 3 && pointInPolygon(home, ring));
+}
+
+// PRD 8.3 (10) 도형까지의 최단거리 [km] — 반경 필터·정온 규칙 "3km 이내"가 같이 쓴다(Q-22 결정 F)
+// 집이 도형 안이면 0, 아니면 경계 대표점(sampleRing)까지의 최단 거리
+export function shapeDistanceKm(home, rings) {
+  if (isInside(home, rings)) return 0;
+  let min = Infinity;
+  for (const ring of rings) {
+    for (const p of sampleRing(ring)) min = Math.min(min, haversineKm(p, home));
+  }
+  return min;
+}
+
 // PRD 8.3 (10) 도형 사업장 점수 = 모든 링·모든 대표점의 scoreFacility 결과 중 최댓값 (규칙 변경 없음)
-// (v0.7 Q-14, v0.8.1 권장안 ②) 집이 도형(꼭짓점 3개 이상 — 원의 16각형 링 포함) 안이면
-// 풍향과 무관하게 일치 3 + 거리 3 + 배출 수준. 정온 우선은 호출부에서 처리한다
+// (v0.7 Q-14, v0.8.1 권장안 ②) 집이 도형 안이면 풍향과 무관하게 일치 + 최근접 거리 + 배출 수준.
+// 점수는 scoreFacility(거리 0, Δ 0)로 구해 rules.js 한 곳에서만 정한다(Q-22 결정 E). 정온 우선은 호출부에서 처리한다
 // 같은 점수의 대표점이 여럿이면 처음 최댓값에 도달한 점을 돌려준다(스케치 그대로, 승인됨)
 export function scoreShapes({ home, rings, vec, phi, levelPct }) {
-  for (const ring of rings) {
-    if (ring.length >= 3 && pointInPolygon(home, ring)) {
-      const level = levelScore(levelPct);
-      return { align: 3, dist: 3, level, total: 6 + level, excluded: false,
-               inside: true, point: home, phi };
-    }
+  if (isInside(home, rings)) {
+    return { ...scoreFacility({ distanceKm: 0, deltaDeg: 0, phi, levelPct }), inside: true, point: home };
   }
   // PRD 8.3 (3) 풍하 방향 D = (VEC + 180) mod 360
   const downwind = (vec + 180) % 360;

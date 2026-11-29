@@ -172,10 +172,58 @@ test('불변: W-0·W-1이면 "열어도"가 절대 나오지 않고, W-4일 때�
 
 // ---------- 판정 종합 (함수 이름이 PRD에 없음 — 만들 때 이름을 정하고 실제 테스트로 바꾼다) ----------
 const todo = (name) => test(name, { todo: '판정 종합 함수(T = max(S) + 지역 가산 → 등급·reasonKey) 이름 확정 후 작성' }, () => {});
-todo('T10 사업장 2곳 S=5, S=6 / 대기정체 매우높음 → 6+2 = 8 → 높음 (합산 아님)');
-todo('T18 d=2km, Δ=150°, WSD=3, 대기정체 매우높음 → 관문 제외 0 + 2 = 2 → 낮음');
 todo('T15(점수) 측정소 SO₂ 매우나쁨 → 지역 가산 +1');
-todo('T26 위치 미확인 사업장 1곳 → 판정 제외, T 불변, "위치 미확인 1곳 제외"');
 todo('T27(정온) 집이 구역 안 + WSD=0.3 → 정온 규칙 우선 S=0');
 todo('reasonKey 결정: 사업장 0곳 → noFacility / 정온+3km+정체 높음 → calmStagnant / 정온 → calm / 그 외 default');
 todo('등급 경계: T=6 높음, T=5 보통, T=3 보통, T=2 낮음');
+
+// ---------- 판정 종합 judge (PRD Q-22) ----------
+const RL = (await load('js/core/rules.js')).mod || {};
+const Z = (await load('js/core/zone.js')).mod || {};
+const G = (await load('js/core/geo.js')).mod || {};
+const J = need(gradeMod, 'judge');
+
+const HOME = { lat: 35.54, lng: 129.31 };
+// VEC=0(북풍)이면 D=180. 집에서 방위 Δ, 거리 d인 점 사업장 → 풍향 일치도 Δ
+const pointFac = (id, dKm, deltaDeg, levelPct) =>
+  ({ id, name: id, rings: [Z.circleRing(G.destination(HOME, deltaDeg, dKm), 0)], levelPct });
+const judge = (o) => GR.judge({ home: HOME, station: OK, stagnation: 25, radiusKm: 10, ...o });
+
+test('T6(판정) WSD=0.3, d=2km, 대기정체 75 → 정온 규칙 → 보통 / calmStagnant', J, () => {
+  const r = judge({ facilities: [pointFac('A', 2, 10, 20)], wind: { vec: 0, wsd: 0.3 }, phi: null, stagnation: 75 });
+  assert.equal(r.calm, true);
+  assert.equal(r.grade, '보통');
+  assert.equal(r.reasonKey, 'calmStagnant');
+  assert.ok(r.top.every((f) => f.total === 0), '정온 → 모든 S = 0');
+  assert.equal(r.total, 1); // 결정 A: 가산만(대기정체 높음 +1)
+});
+
+test('T10 사업장 2곳 S=5, S=6 / 대기정체 매우높음 → 6+2 = 8 → 높음 (합산 아님)', J, () => {
+  const r = judge({
+    facilities: [pointFac('S5', 5, 20, 10), pointFac('S6', 2, 10, 20)], // 3+2+0=5, 3+3+0=6
+    wind: { vec: 0, wsd: 3 }, phi: RL.legacyHalfAngle(3), stagnation: 100,
+  });
+  assert.deepEqual(r.top.map((f) => [f.id, f.total]), [['S6', 6], ['S5', 5]]);
+  assert.equal(r.total, 8);
+  assert.equal(r.grade, '높음');
+  assert.equal(r.reasonKey, 'default');
+});
+
+test('T18 d=2km, Δ=150°, WSD=3, 대기정체 매우높음 → 관문 제외 0 + 2 = 2 → 낮음', J, () => {
+  const r = judge({ facilities: [pointFac('A', 2, 150, 20)], wind: { vec: 0, wsd: 3 }, phi: RL.legacyHalfAngle(3), stagnation: 100 });
+  assert.equal(r.top[0].excluded, true);
+  assert.equal(r.total, 2);
+  assert.equal(r.grade, '낮음');
+  assert.equal(r.reasonKey, 'default'); // 반경 안에 사업장이 있으므로 noFacility 아님
+});
+
+test('T26 위치 미확인 사업장 1곳 → 판정 제외, T 불변, 미확인 1곳', J, () => {
+  const wind = { vec: 0, wsd: 3 }, phi = RL.legacyHalfAngle(3);
+  const located = pointFac('A', 2, 10, 20); // T2 입력 → 6
+  const base = judge({ facilities: [located], wind, phi });
+  const r = judge({ facilities: [located, { id: 'U', name: 'U', rings: null, levelPct: 80 }], wind, phi });
+  assert.equal(r.unlocated, 1);
+  assert.equal(r.total, base.total);
+  assert.equal(r.total, 6);
+  assert.ok(!r.top.some((f) => f.id === 'U'));
+});
