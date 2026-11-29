@@ -36,10 +36,12 @@
 |---|---|---|---|
 | 요청 URL | `.../1360000/VilageFcstInfoService_2.0/getUltraSrtNcst` | 📄 | S13, S14 |
 | 요청 파라미터 | `serviceKey`, `pageNo`, `numOfRows`, `dataType`, `base_date`, `base_time`, `nx`, `ny` | 📄 | S13, S14 |
-| 응답 경로·값 | `category` = `VEC`·`WSD`의 `obsrValue` | 📄 | S14, S15. 레코드 배열 경로·값 형식(문자열/숫자)은 **호출로 확인** |
+| 응답 경로·값 | `response.body.items.item[]`의 `category` = `VEC`·`WSD`인 행의 `obsrValue` | ✅ | 2026-11-29 fixture. `obsrValue`는 **문자열**(`"329"`, `"2.3"`). 행 필드 `baseDate`("20261129")·`baseTime`("0800") 문자열, `nx`·`ny` 숫자 |
+| 결과 코드 | `response.header.resultCode` = `"00"` | ✅ | 2026-11-29 fixture |
+| 결측 표기 | — | ❓ | 결측일 때 `obsrValue` 값(큰 음수 등). 실시간 연결 때 기술문서로 확인 |
 | base_time 제공 시각 | 정시 발표, 직후 비어 있을 수 있음 | ❓ | 실제 호출로 몇 분 뒤 제공되는지 확인 |
 | 격자 변환 상수 | RE 6371.00877, GRID 5, SLAT1 30, SLAT2 60, OLON 126, OLAT 38, XO 43, YO 136 | 📄 | 활용가이드. 첨부 격자표로 울산 2곳 대조(V-9) |
-| fixture | `tests/fixtures/kma_ncst.sample.json` | ❓ | 저장 필요 |
+| fixture | `tests/fixtures/kma_ncst.sample.json` | ✅ | 2026-11-29 08:00 울산 남구(nx 102, ny 84) 8개 카테고리. 파서 `js/api/kmaNcst.js` |
 
 ## 3. 기상청 단기예보 — 초단기예보 하늘상태 (v0.6) — PRD 10.3.1
 
@@ -75,8 +77,21 @@
 | `getNearbyMsrstnList` | `tmX`, `tmY` | 측정소명·거리 (이름 ❓) | 요청 📄(S18), 응답 ❓ |
 | `getMsrstnList` | 시도 등 ❓ | 좌표(WGS84 여부 ❓) | ❓ |
 | `getMsrstnAcctoRltmMesureDnsty` | `stationName`, `dataTerm` | 항목별 값·**등급 필드와 코드값** ❓ | 요청 📄(S18), 응답 ❓ — **V-11 (W-1 입력, MVP 필수)** |
+| `getCtprvnRltmMesureDnsty` (시도별 실시간, ver 1.3) | `sidoName`, `returnType`, `numOfRows`, `pageNo`, `ver` | 아래 6.1 | ✅ 2026-11-29 (`scripts/save-fixtures.ps1`, fixture `airkorea_sido.sample.json`) |
 | 미세먼지 경보 / 오존 발생정보 | ❓ | 발령·해제 표시 ❓ | ❓ |
 | 1년 SO₂ 시간값 (검증용) | — | 시각 표기(1~24시 여부) ❓ | ❓ V-18 |
+
+### 6.1 시도별 실시간 응답 (2026-11-29 fixture, 울산 24곳)
+
+| 항목 | 값 | 상태 | 근거·비고 |
+|---|---|---|---|
+| 결과 코드 | `response.header.resultCode` = `"00"` | ✅ | |
+| 레코드 배열 | `response.body.items[]` (`item` 없이 바로 배열) | ✅ | 초단기실황(`items.item`)과 다름 |
+| 측정소명·측정 시각 | `stationName`(예: `"여천동(울산)"`), `dataTime`(`"2026-11-29 09:00"`) | ✅ | 이름 원문 그대로 |
+| 항목별 등급 | `pm10Grade`, `pm25Grade`, `o3Grade`, `no2Grade`, `so2Grade`, `coGrade` — 문자열 `"1"`~`"4"` | ✅ | fixture에는 "1"·"2"만 있음. 1 좋음 / 2 보통 / 3 나쁨 / 4 매우나쁨 → 파서 `js/api/airkorea.js` |
+| PM 등급의 기준 | `pm10Grade`·`pm25Grade` = 24시간 평균(`*Value24`) 기준, `pm10Grade1h`·`pm25Grade1h` = 1시간 값 기준 | ✅ | 웅촌면 PM2.5 1시간 20 → Grade1h "2", 24시간 12 → Grade "1". **이 서비스는 `*Grade`를 쓴다**(F-REAL 결정, 2026-11-29) |
+| 측정소 좌표 | 없음 | ✅ | 근접 측정소 자동 선택은 다음 카드 |
+| 등급 결측 표기 | — | ❓ | V-22. fixture 24곳 모두 값 있음. 빈칸·null·그 밖의 값은 null로 처리 |
 
 ## 7. 행정안전부 대기배출시설 인허가 (15154973) — PRD 10.2.1 (빌드 전용)
 
@@ -127,5 +142,5 @@
 
 | 항목 | 상태 | 비고 |
 |---|---|---|
-| PM10·PM2.5 항목별 등급 필드명·코드값 | ❓ | V-11. '확인됨' = 응답 있음 + 두 등급 모두 있음 |
+| PM10·PM2.5 항목별 등급 필드명·코드값 | ✅ | 6.1절(시도별 실시간, 2026-11-29). '확인됨' = 응답 있음 + 두 등급 모두 있음. 경보 응답은 ❓ |
 | 등급 결측 빈도 | ❓ | V-22. 며칠치 응답으로 확인 |

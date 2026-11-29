@@ -25,12 +25,22 @@
         <button type="submit" disabled>검색</button>
       </form>
       <p class="radius">반경 <strong>10km</strong></p>
-      <div class="examples" role="group" aria-label="시연용 예시 주소">
+      <!-- F-REAL 예시 위치(동 단위) — 저장된 실제 응답으로 계산 -->
+      <div class="examples" role="group" aria-label="예시 위치(저장된 실제 데이터)">
         <span class="examples-label">예시:</span>
-        <button type="button" data-demo="w4" aria-pressed="false">남구 삼산동</button>
-        <button type="button" data-demo="w0" aria-pressed="false">남구 신정동</button>
-        <button type="button" data-demo="high" aria-pressed="false">남구 야음장생포동</button>
+        <button type="button" data-example="yaeum" aria-pressed="false">남구 야음장생포동</button>
+        <button type="button" data-example="deoksin" aria-pressed="false">온산읍 덕신리</button>
+        <button type="button" data-example="eonyang" aria-pressed="false">언양읍</button>
       </div>
+      <!-- F-UI 가상 시나리오 — 실제 예시와 분리(F-REAL 결정 4) -->
+      <details class="scenarios">
+        <summary>시나리오 보기(가상 사업장 · 판정 설명용)</summary>
+        <div class="examples" role="group" aria-label="가상 시나리오">
+          <button type="button" data-demo="w4" aria-pressed="false">낮음·측정소 확인(W-4)</button>
+          <button type="button" data-demo="w0" aria-pressed="false">측정소 확인 불가(W-0)</button>
+          <button type="button" data-demo="high" aria-pressed="false">높음(W-2)</button>
+        </div>
+      </details>
       <p class="note">ⓘ 실시간 굴뚝 자료는 확정 전 참고용 자료입니다.</p>
     </section>
 
@@ -60,7 +70,7 @@
   <!-- PRD 9.5 면책·안내 문구 -->
   <footer class="disclaimer">
     <p>이 서비스는 공공데이터를 바탕으로 한 <strong>참고용 정보</strong>입니다. 창문 안내는 주변 굴뚝과 바람 방향으로 계산한 결과이며, 가까운 측정소의 공기 상태가 '나쁨' 이상이면 측정값을 우선해 안내합니다. 측정소 값을 확인하지 못하면 '창문 열어도 좋아요'라고 안내하지 않습니다. 건강 상태에 따른 판단은 하지 않습니다. 굴뚝 측정값은 굴뚝 출구의 배출농도이며 우리 동네 공기 중 농도가 아닙니다. 실시간 측정자료는 확정 절차를 거치지 않은 자료로 법적 증빙자료로 사용할 수 없습니다. 바람 방향 판정은 단순 계산이며 실제 오염물질 확산을 예측하지 않습니다. <strong>사업장 위치는 공개 인허가 자료 등을 바탕으로 한 대략적인 위치이며, 실제 굴뚝 위치와 다를 수 있습니다.</strong></p>
-    <p>지금 보이는 예시는 시연용 저장 데이터이며, 사업장 A·B·D와 단지 C는 가상 사업장입니다.</p>
+    <p>예시 위치는 저장해 둔 실제 응답(굴뚝 11/23, 바람·측정소 11/29)으로 계산하며, 바람은 울산 남구 격자 값 하나를 모든 예시에 씁니다. 예시 좌표는 동 단위 대표 위치입니다. '시나리오 보기'의 사업장 A·B·D와 단지 C는 가상 사업장입니다.</p>
   </footer>
 </body>
 </html>

@@ -125,13 +125,14 @@ export function judge({ facilities, home, wind, phi, stagnation, station, radius
   const alignedCount = calm ? 0
     : scored.filter((s) => s.inside || (s.deltaDeg != null && s.deltaDeg <= phi)).length;
 
-  // 8. 근거 표 상위 3곳 (PRD 8.5) — total 내림차순, 같으면 거리 오름차순. 관문 제외 사업장도 포함
-  const top = [...scored]
+  // 8. 반경 안 전체(지도용, F-REAL 결정 5 제안 A)와 근거 표 상위 3곳 (PRD 8.5)
+  // total 내림차순, 같으면 거리 오름차순. 관문 제외 사업장도 포함. top = 전체 정렬의 앞 3곳
+  const ranked = [...scored]
     .sort((a, b) => b.total - a.total || a.distanceKm - b.distanceKm)
-    .slice(0, TOP_N)
     .map(({ shapeKm, ...rest }) => rest);
+  const top = ranked.slice(0, TOP_N);
 
-  return { total, grade, reasonKey, calm, bonus, top, alignedCount, inRadius: scored.length, unlocated };
+  return { total, grade, reasonKey, calm, bonus, top, scored: ranked, alignedCount, inRadius: scored.length, unlocated };
 }
 
 // ---------- 창문 안내 결정 (F-08, PRD 8.4, 8.4.1) ----------

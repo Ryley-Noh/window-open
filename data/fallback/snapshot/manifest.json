@@ -1,0 +1,23 @@
+{
+  "$comment": "F-REAL 저장된 실제 응답(tests/fixtures에서 그대로 복사). 파일마다 측정 시각이 다르다 — 화면 배지에 모두 표시한다. 런타임은 tests/를 읽지 않는다",
+  "files": {
+    "tms": {
+      "file": "tms_ulsan.sample.json",
+      "label": "굴뚝",
+      "measured_at": "2026-11-23T23:30+09:00",
+      "note": "한국환경공단 굴뚝 TMS 울산 전체 420개 배출구(418개 23:30, 2개 23:00). 11/29 호출은 빈 응답이라 11/23 수집본"
+    },
+    "ncst": {
+      "file": "kma_ncst.sample.json",
+      "label": "바람",
+      "measured_at": "2026-11-29T08:00+09:00",
+      "note": "기상청 초단기실황 울산 남구 격자(nx 102, ny 84) 1곳 — 모든 예시 위치에 같은 바람을 쓴다(격자 변환 V-9는 다음 카드)"
+    },
+    "airkorea": {
+      "file": "airkorea_sido.sample.json",
+      "label": "측정소",
+      "measured_at": "2026-11-29T09:00+09:00",
+      "note": "에어코리아 시도별 실시간 측정정보 울산 24곳"
+    }
+  }
+}

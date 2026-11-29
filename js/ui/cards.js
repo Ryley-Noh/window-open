@@ -18,6 +18,15 @@ export function hourLabel(iso) {
   return m[2] === '00' ? `${Number(m[1])}시` : `${Number(m[1])}시 ${m[2]}분`;
 }
 
+// "2026-11-23T23:30+09:00" → "11/23 23시 30분" (저장 데이터는 날짜가 섞이므로 날짜까지 적는다, F-REAL 리뷰 2)
+export function dayHourLabel(iso) {
+  const m = /^\d{4}-(\d{2})-(\d{2})T/.exec(iso ?? '');
+  return m ? `${Number(m[1])}/${Number(m[2])} ${hourLabel(iso)}` : hourLabel(iso);
+}
+
+// 저장된 응답(실제 저장본·가상 시나리오)인지 — 실시간 연결 전까지는 모두 저장 데이터
+const isStored = (vm) => vm.source === 'snapshot' || vm.source === 'fallback';
+
 // 요소 만들기 도우미 — 문자열은 textContent로만 넣는다(HTML 주입 없음)
 function el(tag, attrs = {}, ...children) {
   const node = document.createElement(tag);
@@ -124,7 +133,7 @@ export function renderAdviceCard(root, vm, text) {
 
   // ④ 기준 시각 · 참고용 + W-0이면 [왜?]
   const foot = el('div', { class: 'advice-foot' },
-    el('span', { text: fillTemplate(text.footer, { time: hourLabel(vm.base_time) }) }));
+    el('span', { text: fillTemplate(text.footer, { time: dayHourLabel(vm.base_time) }) }));
   root.append(foot);
   if (advice.rule === 'W-0') {
     const id = `why-${++whyCounter}`;
@@ -178,7 +187,10 @@ export function renderStationCard(root, vm, text) {
       el('dd', { class: g ? GRADE_CLASS[g] ?? '' : 'g-none', text: g ?? '—' })));
   }
   root.append(list);
-  if (st.time) root.append(el('p', { class: 'muted', text: `${hourLabel(st.time)} 기준 · 에어코리아 실시간(확정 전 자료)` }));
+  if (st.time) {
+    const kind = isStored(vm) ? '저장된 응답' : '실시간';
+    root.append(el('p', { class: 'muted', text: `${dayHourLabel(st.time)} 기준 · 에어코리아 ${kind}(확정 전 자료)` }));
+  }
 }
 
 // ---------- 판정 근거 표 (F-09, PRD 8.5) ----------

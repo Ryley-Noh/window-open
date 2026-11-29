@@ -227,3 +227,27 @@ test('T26 위치 미확인 사업장 1곳 → 판정 제외, T 불변, 미확인
   assert.equal(r.total, 6);
   assert.ok(!r.top.some((f) => f.id === 'U'));
 });
+
+// ---------- judge 출력 확장: scored (F-REAL 결정 5 제안 A, 2026-11-29) ----------
+// 지도용 반경 안 전체 사업장 점수. top과 같은 모양·같은 정렬이며 top = scored 앞 3곳
+const FIVE = () => [
+  pointFac('A', 2, 10, 20),   // 3+3+0 = 6
+  pointFac('B', 5, 20, 80),   // 3+2+2 = 7
+  pointFac('C', 2, 150, 90),  // 관문 제외 0
+  pointFac('D', 8, 50, 40),   // 인접 1+1+1 = 3
+  pointFac('E', 12, 0, 90),   // 반경 밖
+];
+
+test('judge scored: 반경 안 전체 → scored.length === inRadius', J, () => {
+  const r = judge({ facilities: FIVE(), wind: { vec: 0, wsd: 3 }, phi: RL.legacyHalfAngle(3) });
+  assert.ok(Array.isArray(r.scored), 'scored 배열');
+  assert.equal(r.inRadius, 4);
+  assert.equal(r.scored.length, r.inRadius);
+  assert.ok(!r.scored.some((f) => f.id === 'E'), '반경 밖 제외');
+});
+
+test('judge scored: top은 scored 앞 3곳과 같다(정렬 규칙 그대로)', J, () => {
+  const r = judge({ facilities: FIVE(), wind: { vec: 0, wsd: 3 }, phi: RL.legacyHalfAngle(3) });
+  assert.deepEqual(r.top, r.scored.slice(0, 3));
+  assert.deepEqual(r.scored.map((f) => f.id), ['B', 'A', 'D', 'C']);
+});
