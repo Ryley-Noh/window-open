@@ -1,0 +1,179 @@
+{
+  "$comment": "시연용 저장 데이터(가상 사업장). 점수는 js/core/grade.js judge() 결과를 옮긴 값. advice는 main.js가 decideWindowAdvice로 만든다",
+  "base_time": "2026-11-29T15:00+09:00",
+  "source": "fallback",
+  "home": {
+    "lat": 35.515,
+    "lng": 129.345,
+    "label": "울산 남구 야음장생포동"
+  },
+  "radius_km": 10,
+  "wind": {
+    "vec": 190,
+    "wsd": 3.5,
+    "calm": false,
+    "phi": 30,
+    "phi_source": "legacy",
+    "phi_plume": null,
+    "phi_wind": null,
+    "cls": null
+  },
+  "grade": "높음",
+  "total": 8,
+  "reasonKey": "default",
+  "alert": null,
+  "station": {
+    "name": "여천동(울산)",
+    "ok": true,
+    "grades": {
+      "pm10": "보통",
+      "pm25": "보통",
+      "o3": "좋음",
+      "no2": "보통",
+      "so2": "좋음",
+      "co": "좋음"
+    },
+    "time": "2026-11-29T15:00+09:00"
+  },
+  "facilities": [
+    {
+      "label": "사업장 A",
+      "level_pct": 75,
+      "precision": "A",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.495,
+          "lng": 129.345,
+          "r_km": 0.5,
+          "origin": "demo"
+        }
+      ],
+      "score": {
+        "align": 3,
+        "dist": 3,
+        "level": 2,
+        "total": 8,
+        "excluded": false,
+        "inside": false,
+        "distance_km": 1.72,
+        "delta_deg": 10
+      },
+      "point": {
+        "lat": 35.4995,
+        "lng": 129.345
+      },
+      "top": true
+    },
+    {
+      "label": "사업장 B",
+      "level_pct": 40,
+      "precision": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.488,
+          "lng": 129.365,
+          "r_km": 1,
+          "origin": "demo"
+        }
+      ],
+      "score": {
+        "align": 3,
+        "dist": 3,
+        "level": 1,
+        "total": 7,
+        "excluded": false,
+        "inside": false,
+        "distance_km": 2.77,
+        "delta_deg": 28.7
+      },
+      "point": {
+        "lat": 35.49144,
+        "lng": 129.3548
+      },
+      "top": true
+    },
+    {
+      "label": "단지 C",
+      "level_pct": 20,
+      "precision": "D",
+      "shapes": [
+        {
+          "type": "polygon",
+          "rings": [
+            [
+              {
+                "lat": 35.478,
+                "lng": 129.318
+              },
+              {
+                "lat": 35.482,
+                "lng": 129.332
+              },
+              {
+                "lat": 35.479,
+                "lng": 129.346
+              },
+              {
+                "lat": 35.47,
+                "lng": 129.348
+              },
+              {
+                "lat": 35.465,
+                "lng": 129.335
+              },
+              {
+                "lat": 35.468,
+                "lng": 129.32
+              }
+            ]
+          ],
+          "origin": "manual"
+        }
+      ],
+      "score": {
+        "align": 3,
+        "dist": 2,
+        "level": 0,
+        "total": 5,
+        "excluded": false,
+        "inside": false,
+        "distance_km": 4.79,
+        "delta_deg": 20.7
+      },
+      "point": {
+        "lat": 35.478,
+        "lng": 129.318
+      },
+      "top": true
+    },
+    {
+      "label": "사업장 D",
+      "level_pct": null,
+      "precision": "A",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.56,
+          "lng": 129.39,
+          "r_km": 0.5,
+          "origin": "demo"
+        }
+      ],
+      "score": {
+        "align": 0,
+        "dist": 0,
+        "level": 0,
+        "total": 0,
+        "excluded": true,
+        "inside": false,
+        "distance_km": 5.95,
+        "delta_deg": null
+      },
+      "point": null,
+      "top": false
+    }
+  ],
+  "unlocated": 0
+}

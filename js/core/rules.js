@@ -13,9 +13,9 @@ const PHI_MODERATE = 45;  // PRD 8.3 (6) (가정) 1 ≤ WSD < 3 → 45°
 const PHI_WEAK = 60;      // PRD 8.3 (6) (가정) 0.5 ≤ WSD < 1 → 60°
 
 // PRD 8.3 (7) ① 풍향 관문 (가정)
-const ADJACENT_EXTRA_DEG = 30; // PRD 8.3 (7) (가정) φ < Δ ≤ φ + 30° → 인접
-const ALIGN_MATCH = 3;         // PRD 8.3 (7) (가정) 일치 점수
-const ALIGN_ADJACENT = 1;      // PRD 8.3 (7) (가정) 인접 점수
+export const ADJACENT_EXTRA_DEG = 30; // PRD 8.3 (7) (가정) φ < Δ ≤ φ + 30° → 인접
+export const ALIGN_MATCH = 3;         // PRD 8.3 (7) (가정) 일치 점수
+export const ALIGN_ADJACENT = 1;      // PRD 8.3 (7) (가정) 인접 점수
 
 // PRD 8.3 (7) ② 거리 구간 (가정)
 const DIST_NEAR_KM = 3;   // PRD 8.3 (7) (가정) d ≤ 3km → 3

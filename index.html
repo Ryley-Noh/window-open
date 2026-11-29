@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>창문 열래? 말래?</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- 카카오맵 JS SDK (PRD 10.8). JavaScript 키는 브라우저에 공개되며 등록 도메인으로 제한한다.
+       등록 도메인: http://localhost:5500 (이후 GitHub Pages 주소 추가). SDK가 안 불러와지면 지도 대신 표만 보인다 -->
+  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=d0e940cbc32e6544b4530e1780834604&autoload=false" defer></script>
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <h1 class="logo">창문 열래? 말래?</h1>
+  </header>
+
+  <main>
+    <!-- S1 시작 (PRD 9.2) -->
+    <section class="start" aria-labelledby="start-title">
+      <h2 id="start-title" class="start-title">지금, 우리 집 창문 열어도 될까?</h2>
+      <form class="search" onsubmit="return false">
+        <label for="addr" class="sr-only">주소</label>
+        <input id="addr" type="text" placeholder="주소 검색은 준비 중이에요 — 아래 예시를 눌러 주세요" disabled>
+        <button type="submit" disabled>검색</button>
+      </form>
+      <p class="radius">반경 <strong>10km</strong></p>
+      <div class="examples" role="group" aria-label="시연용 예시 주소">
+        <span class="examples-label">예시:</span>
+        <button type="button" data-demo="w4" aria-pressed="false">남구 삼산동</button>
+        <button type="button" data-demo="w0" aria-pressed="false">남구 신정동</button>
+        <button type="button" data-demo="high" aria-pressed="false">남구 야음장생포동</button>
+      </div>
+      <p class="note">ⓘ 실시간 굴뚝 자료는 확정 전 참고용 자료입니다.</p>
+    </section>
+
+    <p id="status" class="sr-only" role="status" aria-live="polite"></p>
+
+    <!-- S3 결과 (PRD 9.2 — 모바일: 안내 카드 → 측정소 카드 → 지도 → 근거) -->
+    <section id="result" class="result" hidden aria-label="결과">
+      <div class="result-top">
+        <p class="disclaimer-short">ⓘ 참고용 · 굴뚝 배출농도는 우리 집 공기 농도가 아닙니다 · 사업장 위치는 대략적인 위치예요</p>
+        <div id="source-badge"></div>
+      </div>
+      <div class="layout">
+        <div class="col-info">
+          <article id="advice-card" class="card advice-card"></article>
+          <article id="station-card" class="card station-card"></article>
+        </div>
+        <div class="col-map">
+          <div id="map" class="map" role="img" aria-label="우리 집 주변 사업장 대략 위치와 바람이 불어오는 쪽 지도. 같은 내용은 아래 표에 있어요."></div>
+          <ul id="map-legend" class="legend" aria-label="지도 범례"></ul>
+          <details id="map-list" class="map-list"></details>
+        </div>
+        <section id="evidence" class="card evidence"></section>
+      </div>
+    </section>
+  </main>
+
+  <!-- PRD 9.5 면책·안내 문구 -->
+  <footer class="disclaimer">
+    <p>이 서비스는 공공데이터를 바탕으로 한 <strong>참고용 정보</strong>입니다. 창문 안내는 주변 굴뚝과 바람 방향으로 계산한 결과이며, 가까운 측정소의 공기 상태가 '나쁨' 이상이면 측정값을 우선해 안내합니다. 측정소 값을 확인하지 못하면 '창문 열어도 좋아요'라고 안내하지 않습니다. 건강 상태에 따른 판단은 하지 않습니다. 굴뚝 측정값은 굴뚝 출구의 배출농도이며 우리 동네 공기 중 농도가 아닙니다. 실시간 측정자료는 확정 절차를 거치지 않은 자료로 법적 증빙자료로 사용할 수 없습니다. 바람 방향 판정은 단순 계산이며 실제 오염물질 확산을 예측하지 않습니다. <strong>사업장 위치는 공개 인허가 자료 등을 바탕으로 한 대략적인 위치이며, 실제 굴뚝 위치와 다를 수 있습니다.</strong></p>
+    <p>지금 보이는 예시는 시연용 저장 데이터이며, 사업장 A·B·D와 단지 C는 가상 사업장입니다.</p>
+  </footer>
+</body>
+</html>
