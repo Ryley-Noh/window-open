@@ -133,3 +133,47 @@ export function judge({ facilities, home, wind, phi, stagnation, station, radius
 
   return { total, grade, reasonKey, calm, bonus, top, alignedCount, inRadius: scored.length, unlocated };
 }
+
+// ---------- 창문 안내 결정 (F-08, PRD 8.4, 8.4.1) ----------
+// station: { ok, grades: { pm10, pm25, o3, no2, so2, co } } — 등급은 '좋음'|'보통'|'나쁨'|'매우나쁨'|null
+// 등급 코드값(1~4 등) → 한글 등급 변환은 api/airkorea.js가 한다(V-11). 문구는 text 인자(config/rules.json)로 받는다
+
+// PRD 8.4.1 측정소 '확인됨' (가정) — 응답 있음 + PM10·PM2.5 등급이 모두 있음
+export function stationConfirmed(station) {
+  return !!station?.ok && station.grades?.pm10 != null && station.grades?.pm25 != null;
+}
+
+// PRD 8.4 작은 글씨 — 등급이 아니라 판정 경로 reasonKey로 고른다(v0.8.1). 정온이면 방향 문구를 붙이지 않는다
+function reasonLines(grade, reasonKey, text) {
+  if (reasonKey === 'noFacility') return [text.reasons.noFacility];
+  if (reasonKey === 'calmStagnant') return [text.reasons.calmStagnant];
+  if (reasonKey === 'calm') return [text.calmNote];
+  return [text[grade].reason];
+}
+
+// PRD 8.4.1 창문 안내 결정 — W-1 → W-0 → W-2~W-4 순서로 처음 맞는 규칙 하나만 적용
+// 판정 점수·등급은 바꾸지 않는다(표시 규칙). 반환: { rule, headline, sub[], badge }
+export function decideWindowAdvice({ grade, reasonKey = 'default', station, alert, text }) {
+  // W-1: 6개 항목 중 하나라도 '나쁨' 이상, 또는 경보·주의보 발령 중 (Q-12)
+  const g = station?.grades ?? {};
+  const badItem = Object.entries(g).find(([, v]) => BAD.has(v));
+  if (alert?.active || badItem) {
+    return { rule: 'W-1', headline: text.w1, sub: [text.w1Reason(badItem, alert)], badge: 'measured' };
+  }
+
+  const base = reasonLines(grade, reasonKey, text);
+
+  // W-0: 측정소 값을 확인하지 못함 — 낮음이어도 "열어도 좋아요"를 쓰지 않는다(v0.8)
+  if (!stationConfirmed(station)) {
+    if (grade === '낮음') {
+      return reasonKey === 'calm'
+        ? { rule: 'W-0', headline: text.w0LowCalm, sub: [text.w0LowCalmReason], badge: 'stackWind+noStation' }
+        : { rule: 'W-0', headline: text.w0Low, sub: [...base, text.noStation], badge: 'stackWind+noStation' };
+    }
+    return { rule: 'W-0', headline: text[grade].headline, sub: [...base, text.noStation], badge: 'stackWind+noStation' };
+  }
+
+  // W-2~W-4: 측정소 확인됨 + W-1 아님 → 굴뚝·바람 기준 등급별 문구
+  const rule = { '높음': 'W-2', '보통': 'W-3', '낮음': 'W-4' }[grade];
+  return { rule, headline: text[grade].headline, sub: base, badge: 'stackWind' };
+}
