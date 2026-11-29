@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사업장 위치 데이터셋 빌드 (F-02)</title>
+  <!-- proj4는 이 빌드 도구에서만 쓴다(AGENTS.md 3.1). 런타임 페이지에서는 쓰지 않는다 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+  <style>
+    :root { --fg: #1d1d1f; --muted: #666; --line: #ddd; --bg: #fff; --warn: #8a4b00; --warnbg: #fff4e0; --err: #a00; --errbg: #fde8e8; --ok: #0a6b2d; }
+    body { font-family: system-ui, "Malgun Gothic", sans-serif; color: var(--fg); background: var(--bg); margin: 0 auto; padding: 16px; max-width: 1100px; line-height: 1.5; }
+    h1 { font-size: 1.3rem; } h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+    table { border-collapse: collapse; width: 100%; font-size: .9rem; margin: .5rem 0; }
+    th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+    th { background: #f5f5f5; }
+    td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .muted { color: var(--muted); font-size: .9rem; }
+    .warn { background: var(--warnbg); color: var(--warn); padding: 8px; border-radius: 4px; }
+    .err { background: var(--errbg); color: var(--err); padding: 8px; border-radius: 4px; font-weight: 600; }
+    .ok { color: var(--ok); }
+    button { font-size: 1rem; padding: 6px 14px; margin-right: 8px; }
+    ol.steps li { margin-bottom: 4px; }
+    code { background: #f2f2f2; padding: 0 3px; }
+  </style>
+</head>
+<body>
+  <h1>사업장 위치 데이터셋 빌드 (F-02 · PRD 10.2)</h1>
+  <p class="muted">1회성 빌드 도구. 인허가 원본 파일은 이 브라우저 안에서만 읽고, 사업자등록번호·전화번호 등은 읽자마자 버린다. 결과는 저장소에 직접 쓰지 않고 다운로드만 한다.</p>
+
+  <ol class="steps">
+    <li>준비 상태: <span id="prep">불러오는 중…</span></li>
+    <li>인허가 원본 선택 (<code>permit_ulsan.json</code>, 저장소 밖 파일): <input type="file" id="permitFile" accept=".json,application/json" disabled></li>
+    <li>보고서 확인 → 다운로드 버튼으로 <code>facilities.json</code>을 받아 사람이 <code>data/</code>에 넣는다</li>
+  </ol>
+
+  <div id="out"></div>
+
+  <script type="module" src="./build-facilities.js"></script>
+</body>
+</html>

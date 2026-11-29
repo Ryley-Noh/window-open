@@ -1,0 +1,1917 @@
+{
+  "built_at": "2026-11-29",
+  "facilities": [
+    {
+      "tms_name": "(주)비아이티",
+      "match": {
+        "permit_name": "(주)비아이티",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.482299,
+          "lng": 129.384632,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "(주)에너지파크",
+      "match": null,
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "미매칭 — 후보(영업 중·1~4종)에서 찾지 못함"
+    },
+    {
+      "tms_name": "(주)에스케이에너지",
+      "match": {
+        "permit_name": "SK에너지(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.503341,
+          "lng": 129.35631,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "(주)에팩",
+      "match": {
+        "permit_name": "(주)에팩 온산지점",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.421758,
+          "lng": 129.329049,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "4종 확장 매칭"
+    },
+    {
+      "tms_name": "(주)한림토건 울산공장 ",
+      "match": null,
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "미매칭 — 후보(영업 중·1~4종)에서 찾지 못함"
+    },
+    {
+      "tms_name": "NC울산㈜",
+      "match": {
+        "permit_name": "NC울산(주)",
+        "method": "exact"
+      },
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "인허가 좌표 없음(주소만) — 카카오 주소 보완은 F-02b"
+    },
+    {
+      "tms_name": "SK picglobal㈜",
+      "match": {
+        "permit_name": "SK picglobal(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.496468,
+          "lng": 129.359721,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "SK지오센트릭(주)",
+      "match": {
+        "permit_name": "SK종합화학(주)",
+        "method": "alias"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.503341,
+          "lng": 129.35631,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜동남 울산공장",
+      "match": {
+        "permit_name": "(주)동남 울산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.435111,
+          "lng": 129.334316,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜동부에너지",
+      "match": {
+        "permit_name": "(주)동부에너지",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.516029,
+          "lng": 129.371177,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜범우",
+      "match": {
+        "permit_name": "(주)범우",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.458246,
+          "lng": 129.333276,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜삼양사 울산1공장",
+      "match": {
+        "permit_name": "(주)삼양사 울산1공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.513863,
+          "lng": 129.373588,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜세진메탈",
+      "match": {
+        "permit_name": "(주)세진메탈",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.41843,
+          "lng": 129.339464,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜세진메탈 3공장",
+      "match": {
+        "permit_name": "세진메탈(주) 3공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.436094,
+          "lng": 129.334951,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜에너지울산",
+      "match": {
+        "permit_name": "(주)에너지울산(울산2공장)",
+        "method": "manual"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.519565,
+          "lng": 129.353572,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "4종 확장 매칭"
+    },
+    {
+      "tms_name": "㈜엘엑스하우시스",
+      "match": {
+        "permit_name": "(주)엘엑스하우시스",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.449761,
+          "lng": 129.290629,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜우신금속",
+      "match": {
+        "permit_name": "(주)우신금속",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.465677,
+          "lng": 129.341656,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜유니큰 온산공장",
+      "match": {
+        "permit_name": "(주)유니큰 온산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.412289,
+          "lng": 129.349893,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜이수화학 온산공장",
+      "match": {
+        "permit_name": "(주)이수화학 온산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.43667,
+          "lng": 129.331823,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜이수화학 울산공장",
+      "match": {
+        "permit_name": "(주)이수화학 울산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.49247,
+          "lng": 129.331636,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜제이엠씨",
+      "match": {
+        "permit_name": "(주)제이엠씨",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.430303,
+          "lng": 129.336924,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜조비",
+      "match": {
+        "permit_name": "(주)조비",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.527344,
+          "lng": 129.352368,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜카프로",
+      "match": {
+        "permit_name": "(주)카프로",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.49584,
+          "lng": 129.328242,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜코엔텍",
+      "match": {
+        "permit_name": "(주)코엔텍",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.488481,
+          "lng": 129.368958,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜토탈",
+      "match": {
+        "permit_name": "(주)토탈",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.476407,
+          "lng": 129.362375,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜팜한농 울산공장",
+      "match": {
+        "permit_name": "(주)팜한농울산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.519221,
+          "lng": 129.363452,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜풍산 울산사업장",
+      "match": {
+        "permit_name": "(주)풍산 울산사업장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.435435,
+          "lng": 129.341771,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜한주",
+      "match": {
+        "permit_name": "(주)한주",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.49248,
+          "lng": 129.328771,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "㈜한화온산공장",
+      "match": null,
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "미매칭 — 후보(영업 중·1~4종)에서 찾지 못함"
+    },
+    {
+      "tms_name": "고려아연㈜온산제련소",
+      "match": {
+        "permit_name": "고려아연(주)온산제련소",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.430406,
+          "lng": 129.346188,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "금풍에너지",
+      "match": null,
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "미매칭 — 후보(영업 중·1~4종)에서 찾지 못함"
+    },
+    {
+      "tms_name": "금호석유화학㈜ 울산고무공장",
+      "match": {
+        "permit_name": "금호석유화학(주)울산고무공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.489833,
+          "lng": 129.322873,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "대한유화㈜ 온산공장",
+      "match": {
+        "permit_name": "대한유화(주)온산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.454352,
+          "lng": 129.338571,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "대한유화㈜울산공장",
+      "match": {
+        "permit_name": "대한유화(주)울산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.494165,
+          "lng": 129.336476,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "대한화섬㈜ 울산공장",
+      "match": {
+        "permit_name": "대한화섬(주)울산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.507087,
+          "lng": 129.339241,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "덕산갈바텍㈜",
+      "match": {
+        "permit_name": "덕산갈바텍(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.485473,
+          "lng": 129.356877,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "덕산산업㈜",
+      "match": {
+        "permit_name": "덕산산업(주)",
+        "method": "exact"
+      },
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "인허가 좌표 없음(주소만) — 카카오 주소 보완은 F-02b"
+    },
+    {
+      "tms_name": "동서석유화학㈜",
+      "match": {
+        "permit_name": "동서석유화학(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.495833,
+          "lng": 129.331103,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "디알액시온원산공장",
+      "match": {
+        "permit_name": "디알액시온(주) 원산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.412962,
+          "lng": 129.341017,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "롯데이네오스화학㈜",
+      "match": {
+        "permit_name": "롯데이네오스화학(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.488736,
+          "lng": 129.317941,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "롯데정밀화학㈜울산공장",
+      "match": {
+        "permit_name": "롯데정밀화학(주)",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.530896,
+          "lng": 129.363499,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "롯데케미칼㈜ 울산1공장",
+      "match": {
+        "permit_name": "롯데케미칼(주) 울산1공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.499819,
+          "lng": 129.320769,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "롯데케미칼㈜울산2공장",
+      "match": {
+        "permit_name": "롯데케미칼(주)제2공장",
+        "method": "core"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.47742,
+          "lng": 129.35833,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "무림P&P㈜",
+      "match": {
+        "permit_name": "무림P&P(주)",
+        "method": "exact"
+      },
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "인허가 좌표 없음(주소만) — 카카오 주소 보완은 F-02b"
+    },
+    {
+      "tms_name": "미원화학㈜",
+      "match": {
+        "permit_name": "미원화학(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.513322,
+          "lng": 129.368778,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "바스프퍼포먼스폴리아마이드코리아(주)",
+      "match": {
+        "permit_name": "바스프퍼포먼스폴리아마이드코리아(주) 온산공장",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.416414,
+          "lng": 129.339738,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "비지에프에코스페셜티",
+      "match": {
+        "permit_name": "비지에프에코스페셜티[구.플루오린코리아(주)]",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.426393,
+          "lng": 129.340166,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "성창보드㈜",
+      "match": {
+        "permit_name": "성창보드(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.519848,
+          "lng": 129.093793,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "송원산업(주)",
+      "match": {
+        "permit_name": "송원산업(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.518353,
+          "lng": 129.351975,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "송원산업㈜ 매암",
+      "match": {
+        "permit_name": "송원산업(주)매암",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.511835,
+          "lng": 129.378868,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "애경케미칼(주) 울산공장",
+      "match": {
+        "permit_name": "애경케미칼(주)울산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.492267,
+          "lng": 129.319057,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "어프로티움(주) 울산 제2공장",
+      "match": {
+        "permit_name": "어프로티움(주) 울산 제2공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.493933,
+          "lng": 129.354283,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "어프로티움(주) 울산제3공장",
+      "match": {
+        "permit_name": "어프로티움(주) 울산제3공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.458049,
+          "lng": 129.331816,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "에스케이멀티유틸리티(주)",
+      "match": {
+        "permit_name": "에스케이멀티유틸리티(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.465372,
+          "lng": 129.356476,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "에스케이어드밴스드㈜",
+      "match": {
+        "permit_name": "에스케이어드밴스드(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.464508,
+          "lng": 129.36278,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "에스케이에코프라임㈜",
+      "match": {
+        "permit_name": "에스케이에코프라임(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.465372,
+          "lng": 129.356476,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "에스케이온㈜SK엔무브울산CLX",
+      "match": {
+        "permit_name": "SK루브리컨츠(주)",
+        "method": "alias"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.50279,
+          "lng": 129.359104,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "에스케이케미칼(주)",
+      "match": {
+        "permit_name": "에스케이케미칼(주) 울산공장",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.461491,
+          "lng": 129.358542,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "에이치디씨현대이피㈜",
+      "match": null,
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "확인 필요(후보 여러 개) — 사람 확인 전 판정 제외(PRD 10.2.4 검토)"
+    },
+    {
+      "tms_name": "에이치디현대중공업(주)현대소각설비",
+      "match": {
+        "permit_name": "현대중공업(주)현대소각설비",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.510841,
+          "lng": 129.402687,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "엘에스엠앤엠(주)",
+      "match": null,
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "미매칭 — 후보(영업 중·1~4종)에서 찾지 못함"
+    },
+    {
+      "tms_name": "용산케미칼(주)울산공장",
+      "match": {
+        "permit_name": "용산화학(주)",
+        "method": "manual"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.489982,
+          "lng": 129.328488,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "울산 지피에스 주식회사",
+      "match": null,
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "미매칭 — 후보(영업 중·1~4종)에서 찾지 못함"
+    },
+    {
+      "tms_name": "울산광역시 설",
+      "match": {
+        "permit_name": "울산광역시폐기물소각시설",
+        "method": "manual"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.483006,
+          "lng": 129.342937,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "울산아로마틱스(주)",
+      "match": {
+        "permit_name": "울산아로마틱스(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.47899,
+          "lng": 129.363726,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "울산알루미늄",
+      "match": {
+        "permit_name": "울산알루미늄(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.540591,
+          "lng": 129.363524,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "유니드(주) 울산공장",
+      "match": {
+        "permit_name": "(주)유니드",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.496683,
+          "lng": 129.321547,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "주식회사 다원알로이 울산공장",
+      "match": null,
+      "grade": "unknown",
+      "shapes": [],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": "미매칭 — 후보(영업 중·1~4종)에서 찾지 못함"
+    },
+    {
+      "tms_name": "지에스에코메탈㈜",
+      "match": {
+        "permit_name": "GS에코메탈(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.427515,
+          "lng": 129.337402,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "케이알에너지㈜",
+      "match": {
+        "permit_name": "케이알에너지(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.511495,
+          "lng": 129.368427,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "케이지케미칼(주)",
+      "match": {
+        "permit_name": "케이지케미칼(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.430498,
+          "lng": 129.3529,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "코리아피티지(주)",
+      "match": {
+        "permit_name": "코리아피티지(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.477565,
+          "lng": 129.362465,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "코스모화학(주) 온산공장",
+      "match": {
+        "permit_name": "코스모화학(주)",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.419052,
+          "lng": 129.346637,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "코스포영남파워주식회사",
+      "match": {
+        "permit_name": "코스포영남파워(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.514431,
+          "lng": 129.383477,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "크나우프석고보드(주)",
+      "match": {
+        "permit_name": "크나우프석고보드(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.523976,
+          "lng": 129.357764,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "태광산업(주)석유화학3공장",
+      "match": {
+        "permit_name": "태광산업(주)석유화학제3공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.502825,
+          "lng": 129.337797,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "태광산업㈜ 석유화학1공장",
+      "match": {
+        "permit_name": "태광산업(주) 석유화학1공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.521699,
+          "lng": 129.355231,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "태광산업㈜ 석유화학2공장",
+      "match": {
+        "permit_name": "태광산업(주)석유화학2공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.520689,
+          "lng": 129.349373,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한국넥슬렌(유)",
+      "match": {
+        "permit_name": "한국넥슬렌(유)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.486678,
+          "lng": 129.32547,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한국동서발전㈜울산발전본부",
+      "match": {
+        "permit_name": "한국동서발전(주)울산화력본부",
+        "method": "alias"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.476186,
+          "lng": 129.380531,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한국바스프㈜울산화성공장",
+      "match": {
+        "permit_name": "한국바스프(주) 울산화성공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.51523,
+          "lng": 129.343829,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한국엔지니어링플라스틱㈜",
+      "match": {
+        "permit_name": "한국엔지니어링플라스틱(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.50665,
+          "lng": 129.36459,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한국제지(주)",
+      "match": {
+        "permit_name": "한국제지(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.408646,
+          "lng": 129.34793,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한융금속㈜",
+      "match": {
+        "permit_name": "한융금속(주)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.46291,
+          "lng": 129.338774,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한주라이트메탈 주식회사(원산공장)",
+      "match": {
+        "permit_name": "한주라이트메탈 주식회사(원산공장)",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.412952,
+          "lng": 129.34283,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한화솔루션(주) 울산1공장",
+      "match": {
+        "permit_name": "한화솔루션(주) 울산1",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.495992,
+          "lng": 129.317061,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한화솔루션㈜ 울산3공장",
+      "match": {
+        "permit_name": "한화솔루션(주)울산3",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.47302,
+          "lng": 129.358969,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "한화임팩트(주) 울산사업장",
+      "match": {
+        "permit_name": "한화임팩트(주)",
+        "method": "contain"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.495642,
+          "lng": 129.324714,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "현대자동차㈜ 울산공장",
+      "match": {
+        "permit_name": "현대자동차(주)울산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.538079,
+          "lng": 129.385107,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "효성티앤씨㈜ 울산공장",
+      "match": {
+        "permit_name": "효성티앤씨(주)울산공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.509251,
+          "lng": 129.361771,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "효성화학㈜ 용연1공장",
+      "match": {
+        "permit_name": "효성화학(주)용연1공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.479713,
+          "lng": 129.353406,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    },
+    {
+      "tms_name": "효성화학㈜ 용연2공장",
+      "match": {
+        "permit_name": "효성화학(주)용연2공장",
+        "method": "exact"
+      },
+      "grade": "B",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.482998,
+          "lng": 129.353482,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973"
+      ],
+      "stack_split": "unknown",
+      "note": ""
+    }
+  ]
+}

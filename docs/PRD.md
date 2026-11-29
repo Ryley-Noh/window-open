@@ -850,6 +850,7 @@ TMS 울산 응답(사업장명 92곳) ─┐
   ]
 }
 ```
+- (v0.8.1) 위치를 확인하지 못한 레코드(`grade: "unknown"`)는 `shapes: []`, `match: null`이다(F-02 결정, 11/29). 판정에서 빠지고 "위치 미확인 n곳"으로 센다(8.3절 (11))
 - `data/sites.geojson`: 구역 다각형(Feature `properties`: `site_id`, `kind`(zone/complex), `label`, `precision_m`, `source`, **(v0.8) `origin`(`manual` / `vworld`)** **필수**). `site_id`는 손 그림 → 지적도로 바뀌어도 그대로 둔다(`facilities.json`은 `site_id`로만 참조)
 - 갱신: 시연 전 1회. 새 사업장이 TMS에 나타나면 검증 보고서의 "미매칭" 목록에 표시
 

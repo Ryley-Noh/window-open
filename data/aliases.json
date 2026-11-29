@@ -1,0 +1,11 @@
+{
+  "version": "PRD v0.8.1 10.2.3 별칭표 (V-17 확인, 2026-11-28 사용자 확인)",
+  "aliases": [
+    { "tms_name": "SK지오센트릭(주)", "permit_name": "SK종합화학(주)", "method": "alias", "reason": "사명 변경 미반영", "basis": "PRD 10.2.3 별칭표" },
+    { "tms_name": "에스케이온㈜SK엔무브울산CLX", "permit_name": "SK루브리컨츠(주)", "method": "alias", "reason": "사명 변경 미반영", "basis": "PRD 10.2.3 별칭표" },
+    { "tms_name": "한국동서발전㈜울산발전본부", "permit_name": "한국동서발전(주)울산화력본부", "method": "alias", "reason": "명칭 변경 미반영", "basis": "PRD 10.2.3 별칭표" },
+    { "tms_name": "울산광역시 설", "permit_name": "울산광역시폐기물소각시설", "method": "manual", "reason": "TMS 이름이 잘림", "basis": "PRD 10.2.3 별칭표" },
+    { "tms_name": "용산케미칼(주)울산공장", "permit_name": "용산화학(주)", "method": "manual", "reason": "같은 소재지의 계열사 레코드", "basis": "PRD 10.2.3 별칭표" },
+    { "tms_name": "㈜에너지울산", "permit_name": "(주)에너지울산(울산2공장)", "method": "manual", "reason": "인허가가 4종 레코드(4종 확장 매칭)", "basis": "PRD 10.2.3 별칭표" }
+  ]
+}
