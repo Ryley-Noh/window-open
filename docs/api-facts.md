@@ -22,13 +22,13 @@
 | 레코드 배열 | `response.body.items` | ✅ | 인허가·팩토리온과 경로 다름 |
 | 사업장명·지역 | `fact_manage_nm`, `area_nm`("울산광역시") | ✅ | 표기 혼용(㈜/(주), SK/에스케이) |
 | 배출구 | `stack_code` | ✅ | 사업장끼리 겹침 → 키는 `fact_manage_nm + stack_code` |
-| 측정 시각 | `mesure_dt` | ✅ | 배출구마다 다를 수 있음. **형식(문자열 모양)은 fixture로 확인** |
-| 측정값 | `tsp/sox/nox/hcl/hf/nh3/co` + `_mesure_value` | ✅ | **문자열**, 비대상 `null`, 상태 문자열 `"측정자료확인중"`, `"측정자료확인중(가동중지)"` |
+| 측정 시각 | `mesure_dt` | ✅ | 배출구마다 다를 수 있음(2026-11-23: 418개 23:30, 2개 23:00). 형식 `"YYYY-MM-DD HH:mm"`(예: `"2026-11-23 23:30"`) — 2026-11-29 fixture로 확인 |
+| 측정값 | `tsp/sox/nox/hcl/hf/nh3/co` + `_mesure_value` | ✅ | **문자열**, 비대상 `null`, 상태 문자열 5종(fixture 기준 건수): `"측정자료확인중(가동중지)"` 89, `"미수신"` 57, `"측정자료확인중"` 11, `"기기점검"` 7, `"보수중"` 1 — 2026-11-29 fixture로 확인. 다른 문자열도 나올 수 있어 숫자가 아니면 모두 상태로 처리 |
 | 배출허용기준 | 위 7종 + `_exhst_perm_stdr_value` | ✅ | 문자열, 비대상 `null` |
 | 단위 | — | ❓ | 기술문서 `open_api_기술문서_cleansys.docx` 확인 |
 | 좌표·주소·유량·온도 | 없음 | ✅ | 위치는 `facilities.json` |
 | 한도 | 개발계정 5,000건/일 | 📄 | S6 |
-| fixture | `tests/fixtures/tms_ulsan.sample.json` | ❓ | **저장 필요** (앞부분 20건, 상태 문자열 포함 행 1건 이상) |
+| fixture | `tests/fixtures/tms_ulsan.sample.json` | ✅ | 저장됨: 2026-11-23 23:30 울산 전체 420건(배출구 420개·사업장 92곳), 상태 문자열 포함, 민감 항목 없음 |
 
 ## 2. 기상청 단기예보 — 초단기실황 (15084084) — PRD 10.3
 
