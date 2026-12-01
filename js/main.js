@@ -11,6 +11,7 @@ import { pgClass } from './core/stability.js';
 import { solarElevation } from './core/solar.js';
 import { parseTms } from './core/tmsParse.js';
 import { parseNcst } from './api/kmaNcst.js';
+import { parseFcstSky } from './api/kmaFcst.js';
 import { parseSidoRealtime } from './api/airkorea.js';
 import { fillTemplate, dayHourLabel, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge } from './ui/cards.js';
 import { renderMap } from './ui/map.js';
@@ -69,12 +70,14 @@ function loadSnapshot() {
       getJSON('data/facilities.json'),
     ]);
     const f = manifest.files;
-    const [tms, ncst, stations] = await Promise.all([
+    const [tms, ncst, stations, fcst] = await Promise.all([
       settle(getJSON(SNAPSHOT_DIR + f.tms.file).then((j) => parseTms(j.response.body.items)), '굴뚝'),
       settle(getJSON(SNAPSHOT_DIR + f.ncst.file).then(parseNcst), '바람'),
       settle(getJSON(SNAPSHOT_DIR + f.airkorea.file).then(parseSidoRealtime), '측정소'),
+      // 하늘상태(PRD 10.3.1)는 없어도 된다 — manifest에 없거나 실패하면 null → v0.4 φ 폴백
+      f.fcst ? settle(getJSON(SNAPSHOT_DIR + f.fcst.file).then(parseFcstSky), '하늘상태') : null,
     ]);
-    return { manifest, facilities: facilities.facilities ?? [], tms, ncst, stations };
+    return { manifest, facilities: facilities.facilities ?? [], tms, ncst, stations, fcst };
   })();
   snapshotPromise.catch(() => { snapshotPromise = null; }); // 실패하면 다음 클릭에 다시 읽는다
   return snapshotPromise;
@@ -150,15 +153,8 @@ function buildRealView(ex, snap, phiCfg) {
 
   const vec = snap.ncst?.vec ?? null;
   const wsd = snap.ncst?.wsd ?? null;
-  // PRD 8.3 (6)(6-1) φ는 halfAngle() 한 번으로 정한다: 태양고도 → 안정도 → 허용각.
-  // 기준 시각 = 초단기실황 발표 시각(KST). 정온이면 halfAngle이 φ 없이(phi null, calm) 돌려준다
-  // TODO(V-19): 초단기예보 하늘상태(SKY) 필드 확인 필요 — 확인 방법: api-facts 3절을 kma_fcst.sample.json·기술문서로 갱신.
-  //             그 전까지 sky = null → pgClass null → v0.4 폴백 φ (T32)
-  const sky = null;
-  const refIso = kmaIso(snap.ncst?.baseDate, snap.ncst?.baseTime);
-  const solarElevDeg = refIso ? solarElevation(home.lat, home.lng, new Date(refIso)) : null;
-  const h = wsd == null ? null : halfAngle(wsd, pgClass({ wsd, solarElevDeg, sky }), phiCfg);
-  const phi = h?.phi ?? null;
+  // PRD 10.3.1 하늘상태 = 초단기예보 SKY 첫 예보 시각 값. 파일이 없거나 실패하면 null → pgClass null → v0.4 폴백 φ (T32)
+  const sky = snap.fcst?.sky ?? null;
   const alert = { active: false, unknown: true }; // 경보 API는 아직 연결 전 → "경보 정보 확인 불가"(PRD 8.4.1)
 
   const base = {
@@ -168,16 +164,28 @@ function buildRealView(ex, snap, phiCfg) {
       tms: files.tms.measured_at,
       ncst: kmaIso(snap.ncst?.baseDate, snap.ncst?.baseTime) ?? files.ncst.measured_at,
       airkorea: spaceIso(station.time) ?? files.airkorea.measured_at,
+      fcst: kmaIso(snap.fcst?.fcstDate, snap.fcst?.fcstTime) ?? files.fcst?.measured_at ?? null,
     },
-    loaded: { tms: snap.tms != null, ncst: snap.ncst != null, airkorea: snap.stations != null },
+    loaded: { tms: snap.tms != null, ncst: snap.ncst != null, airkorea: snap.stations != null, fcst: snap.fcst?.sky != null },
     home: { ...home, label: ex.label },
     radius_km: RADIUS_KM,
     station: { ...station, time: spaceIso(station.time) },
     alert,
   };
 
+  // PRD 8.3 (6)(6-1) φ는 halfAngle() 한 번으로 정한다: 태양고도 → 안정도 → 허용각.
+  // 기준 시각 = 초단기실황 발표 시각(KST). 정온이면 halfAngle이 φ 없이(phi null, calm) 돌려준다.
+  // φ 계산도 judge와 같은 try 안에 둔다 — 어느 쪽이 던져도 windError 화면으로(PRD 6장 예외 흐름, 4단계 리뷰 지적 1)
+  let h = null;
+  let phi = null;
   let r;
   try {
+    if (Number.isFinite(wsd)) {
+      const refIso = kmaIso(snap.ncst?.baseDate, snap.ncst?.baseTime);
+      const solarElevDeg = refIso ? solarElevation(home.lat, home.lng, new Date(refIso)) : null;
+      h = halfAngle(wsd, pgClass({ wsd, solarElevDeg, sky }), phiCfg);
+      phi = h.phi;
+    }
     r = judge({ facilities, home, wind: { vec, wsd }, phi, stagnation: null, station, radiusKm: RADIUS_KM });
   } catch (e) {
     console.warn(e.message);
@@ -251,6 +259,8 @@ function renderSnapshotBadge(root, vm) {
   root.append(badge(vm.loaded.tms ? `굴뚝 ${dayHourLabel(t.tms)}` : '굴뚝 자료 없음'));
   root.append(badge(vm.loaded.ncst ? `바람 ${dayHourLabel(t.ncst)} · 울산 남구 격자 값(모든 예시 공통)` : '바람 자료 없음'));
   root.append(badge(vm.loaded.airkorea ? `측정소 ${dayHourLabel(t.airkorea)}` : '측정소 자료 없음'));
+  // 하늘상태는 예보 값이라 "예보"를 붙인다(측정값과 구분). 없으면 안정도 미반영(근거 표 머리글이 알려 줌)
+  root.append(badge(vm.loaded.fcst ? `하늘상태 ${dayHourLabel(t.fcst)} 예보 · 울산 남구 격자 값(모든 예시 공통)` : '하늘상태 자료 없음'));
 }
 
 // 결과 영역 공통 — 지도·근거를 보이거나 숨긴다(바람이 없으면 판정 결과를 그리지 않음)
