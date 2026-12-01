@@ -127,3 +127,48 @@ test('levelScore: null→0, 29.9→0, 30→1, 69.9→1, 70→2, 150→2 (scoreFa
   assert.equal(R.levelScore(70), 2);
   assert.equal(R.levelScore(150), 2);
 });
+
+// ---------- halfAngle 보조 테스트 (F-07 4단계 Q-b·Q-e, 사람 승인 12/1) ----------
+
+test('정온 WSD 0.3 → φ 없음, calm true (안정도가 있어도 정온 규칙이 먼저)', need(rules, 'halfAngle'), () => {
+  for (const pg of [{ cls: 'D' }, null]) {
+    const r = R.halfAngle(0.3, pg, CFG_V06);
+    assert.equal(r.phi, null);
+    assert.equal(r.calm, true);
+    assert.equal(r.source, 'v0.4');
+  }
+});
+
+test('정온 경계 WSD 0.5 → 정온 아님, 등급 D면 φ ≈ 59.8° (0.5~1 구간 59°)', need(rules, 'halfAngle'), () => {
+  const r = R.halfAngle(0.5, { cls: 'D' }, CFG_V06);
+  assert.ok(!r.calm);
+  assert.equal(r.wind, 59);
+  assert.ok(Math.abs(r.phi - 59.8) < 0.1, `phi=${r.phi}`);
+  assert.equal(R.halfAngle(0.5, null, CFG_V06).phi, 60);
+});
+
+test('WSD null·숫자 아님 → 오류 (판정 종합 결정 B와 같음)', need(rules, 'halfAngle'), () => {
+  assert.throws(() => R.halfAngle(null, { cls: 'D' }, CFG_V06));
+  assert.throws(() => R.halfAngle(undefined, null, CFG_V06));
+  assert.throws(() => R.halfAngle(NaN, null, CFG_V06));
+});
+
+test('cfg 없음 → v0.4 폴백', need(rules, 'halfAngle'), () => {
+  const r = R.halfAngle(3, { cls: 'D' }, undefined);
+  assert.equal(r.phi, 30);
+  assert.equal(r.source, 'v0.4');
+});
+
+test('windUncertDeg 순서를 뒤집어도 같은 φ (minWs 내림차순으로 찾음)', need(rules, 'halfAngle'), () => {
+  const reversed = { ...CFG_V06, windUncertDeg: [...CFG_V06.windUncertDeg].reverse() };
+  for (const wsd of [0.7, 2, 3, 6]) {
+    assert.equal(R.halfAngle(wsd, { cls: 'D' }, reversed).phi, R.halfAngle(wsd, { cls: 'D' }, CFG_V06).phi);
+  }
+  assert.equal(R.halfAngle(2, { cls: 'D' }, reversed).wind, 44);
+});
+
+test('알 수 없는 등급(G) → v0.4 폴백', need(rules, 'halfAngle'), () => {
+  const r = R.halfAngle(3, { cls: 'G' }, CFG_V06);
+  assert.equal(r.phi, 30);
+  assert.equal(r.source, 'v0.4');
+});

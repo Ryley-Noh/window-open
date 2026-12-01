@@ -6,7 +6,9 @@
 import { getJSON } from './util/http.js';
 import { judge, decideWindowAdvice } from './core/grade.js';
 import { circleRing } from './core/zone.js';
-import { legacyHalfAngle, CALM_WSD } from './core/rules.js';
+import { halfAngle } from './core/rules.js';
+import { pgClass } from './core/stability.js';
+import { solarElevation } from './core/solar.js';
 import { parseTms } from './core/tmsParse.js';
 import { parseNcst } from './api/kmaNcst.js';
 import { parseSidoRealtime } from './api/airkorea.js';
@@ -138,7 +140,8 @@ function facilityView(s, isTop, src, levelByName) {
 }
 
 // PRD 6장 단계 2~4 — 저장 데이터로 판정. 바람이 없으면 judge()가 던지고 windError로 돌려준다(F-07 결정 B)
-function buildRealView(ex, snap) {
+// phiCfg = config/rules.json의 { sigmaYRatio, windUncertDeg, phiMin } (halfAngle의 cfg, PRD 8.3 (6))
+function buildRealView(ex, snap, phiCfg) {
   const levelByName = new Map((snap.tms ?? []).map((t) => [t.name, t.levelPct]));
   const facilities = snap.facilities.map((f) => toJudgeFacility(f, levelByName));
   const home = { lat: ex.lat, lng: ex.lng };
@@ -147,9 +150,15 @@ function buildRealView(ex, snap) {
 
   const vec = snap.ncst?.vec ?? null;
   const wsd = snap.ncst?.wsd ?? null;
-  const calm = wsd != null && wsd < CALM_WSD;
-  // PRD 8.3 (6) 하늘상태(V-19)가 아직 없어 v0.4 폴백 φ. 정온이면 φ를 쓰지 않는다
-  const phi = wsd == null || calm ? null : legacyHalfAngle(wsd);
+  // PRD 8.3 (6)(6-1) φ는 halfAngle() 한 번으로 정한다: 태양고도 → 안정도 → 허용각.
+  // 기준 시각 = 초단기실황 발표 시각(KST). 정온이면 halfAngle이 φ 없이(phi null, calm) 돌려준다
+  // TODO(V-19): 초단기예보 하늘상태(SKY) 필드 확인 필요 — 확인 방법: api-facts 3절을 kma_fcst.sample.json·기술문서로 갱신.
+  //             그 전까지 sky = null → pgClass null → v0.4 폴백 φ (T32)
+  const sky = null;
+  const refIso = kmaIso(snap.ncst?.baseDate, snap.ncst?.baseTime);
+  const solarElevDeg = refIso ? solarElevation(home.lat, home.lng, new Date(refIso)) : null;
+  const h = wsd == null ? null : halfAngle(wsd, pgClass({ wsd, solarElevDeg, sky }), phiCfg);
+  const phi = h?.phi ?? null;
   const alert = { active: false, unknown: true }; // 경보 API는 아직 연결 전 → "경보 정보 확인 불가"(PRD 8.4.1)
 
   const base = {
@@ -179,7 +188,12 @@ function buildRealView(ex, snap) {
   return {
     ...base,
     windError: false,
-    wind: { vec, wsd, calm: r.calm, phi, phi_source: 'legacy', phi_plume: null, phi_wind: null, cls: null },
+    // halfAngle 결과를 그대로 옮긴다(source 이름만 화면용으로: v0.6 → stability, v0.4 → legacy)
+    wind: {
+      vec, wsd, calm: r.calm, phi,
+      phi_source: h?.source === 'v0.6' ? 'stability' : 'legacy',
+      phi_plume: h?.plume ?? null, phi_wind: h?.wind ?? null, cls: h?.cls ?? null,
+    },
     grade: r.grade,
     total: r.total,
     reasonKey: r.reasonKey,
@@ -284,7 +298,8 @@ async function showExample(key, button) {
   }
   const text = rulesRes.value.text;
   const ex = EXAMPLES[key];
-  const vm = buildRealView(ex, snapRes.value);
+  const { sigmaYRatio, windUncertDeg, phiMin } = rulesRes.value;
+  const vm = buildRealView(ex, snapRes.value, { sigmaYRatio, windUncertDeg, phiMin });
 
   $('result').hidden = false;
   renderSnapshotBadge($('source-badge'), vm);

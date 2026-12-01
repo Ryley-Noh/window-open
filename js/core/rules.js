@@ -1,5 +1,6 @@
 // js/core/rules.js — 허용각·풍향 관문·사업장 점수 (순수 함수)
-// φ는 이 파일에서만 계산한다(PRD 12.3). halfAngle(v0.6 분해)은 F-07 4단계에서 추가한다.
+// φ는 이 파일에서만 계산한다(PRD 12.3). halfAngle(v0.6 분해)이 조회 1회에 한 번 φ를 정하고,
+// 판정·도형 처리·지도 부채꼴·근거 표 머리글이 그 결과를 같이 쓴다.
 // v0.4 숫자는 PRD가 고정한 규칙이라 상수로 둔다(사용자 승인 A안). 보정 대상(v0.6)은 cfg 인자로 받는다.
 
 // PRD 8.3 (6)·(7) 정온 기준 (가정) — WSD < 0.5 m/s면 방향 판정 불가. 판정 종합(grade.js)·halfAngle이 같이 쓴다
@@ -32,6 +33,41 @@ export function legacyHalfAngle(wsd) {
   if (wsd >= WS_STRONG) return PHI_STRONG;
   if (wsd >= WS_MODERATE) return PHI_MODERATE;
   return PHI_WEAK;
+}
+
+// PRD 8.3 (6) φ_연기 계수 — 2.15σy는 농도가 중심선의 10%로 떨어지는 폭(Briggs, 원문 확인 필요). F-07 Q-a
+const PLUME_WIDTH_FACTOR = 2.15;
+
+// PRD 8.3 (6) φ_연기 = atan(2.15 × σy/x 비율) (°). 계수가 숫자가 아니면 null
+function plumeDeg(cls, sigmaYRatio) {
+  const a = sigmaYRatio?.[cls];
+  if (!Number.isFinite(a)) return null;
+  return Math.atan(PLUME_WIDTH_FACTOR * a) * 180 / Math.PI;
+}
+
+// PRD 8.3 (6) φ_풍향 — windUncertDeg에서 wsd ≥ minWs인 첫 구간(minWs 내림차순, 파일 순서에 기대지 않음). 없으면 null
+function windUncertaintyDeg(wsd, table) {
+  if (!Array.isArray(table)) return null;
+  const hit = [...table].sort((x, y) => y.minWs - x.minWs).find((b) => wsd >= b.minWs);
+  return Number.isFinite(hit?.deg) ? hit.deg : null;
+}
+
+// PRD 8.3 (6)·12.3 허용각 φ = max(φ_min, √(φ_연기² + φ_풍향²)) — v0.6 분해
+// cfg = { sigmaYRatio, windUncertDeg, phiMin } (config/rules.json을 호출부가 넘김)
+// 정온(WSD < CALM_WSD)이면 방향 판정 불가가 먼저 → φ 없음(F-07 Q-b A안). WSD가 숫자가 아니면 오류
+// 안정도(pg)가 없거나 cfg가 모자라면 v0.4 표로 폴백(T32)
+export function halfAngle(wsd, pg, cfg) {
+  if (!Number.isFinite(wsd)) throw new TypeError(`halfAngle: 풍속이 숫자가 아님(${wsd})`);
+  if (wsd < CALM_WSD) return { phi: null, calm: true, source: 'v0.4' };
+
+  const fallback = { phi: legacyHalfAngle(wsd), source: 'v0.4' };
+  if (!pg || !cfg || !Number.isFinite(cfg.phiMin)) return fallback;
+  const plume = plumeDeg(pg.cls, cfg.sigmaYRatio);
+  const wind = windUncertaintyDeg(wsd, cfg.windUncertDeg);
+  if (plume == null || wind == null) return fallback;
+
+  const phi = Math.max(cfg.phiMin, Math.hypot(plume, wind));
+  return { phi, plume, wind, cls: pg.cls, source: 'v0.6' };
 }
 
 // PRD 8.3 (7) ③ 배출 수준 점수 — scoreFacility와 zone.js 구역 안 처리가 같이 쓴다
