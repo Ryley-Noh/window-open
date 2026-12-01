@@ -59,3 +59,30 @@ test('결측(wd 또는 c가 null) 행은 제외', need(cpfMod, 'cpf'), () => {
   const out = C.cpf(rows, { threshold: 40, minCount: 1 });
   assert.equal(out.find((b) => b.centerDeg === 0).n, 30);
 });
+
+// ---- F-28 보강 (사람 승인 12/1, 결정 8) ----
+
+test('calmWs 기본값 = rules.js CALM_WSD: ws 0.4 제외, 0.5 포함', need(cpfMod, 'cpf'), () => {
+  const rows = [
+    ...Array.from({ length: 30 }, () => ({ wd: 90, ws: 0.5, c: 50 })),
+    ...Array.from({ length: 10 }, () => ({ wd: 90, ws: 0.4, c: 50 })),
+  ];
+  const out = C.cpf(rows, { threshold: 40, minCount: 1 }); // calmWs 생략
+  assert.equal(out.find((b) => b.centerDeg === 90).n, 30);
+});
+
+test('wd = 360 → 0° 구간', need(cpfMod, 'cpf'), () => {
+  const rows = Array.from({ length: 30 }, () => ({ wd: 360, ws: 2, c: 5 }));
+  const out = C.cpf(rows, { threshold: 40, minCount: 1 });
+  assert.equal(out.find((b) => b.centerDeg === 0).n, 30);
+  assert.equal(out.reduce((s, b) => s + b.n, 0), 30);
+});
+
+test('c === threshold는 고농도로 센다(≥)', need(cpfMod, 'cpf'), () => {
+  const rows = [
+    ...Array.from({ length: 15 }, () => ({ wd: 180, ws: 2, c: 40 })),
+    ...Array.from({ length: 15 }, () => ({ wd: 180, ws: 2, c: 39.9 })),
+  ];
+  const out = C.cpf(rows, { threshold: 40, minCount: 30 });
+  assert.equal(out.find((b) => b.centerDeg === 180).cpf, 0.5);
+});

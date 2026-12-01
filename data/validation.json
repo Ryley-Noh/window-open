@@ -1,0 +1,4086 @@
+{
+  "version": 1,
+  "generatedAt": "2026-12-01T13:45:41.534Z",
+  "note": "상관관계이며 원인을 뜻하지 않음",
+  "period": {
+    "from": "2025-12",
+    "to": "2026-06",
+    "months": 7,
+    "label": "7개월(2025-12~2026-06) 기준"
+  },
+  "method": {
+    "pollutant": "SO₂ 시간값(에어코리아 최종확정)",
+    "wind": "울산 ASOS(지점 152) 시간자료",
+    "binDeg": 22.5,
+    "gradeMinHours": 30,
+    "p90": "측정소별 유효 SO₂ 전체, 오름차순 v[floor(0.9n)], ≥ 처리",
+    "radiusKm": 10,
+    "home": "측정소 좌표 = 집",
+    "levelPct": null,
+    "regionalBonus": "none",
+    "shapes": {
+      "a": "원 r 1km(facilities.json 그대로)",
+      "b": "같은 중심, r 0(점) — 주 지표"
+    },
+    "split": "짝수 달로 선택, 홀수 달로 확인 (달 = 측정 구간 시작 시각 기준)",
+    "excludes": "정온(ws < 0.5)·결측·QC(빈칸·0 외)·풍향 코드 이상값"
+  },
+  "stations": [
+    {
+      "name": "부곡동(울산)",
+      "lat": 35.4973,
+      "lng": 129.339,
+      "insideCircles": 5,
+      "so2": {
+        "p90Ppm": 0.0062,
+        "shareAtOrAbove": 0.101,
+        "n": 4962
+      },
+      "totalHours": 5088,
+      "usedHours": 4716,
+      "excluded": {
+        "timeBad": 0,
+        "noAsos": 0,
+        "so2Missing": 126,
+        "wsMissing": 0,
+        "qc": 0,
+        "calm": 246,
+        "wdBad": 0,
+        "wdMissing": 0
+      },
+      "phiSources": {
+        "v0.6": 4716
+      },
+      "stabilityClasses": {
+        "E": 370,
+        "F": 1260,
+        "B": 717,
+        "C": 796,
+        "D": 1401,
+        "A": 172
+      },
+      "cpf": [
+        {
+          "centerDeg": 0,
+          "n": 184,
+          "cpf": 0.0272
+        },
+        {
+          "centerDeg": 22.5,
+          "n": 361,
+          "cpf": 0.0499
+        },
+        {
+          "centerDeg": 45,
+          "n": 499,
+          "cpf": 0.0381
+        },
+        {
+          "centerDeg": 67.5,
+          "n": 317,
+          "cpf": 0.0536
+        },
+        {
+          "centerDeg": 90,
+          "n": 270,
+          "cpf": 0.2037
+        },
+        {
+          "centerDeg": 112.5,
+          "n": 193,
+          "cpf": 0.2798
+        },
+        {
+          "centerDeg": 135,
+          "n": 200,
+          "cpf": 0.415
+        },
+        {
+          "centerDeg": 157.5,
+          "n": 223,
+          "cpf": 0.3498
+        },
+        {
+          "centerDeg": 180,
+          "n": 192,
+          "cpf": 0.3333
+        },
+        {
+          "centerDeg": 202.5,
+          "n": 185,
+          "cpf": 0.1892
+        },
+        {
+          "centerDeg": 225,
+          "n": 248,
+          "cpf": 0.0363
+        },
+        {
+          "centerDeg": 247.5,
+          "n": 133,
+          "cpf": 0.015
+        },
+        {
+          "centerDeg": 270,
+          "n": 291,
+          "cpf": 0.0172
+        },
+        {
+          "centerDeg": 292.5,
+          "n": 599,
+          "cpf": 0.0184
+        },
+        {
+          "centerDeg": 315,
+          "n": 543,
+          "cpf": 0.0166
+        },
+        {
+          "centerDeg": 337.5,
+          "n": 278,
+          "cpf": 0.0216
+        }
+      ],
+      "peak": {
+        "centerDeg": 135,
+        "maxCpf": 0.415,
+        "widthDeg": 90,
+        "fromDeg": 112.5,
+        "toDeg": 180
+      },
+      "facilityBearingsDeg": [
+        {
+          "deg": 1.1,
+          "km": 1.09
+        },
+        {
+          "deg": 12.4,
+          "km": 2.04
+        },
+        {
+          "deg": 19.8,
+          "km": 2.77
+        },
+        {
+          "deg": 19.9,
+          "km": 3.55
+        },
+        {
+          "deg": 24.7,
+          "km": 5.3
+        },
+        {
+          "deg": 26.6,
+          "km": 2.62
+        },
+        {
+          "deg": 28,
+          "km": 2.81
+        },
+        {
+          "deg": 28.4,
+          "km": 3.09
+        },
+        {
+          "deg": 29.8,
+          "km": 3.42
+        },
+        {
+          "deg": 30.7,
+          "km": 4.34
+        },
+        {
+          "deg": 42.2,
+          "km": 3.29
+        },
+        {
+          "deg": 42.6,
+          "km": 6.16
+        },
+        {
+          "deg": 54.4,
+          "km": 3.58
+        },
+        {
+          "deg": 56.5,
+          "km": 3.23
+        },
+        {
+          "deg": 57.2,
+          "km": 2.45
+        },
+        {
+          "deg": 59.3,
+          "km": 3.1
+        },
+        {
+          "deg": 59.5,
+          "km": 3.63
+        },
+        {
+          "deg": 64.7,
+          "km": 4.45
+        },
+        {
+          "deg": 65.8,
+          "km": 2.54
+        },
+        {
+          "deg": 65.9,
+          "km": 3.95
+        },
+        {
+          "deg": 66.8,
+          "km": 1.7
+        },
+        {
+          "deg": 66.8,
+          "km": 1.7
+        },
+        {
+          "deg": 71.5,
+          "km": 1.92
+        },
+        {
+          "deg": 75.3,
+          "km": 5.96
+        },
+        {
+          "deg": 92.8,
+          "km": 1.88
+        },
+        {
+          "deg": 105.1,
+          "km": 1.43
+        },
+        {
+          "deg": 109.9,
+          "km": 2.88
+        },
+        {
+          "deg": 112,
+          "km": 4.46
+        },
+        {
+          "deg": 122,
+          "km": 4.43
+        },
+        {
+          "deg": 129.1,
+          "km": 2.09
+        },
+        {
+          "deg": 132.3,
+          "km": 3.03
+        },
+        {
+          "deg": 135.9,
+          "km": 3.05
+        },
+        {
+          "deg": 137.7,
+          "km": 3.14
+        },
+        {
+          "deg": 140.5,
+          "km": 2.06
+        },
+        {
+          "deg": 141.6,
+          "km": 2.82
+        },
+        {
+          "deg": 146.2,
+          "km": 3.25
+        },
+        {
+          "deg": 146.3,
+          "km": 2.35
+        },
+        {
+          "deg": 149.4,
+          "km": 4.23
+        },
+        {
+          "deg": 156,
+          "km": 3.89
+        },
+        {
+          "deg": 156,
+          "km": 3.89
+        },
+        {
+          "deg": 156,
+          "km": 4.36
+        },
+        {
+          "deg": 167.4,
+          "km": 1.63
+        },
+        {
+          "deg": 170.4,
+          "km": 7.53
+        },
+        {
+          "deg": 174,
+          "km": 9.5
+        },
+        {
+          "deg": 175,
+          "km": 7.47
+        },
+        {
+          "deg": 175.3,
+          "km": 9.89
+        },
+        {
+          "deg": 175.5,
+          "km": 8.73
+        },
+        {
+          "deg": 176.1,
+          "km": 3.52
+        },
+        {
+          "deg": 177.9,
+          "km": 9.39
+        },
+        {
+          "deg": 177.9,
+          "km": 6.88
+        },
+        {
+          "deg": 178.9,
+          "km": 9.38
+        },
+        {
+          "deg": 179.2,
+          "km": 7.89
+        },
+        {
+          "deg": 179.6,
+          "km": 8.99
+        },
+        {
+          "deg": 179.7,
+          "km": 8.77
+        },
+        {
+          "deg": 180.3,
+          "km": 3.82
+        },
+        {
+          "deg": 180.5,
+          "km": 4.78
+        },
+        {
+          "deg": 181.1,
+          "km": 7.76
+        },
+        {
+          "deg": 181.4,
+          "km": 7.45
+        },
+        {
+          "deg": 183.1,
+          "km": 6.82
+        },
+        {
+          "deg": 183.5,
+          "km": 6.93
+        },
+        {
+          "deg": 185.5,
+          "km": 6.77
+        },
+        {
+          "deg": 186.1,
+          "km": 8.45
+        },
+        {
+          "deg": 186.8,
+          "km": 4.37
+        },
+        {
+          "deg": 188.5,
+          "km": 4.41
+        },
+        {
+          "deg": 213.2,
+          "km": 0.42
+        },
+        {
+          "deg": 219.7,
+          "km": 6.87
+        },
+        {
+          "deg": 226,
+          "km": 1.7
+        },
+        {
+          "deg": 229.5,
+          "km": 1.25
+        },
+        {
+          "deg": 231.1,
+          "km": 0.86
+        },
+        {
+          "deg": 239.9,
+          "km": 1.07
+        },
+        {
+          "deg": 240.4,
+          "km": 1.68
+        },
+        {
+          "deg": 243.5,
+          "km": 2.13
+        },
+        {
+          "deg": 252.8,
+          "km": 1.89
+        },
+        {
+          "deg": 257.1,
+          "km": 0.73
+        },
+        {
+          "deg": 260.5,
+          "km": 0.99
+        },
+        {
+          "deg": 261.9,
+          "km": 1.31
+        },
+        {
+          "deg": 265.8,
+          "km": 1.99
+        },
+        {
+          "deg": 267.5,
+          "km": 1.58
+        },
+        {
+          "deg": 279.6,
+          "km": 1.67
+        },
+        {
+          "deg": 349.9,
+          "km": 0.62
+        }
+      ],
+      "tables": {
+        "a-v0.4": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4716,
+                "high": 470,
+                "share": 0.0997
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2674,
+                "high": 252,
+                "share": 0.0942
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2042,
+                "high": 218,
+                "share": 0.1068
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "a-v0.6": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4716,
+                "high": 470,
+                "share": 0.0997
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2674,
+                "high": 252,
+                "share": 0.0942
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2042,
+                "high": 218,
+                "share": 0.1068
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-v0.4": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4561,
+                "high": 469,
+                "share": 0.1028
+              },
+              "보통": {
+                "n": 155,
+                "high": 1,
+                "share": 0.0065
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2596,
+                "high": 252,
+                "share": 0.0971
+              },
+              "보통": {
+                "n": 78,
+                "high": 0,
+                "share": 0
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1965,
+                "high": 217,
+                "share": 0.1104
+              },
+              "보통": {
+                "n": 77,
+                "high": 1,
+                "share": 0.013
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-v0.6": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4561,
+                "high": 469,
+                "share": 0.1028
+              },
+              "보통": {
+                "n": 155,
+                "high": 1,
+                "share": 0.0065
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2596,
+                "high": 252,
+                "share": 0.0971
+              },
+              "보통": {
+                "n": 78,
+                "high": 0,
+                "share": 0
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1965,
+                "high": 217,
+                "share": 0.1104
+              },
+              "보통": {
+                "n": 77,
+                "high": 1,
+                "share": 0.013
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off-15": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4224,
+                "high": 463,
+                "share": 0.1096
+              },
+              "보통": {
+                "n": 492,
+                "high": 7,
+                "share": 0.0142
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2408,
+                "high": 250,
+                "share": 0.1038
+              },
+              "보통": {
+                "n": 266,
+                "high": 2,
+                "share": 0.0075
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1816,
+                "high": 213,
+                "share": 0.1173
+              },
+              "보통": {
+                "n": 226,
+                "high": 5,
+                "share": 0.0221
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off-10": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4353,
+                "high": 468,
+                "share": 0.1075
+              },
+              "보통": {
+                "n": 363,
+                "high": 2,
+                "share": 0.0055
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2482,
+                "high": 252,
+                "share": 0.1015
+              },
+              "보통": {
+                "n": 192,
+                "high": 0,
+                "share": 0
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1871,
+                "high": 216,
+                "share": 0.1154
+              },
+              "보통": {
+                "n": 171,
+                "high": 2,
+                "share": 0.0117
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off-5": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4561,
+                "high": 469,
+                "share": 0.1028
+              },
+              "보통": {
+                "n": 155,
+                "high": 1,
+                "share": 0.0065
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2596,
+                "high": 252,
+                "share": 0.0971
+              },
+              "보통": {
+                "n": 78,
+                "high": 0,
+                "share": 0
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1965,
+                "high": 217,
+                "share": 0.1104
+              },
+              "보통": {
+                "n": 77,
+                "high": 1,
+                "share": 0.013
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off0": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4561,
+                "high": 469,
+                "share": 0.1028
+              },
+              "보통": {
+                "n": 155,
+                "high": 1,
+                "share": 0.0065
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2596,
+                "high": 252,
+                "share": 0.0971
+              },
+              "보통": {
+                "n": 78,
+                "high": 0,
+                "share": 0
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1965,
+                "high": 217,
+                "share": 0.1104
+              },
+              "보통": {
+                "n": 77,
+                "high": 1,
+                "share": 0.013
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off5": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4621,
+                "high": 470,
+                "share": 0.1017
+              },
+              "보통": {
+                "n": 95,
+                "high": 0,
+                "share": 0
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2630,
+                "high": 252,
+                "share": 0.0958
+              },
+              "보통": {
+                "n": 44,
+                "high": 0,
+                "share": 0
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1991,
+                "high": 218,
+                "share": 0.1095
+              },
+              "보통": {
+                "n": 51,
+                "high": 0,
+                "share": 0
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off10": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4716,
+                "high": 470,
+                "share": 0.0997
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2674,
+                "high": 252,
+                "share": 0.0942
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2042,
+                "high": 218,
+                "share": 0.1068
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off15": {
+          "all": {
+            "n": 4716,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4716,
+                "high": 470,
+                "share": 0.0997
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2674,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2674,
+                "high": 252,
+                "share": 0.0942
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2042,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2042,
+                "high": 218,
+                "share": 0.1068
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "여천동(울산)",
+      "lat": 35.5186,
+      "lng": 129.3653,
+      "insideCircles": 7,
+      "so2": {
+        "p90Ppm": 0.0065,
+        "shareAtOrAbove": 0.1042,
+        "n": 4912
+      },
+      "totalHours": 5088,
+      "usedHours": 4663,
+      "excluded": {
+        "timeBad": 0,
+        "noAsos": 0,
+        "so2Missing": 176,
+        "wsMissing": 0,
+        "qc": 0,
+        "calm": 249,
+        "wdBad": 0,
+        "wdMissing": 0
+      },
+      "phiSources": {
+        "v0.6": 4663
+      },
+      "stabilityClasses": {
+        "E": 370,
+        "F": 1247,
+        "B": 715,
+        "C": 793,
+        "D": 1370,
+        "A": 168
+      },
+      "cpf": [
+        {
+          "centerDeg": 0,
+          "n": 183,
+          "cpf": 0.0656
+        },
+        {
+          "centerDeg": 22.5,
+          "n": 355,
+          "cpf": 0.0507
+        },
+        {
+          "centerDeg": 45,
+          "n": 487,
+          "cpf": 0.0452
+        },
+        {
+          "centerDeg": 67.5,
+          "n": 305,
+          "cpf": 0.0426
+        },
+        {
+          "centerDeg": 90,
+          "n": 266,
+          "cpf": 0.0451
+        },
+        {
+          "centerDeg": 112.5,
+          "n": 199,
+          "cpf": 0.0553
+        },
+        {
+          "centerDeg": 135,
+          "n": 201,
+          "cpf": 0.1542
+        },
+        {
+          "centerDeg": 157.5,
+          "n": 223,
+          "cpf": 0.157
+        },
+        {
+          "centerDeg": 180,
+          "n": 192,
+          "cpf": 0.2448
+        },
+        {
+          "centerDeg": 202.5,
+          "n": 185,
+          "cpf": 0.373
+        },
+        {
+          "centerDeg": 225,
+          "n": 254,
+          "cpf": 0.4055
+        },
+        {
+          "centerDeg": 247.5,
+          "n": 128,
+          "cpf": 0.1484
+        },
+        {
+          "centerDeg": 270,
+          "n": 285,
+          "cpf": 0.0947
+        },
+        {
+          "centerDeg": 292.5,
+          "n": 590,
+          "cpf": 0.0475
+        },
+        {
+          "centerDeg": 315,
+          "n": 535,
+          "cpf": 0.0299
+        },
+        {
+          "centerDeg": 337.5,
+          "n": 275,
+          "cpf": 0.0473
+        }
+      ],
+      "peak": {
+        "centerDeg": 225,
+        "maxCpf": 0.40551181102362205,
+        "widthDeg": 67.5,
+        "fromDeg": 180,
+        "toDeg": 225
+      },
+      "facilityBearingsDeg": [
+        {
+          "deg": 39.6,
+          "km": 2.81
+        },
+        {
+          "deg": 104.3,
+          "km": 3.49
+        },
+        {
+          "deg": 105.7,
+          "km": 1.71
+        },
+        {
+          "deg": 118.3,
+          "km": 0.6
+        },
+        {
+          "deg": 121.5,
+          "km": 1.44
+        },
+        {
+          "deg": 125.1,
+          "km": 0.92
+        },
+        {
+          "deg": 151.8,
+          "km": 0.67
+        },
+        {
+          "deg": 156.6,
+          "km": 4.4
+        },
+        {
+          "deg": 160.3,
+          "km": 0.84
+        },
+        {
+          "deg": 163.7,
+          "km": 4.91
+        },
+        {
+          "deg": 174.4,
+          "km": 3.37
+        },
+        {
+          "deg": 181.9,
+          "km": 4.41
+        },
+        {
+          "deg": 182.2,
+          "km": 6.02
+        },
+        {
+          "deg": 182.8,
+          "km": 1.33
+        },
+        {
+          "deg": 183.2,
+          "km": 4.57
+        },
+        {
+          "deg": 183.2,
+          "km": 4.7
+        },
+        {
+          "deg": 185.5,
+          "km": 6.38
+        },
+        {
+          "deg": 186.5,
+          "km": 5.1
+        },
+        {
+          "deg": 186.5,
+          "km": 9.86
+        },
+        {
+          "deg": 187.7,
+          "km": 5.97
+        },
+        {
+          "deg": 187.7,
+          "km": 5.97
+        },
+        {
+          "deg": 187.8,
+          "km": 4.62
+        },
+        {
+          "deg": 190,
+          "km": 9.96
+        },
+        {
+          "deg": 191.6,
+          "km": 2.51
+        },
+        {
+          "deg": 191.7,
+          "km": 3.76
+        },
+        {
+          "deg": 193,
+          "km": 9.49
+        },
+        {
+          "deg": 194,
+          "km": 4.46
+        },
+        {
+          "deg": 195.1,
+          "km": 4.1
+        },
+        {
+          "deg": 196.7,
+          "km": 9.58
+        },
+        {
+          "deg": 196.8,
+          "km": 9.7
+        },
+        {
+          "deg": 197.1,
+          "km": 1.09
+        },
+        {
+          "deg": 197.7,
+          "km": 1.85
+        },
+        {
+          "deg": 198.4,
+          "km": 9.6
+        },
+        {
+          "deg": 198.7,
+          "km": 7.54
+        },
+        {
+          "deg": 200,
+          "km": 2.92
+        },
+        {
+          "deg": 200,
+          "km": 6.26
+        },
+        {
+          "deg": 201.2,
+          "km": 6.64
+        },
+        {
+          "deg": 203.4,
+          "km": 7.31
+        },
+        {
+          "deg": 204.2,
+          "km": 7.38
+        },
+        {
+          "deg": 205.6,
+          "km": 1.88
+        },
+        {
+          "deg": 205.6,
+          "km": 1.88
+        },
+        {
+          "deg": 207.1,
+          "km": 4.45
+        },
+        {
+          "deg": 223.8,
+          "km": 3.77
+        },
+        {
+          "deg": 225.5,
+          "km": 5.06
+        },
+        {
+          "deg": 226.3,
+          "km": 4.61
+        },
+        {
+          "deg": 226.4,
+          "km": 4.21
+        },
+        {
+          "deg": 228.7,
+          "km": 4.4
+        },
+        {
+          "deg": 230.2,
+          "km": 5
+        },
+        {
+          "deg": 230.7,
+          "km": 4
+        },
+        {
+          "deg": 232.3,
+          "km": 5.42
+        },
+        {
+          "deg": 233,
+          "km": 4.2
+        },
+        {
+          "deg": 234.8,
+          "km": 3.05
+        },
+        {
+          "deg": 235,
+          "km": 5.11
+        },
+        {
+          "deg": 235.2,
+          "km": 4.47
+        },
+        {
+          "deg": 238.4,
+          "km": 4.65
+        },
+        {
+          "deg": 240.1,
+          "km": 5.04
+        },
+        {
+          "deg": 241.5,
+          "km": 2.68
+        },
+        {
+          "deg": 242.6,
+          "km": 4.54
+        },
+        {
+          "deg": 259.1,
+          "km": 1.98
+        },
+        {
+          "deg": 268.7,
+          "km": 1.21
+        },
+        {
+          "deg": 275.8,
+          "km": 1.07
+        },
+        {
+          "deg": 279.2,
+          "km": 1.46
+        },
+        {
+          "deg": 290.7,
+          "km": 0.97
+        },
+        {
+          "deg": 292.4,
+          "km": 0.18
+        },
+        {
+          "deg": 309.7,
+          "km": 1.52
+        },
+        {
+          "deg": 311.2,
+          "km": 0.91
+        },
+        {
+          "deg": 353.2,
+          "km": 1.38
+        },
+        {
+          "deg": 356.2,
+          "km": 2.45
+        }
+      ],
+      "tables": {
+        "a-v0.4": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4663,
+                "high": 476,
+                "share": 0.1021
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2615,
+                "high": 273,
+                "share": 0.1044
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2048,
+                "high": 203,
+                "share": 0.0991
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "a-v0.6": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4663,
+                "high": 476,
+                "share": 0.1021
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2615,
+                "high": 273,
+                "share": 0.1044
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2048,
+                "high": 203,
+                "share": 0.0991
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-v0.4": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4663,
+                "high": 476,
+                "share": 0.1021
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2615,
+                "high": 273,
+                "share": 0.1044
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2048,
+                "high": 203,
+                "share": 0.0991
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-v0.6": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4663,
+                "high": 476,
+                "share": 0.1021
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2615,
+                "high": 273,
+                "share": 0.1044
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2048,
+                "high": 203,
+                "share": 0.0991
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off-15": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4574,
+                "high": 471,
+                "share": 0.103
+              },
+              "보통": {
+                "n": 89,
+                "high": 5,
+                "share": 0.0562
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2572,
+                "high": 269,
+                "share": 0.1046
+              },
+              "보통": {
+                "n": 43,
+                "high": 4,
+                "share": 0.093
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2002,
+                "high": 202,
+                "share": 0.1009
+              },
+              "보통": {
+                "n": 46,
+                "high": 1,
+                "share": 0.0217
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off-10": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4574,
+                "high": 471,
+                "share": 0.103
+              },
+              "보통": {
+                "n": 89,
+                "high": 5,
+                "share": 0.0562
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2572,
+                "high": 269,
+                "share": 0.1046
+              },
+              "보통": {
+                "n": 43,
+                "high": 4,
+                "share": 0.093
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2002,
+                "high": 202,
+                "share": 0.1009
+              },
+              "보통": {
+                "n": 46,
+                "high": 1,
+                "share": 0.0217
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off-5": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4581,
+                "high": 471,
+                "share": 0.1028
+              },
+              "보통": {
+                "n": 82,
+                "high": 5,
+                "share": 0.061
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2575,
+                "high": 269,
+                "share": 0.1045
+              },
+              "보통": {
+                "n": 40,
+                "high": 4,
+                "share": 0.1
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2006,
+                "high": 202,
+                "share": 0.1007
+              },
+              "보통": {
+                "n": 42,
+                "high": 1,
+                "share": 0.0238
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off0": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4663,
+                "high": 476,
+                "share": 0.1021
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2615,
+                "high": 273,
+                "share": 0.1044
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2048,
+                "high": 203,
+                "share": 0.0991
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off5": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4663,
+                "high": 476,
+                "share": 0.1021
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2615,
+                "high": 273,
+                "share": 0.1044
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2048,
+                "high": 203,
+                "share": 0.0991
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off10": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4663,
+                "high": 476,
+                "share": 0.1021
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2615,
+                "high": 273,
+                "share": 0.1044
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2048,
+                "high": 203,
+                "share": 0.0991
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-off15": {
+          "all": {
+            "n": 4663,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4663,
+                "high": 476,
+                "share": 0.1021
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": null,
+          "even": {
+            "n": 2615,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2615,
+                "high": 273,
+                "share": 0.1044
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2048,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2048,
+                "high": 203,
+                "share": 0.0991
+              },
+              "보통": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "덕신리",
+      "lat": 35.4348,
+      "lng": 129.3145,
+      "insideCircles": 0,
+      "so2": {
+        "p90Ppm": 0.0041,
+        "shareAtOrAbove": 0.1003,
+        "n": 4966
+      },
+      "totalHours": 5088,
+      "usedHours": 4717,
+      "excluded": {
+        "timeBad": 0,
+        "noAsos": 0,
+        "so2Missing": 122,
+        "wsMissing": 0,
+        "qc": 0,
+        "calm": 249,
+        "wdBad": 0,
+        "wdMissing": 0
+      },
+      "phiSources": {
+        "v0.6": 4717
+      },
+      "stabilityClasses": {
+        "E": 375,
+        "F": 1266,
+        "B": 702,
+        "C": 792,
+        "D": 1406,
+        "A": 176
+      },
+      "cpf": [
+        {
+          "centerDeg": 0,
+          "n": 183,
+          "cpf": 0.0437
+        },
+        {
+          "centerDeg": 22.5,
+          "n": 355,
+          "cpf": 0.0507
+        },
+        {
+          "centerDeg": 45,
+          "n": 500,
+          "cpf": 0.088
+        },
+        {
+          "centerDeg": 67.5,
+          "n": 315,
+          "cpf": 0.1587
+        },
+        {
+          "centerDeg": 90,
+          "n": 269,
+          "cpf": 0.3643
+        },
+        {
+          "centerDeg": 112.5,
+          "n": 196,
+          "cpf": 0.3776
+        },
+        {
+          "centerDeg": 135,
+          "n": 198,
+          "cpf": 0.2778
+        },
+        {
+          "centerDeg": 157.5,
+          "n": 228,
+          "cpf": 0.1667
+        },
+        {
+          "centerDeg": 180,
+          "n": 193,
+          "cpf": 0.1813
+        },
+        {
+          "centerDeg": 202.5,
+          "n": 185,
+          "cpf": 0.1351
+        },
+        {
+          "centerDeg": 225,
+          "n": 254,
+          "cpf": 0.0709
+        },
+        {
+          "centerDeg": 247.5,
+          "n": 128,
+          "cpf": 0.0234
+        },
+        {
+          "centerDeg": 270,
+          "n": 289,
+          "cpf": 0.0069
+        },
+        {
+          "centerDeg": 292.5,
+          "n": 598,
+          "cpf": 0.0134
+        },
+        {
+          "centerDeg": 315,
+          "n": 547,
+          "cpf": 0.0037
+        },
+        {
+          "centerDeg": 337.5,
+          "n": 279,
+          "cpf": 0.0215
+        }
+      ],
+      "peak": {
+        "centerDeg": 112.5,
+        "maxCpf": 0.37755102040816324,
+        "widthDeg": 67.5,
+        "fromDeg": 90,
+        "toDeg": 135
+      },
+      "facilityBearingsDeg": [
+        {
+          "deg": 2,
+          "km": 6.81
+        },
+        {
+          "deg": 3,
+          "km": 6.01
+        },
+        {
+          "deg": 3.7,
+          "km": 6.4
+        },
+        {
+          "deg": 4.5,
+          "km": 7.25
+        },
+        {
+          "deg": 5.3,
+          "km": 6.91
+        },
+        {
+          "deg": 7.1,
+          "km": 6.17
+        },
+        {
+          "deg": 7.8,
+          "km": 6.83
+        },
+        {
+          "deg": 9.8,
+          "km": 5.85
+        },
+        {
+          "deg": 10.4,
+          "km": 6.9
+        },
+        {
+          "deg": 11.4,
+          "km": 6.54
+        },
+        {
+          "deg": 11.7,
+          "km": 6.27
+        },
+        {
+          "deg": 12.5,
+          "km": 6.95
+        },
+        {
+          "deg": 13.6,
+          "km": 6.6
+        },
+        {
+          "deg": 15.6,
+          "km": 8.34
+        },
+        {
+          "deg": 15.6,
+          "km": 7.85
+        },
+        {
+          "deg": 16.5,
+          "km": 9.33
+        },
+        {
+          "deg": 16.8,
+          "km": 6.89
+        },
+        {
+          "deg": 20.1,
+          "km": 9.89
+        },
+        {
+          "deg": 25.7,
+          "km": 5.95
+        },
+        {
+          "deg": 26.4,
+          "km": 8.51
+        },
+        {
+          "deg": 26.4,
+          "km": 8.51
+        },
+        {
+          "deg": 27.3,
+          "km": 9.32
+        },
+        {
+          "deg": 28.1,
+          "km": 8.57
+        },
+        {
+          "deg": 28.7,
+          "km": 7.5
+        },
+        {
+          "deg": 29.6,
+          "km": 9.19
+        },
+        {
+          "deg": 29.8,
+          "km": 9.83
+        },
+        {
+          "deg": 30.8,
+          "km": 7.99
+        },
+        {
+          "deg": 31.2,
+          "km": 3.02
+        },
+        {
+          "deg": 33.1,
+          "km": 3.11
+        },
+        {
+          "deg": 33.4,
+          "km": 6.42
+        },
+        {
+          "deg": 34.2,
+          "km": 6.82
+        },
+        {
+          "deg": 35.1,
+          "km": 3.82
+        },
+        {
+          "deg": 35.2,
+          "km": 6.11
+        },
+        {
+          "deg": 35.6,
+          "km": 4.22
+        },
+        {
+          "deg": 39.6,
+          "km": 7.74
+        },
+        {
+          "deg": 39.9,
+          "km": 6.18
+        },
+        {
+          "deg": 42.2,
+          "km": 6.64
+        },
+        {
+          "deg": 42.4,
+          "km": 6.44
+        },
+        {
+          "deg": 43.1,
+          "km": 6.34
+        },
+        {
+          "deg": 43.5,
+          "km": 5.86
+        },
+        {
+          "deg": 45.1,
+          "km": 3.08
+        },
+        {
+          "deg": 48.2,
+          "km": 5.1
+        },
+        {
+          "deg": 48.2,
+          "km": 5.1
+        },
+        {
+          "deg": 50.2,
+          "km": 8.26
+        },
+        {
+          "deg": 52.4,
+          "km": 7.55
+        },
+        {
+          "deg": 52.9,
+          "km": 5.48
+        },
+        {
+          "deg": 53.3,
+          "km": 4.97
+        },
+        {
+          "deg": 82.4,
+          "km": 1.58
+        },
+        {
+          "deg": 85.6,
+          "km": 1.86
+        },
+        {
+          "deg": 88.4,
+          "km": 2.47
+        },
+        {
+          "deg": 88.9,
+          "km": 1.8
+        },
+        {
+          "deg": 97.8,
+          "km": 3.51
+        },
+        {
+          "deg": 99.6,
+          "km": 2.91
+        },
+        {
+          "deg": 103.8,
+          "km": 2.09
+        },
+        {
+          "deg": 111.3,
+          "km": 2.23
+        },
+        {
+          "deg": 111.9,
+          "km": 2.51
+        },
+        {
+          "deg": 121,
+          "km": 3.4
+        },
+        {
+          "deg": 128,
+          "km": 4.07
+        },
+        {
+          "deg": 128.8,
+          "km": 2.9
+        },
+        {
+          "deg": 131.8,
+          "km": 3.07
+        },
+        {
+          "deg": 133.4,
+          "km": 3.53
+        },
+        {
+          "deg": 133.8,
+          "km": 4.2
+        },
+        {
+          "deg": 135.3,
+          "km": 3.42
+        },
+        {
+          "deg": 137.7,
+          "km": 1.96
+        },
+        {
+          "deg": 307.6,
+          "km": 2.73
+        }
+      ],
+      "tables": {
+        "a-v0.4": {
+          "all": {
+            "n": 4717,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4395,
+                "high": 466,
+                "share": 0.106
+              },
+              "보통": {
+                "n": 322,
+                "high": 18,
+                "share": 0.0559
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2451,
+                "high": 273,
+                "share": 0.1114
+              },
+              "보통": {
+                "n": 202,
+                "high": 10,
+                "share": 0.0495
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1944,
+                "high": 193,
+                "share": 0.0993
+              },
+              "보통": {
+                "n": 120,
+                "high": 8,
+                "share": 0.0667
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "a-v0.6": {
+          "all": {
+            "n": 4717,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 4395,
+                "high": 466,
+                "share": 0.106
+              },
+              "보통": {
+                "n": 322,
+                "high": 18,
+                "share": 0.0559
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 2451,
+                "high": 273,
+                "share": 0.1114
+              },
+              "보통": {
+                "n": 202,
+                "high": 10,
+                "share": 0.0495
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": null,
+            "rows": {
+              "높음": {
+                "n": 1944,
+                "high": 193,
+                "share": 0.0993
+              },
+              "보통": {
+                "n": 120,
+                "high": 8,
+                "share": 0.0667
+              },
+              "낮음": {
+                "n": 0,
+                "high": 0,
+                "share": null
+              }
+            }
+          }
+        },
+        "b-v0.4": {
+          "all": {
+            "n": 4717,
+            "discrimination": 2.115,
+            "rows": {
+              "높음": {
+                "n": 3425,
+                "high": 405,
+                "share": 0.1182
+              },
+              "보통": {
+                "n": 970,
+                "high": 61,
+                "share": 0.0629
+              },
+              "낮음": {
+                "n": 322,
+                "high": 18,
+                "share": 0.0559
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": 2.536,
+            "rows": {
+              "높음": {
+                "n": 1920,
+                "high": 241,
+                "share": 0.1255
+              },
+              "보통": {
+                "n": 531,
+                "high": 32,
+                "share": 0.0603
+              },
+              "낮음": {
+                "n": 202,
+                "high": 10,
+                "share": 0.0495
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.635,
+            "rows": {
+              "높음": {
+                "n": 1505,
+                "high": 164,
+                "share": 0.109
+              },
+              "보통": {
+                "n": 439,
+                "high": 29,
+                "share": 0.0661
+              },
+              "낮음": {
+                "n": 120,
+                "high": 8,
+                "share": 0.0667
+              }
+            }
+          }
+        },
+        "b-v0.6": {
+          "all": {
+            "n": 4717,
+            "discrimination": 2.124,
+            "rows": {
+              "높음": {
+                "n": 3360,
+                "high": 403,
+                "share": 0.1199
+              },
+              "보통": {
+                "n": 1056,
+                "high": 64,
+                "share": 0.0606
+              },
+              "낮음": {
+                "n": 301,
+                "high": 17,
+                "share": 0.0565
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": 2.594,
+            "rows": {
+              "높음": {
+                "n": 1876,
+                "high": 238,
+                "share": 0.1269
+              },
+              "보통": {
+                "n": 593,
+                "high": 36,
+                "share": 0.0607
+              },
+              "낮음": {
+                "n": 184,
+                "high": 9,
+                "share": 0.0489
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.626,
+            "rows": {
+              "높음": {
+                "n": 1484,
+                "high": 165,
+                "share": 0.1112
+              },
+              "보통": {
+                "n": 463,
+                "high": 28,
+                "share": 0.0605
+              },
+              "낮음": {
+                "n": 117,
+                "high": 8,
+                "share": 0.0684
+              }
+            }
+          }
+        },
+        "b-off-15": {
+          "all": {
+            "n": 4717,
+            "discrimination": 1.595,
+            "rows": {
+              "높음": {
+                "n": 2577,
+                "high": 334,
+                "share": 0.1296
+              },
+              "보통": {
+                "n": 1660,
+                "high": 111,
+                "share": 0.0669
+              },
+              "낮음": {
+                "n": 480,
+                "high": 39,
+                "share": 0.0813
+              }
+            }
+          },
+          "orderHolds": false,
+          "even": {
+            "n": 2653,
+            "discrimination": 2.244,
+            "rows": {
+              "높음": {
+                "n": 1441,
+                "high": 209,
+                "share": 0.145
+              },
+              "보통": {
+                "n": 918,
+                "high": 55,
+                "share": 0.0599
+              },
+              "낮음": {
+                "n": 294,
+                "high": 19,
+                "share": 0.0646
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.023,
+            "rows": {
+              "높음": {
+                "n": 1136,
+                "high": 125,
+                "share": 0.11
+              },
+              "보통": {
+                "n": 742,
+                "high": 56,
+                "share": 0.0755
+              },
+              "낮음": {
+                "n": 186,
+                "high": 20,
+                "share": 0.1075
+              }
+            }
+          }
+        },
+        "b-off-10": {
+          "all": {
+            "n": 4717,
+            "discrimination": 1.974,
+            "rows": {
+              "높음": {
+                "n": 2786,
+                "high": 352,
+                "share": 0.1263
+              },
+              "보통": {
+                "n": 1556,
+                "high": 108,
+                "share": 0.0694
+              },
+              "낮음": {
+                "n": 375,
+                "high": 24,
+                "share": 0.064
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": 2.858,
+            "rows": {
+              "높음": {
+                "n": 1546,
+                "high": 216,
+                "share": 0.1397
+              },
+              "보통": {
+                "n": 882,
+                "high": 56,
+                "share": 0.0635
+              },
+              "낮음": {
+                "n": 225,
+                "high": 11,
+                "share": 0.0489
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.266,
+            "rows": {
+              "높음": {
+                "n": 1240,
+                "high": 136,
+                "share": 0.1097
+              },
+              "보통": {
+                "n": 674,
+                "high": 52,
+                "share": 0.0772
+              },
+              "낮음": {
+                "n": 150,
+                "high": 13,
+                "share": 0.0867
+              }
+            }
+          }
+        },
+        "b-off-5": {
+          "all": {
+            "n": 4717,
+            "discrimination": 2.135,
+            "rows": {
+              "높음": {
+                "n": 3276,
+                "high": 391,
+                "share": 0.1194
+              },
+              "보통": {
+                "n": 1119,
+                "high": 75,
+                "share": 0.067
+              },
+              "낮음": {
+                "n": 322,
+                "high": 18,
+                "share": 0.0559
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": 2.578,
+            "rows": {
+              "높음": {
+                "n": 1826,
+                "high": 233,
+                "share": 0.1276
+              },
+              "보통": {
+                "n": 625,
+                "high": 40,
+                "share": 0.064
+              },
+              "낮음": {
+                "n": 202,
+                "high": 10,
+                "share": 0.0495
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.634,
+            "rows": {
+              "높음": {
+                "n": 1450,
+                "high": 158,
+                "share": 0.109
+              },
+              "보통": {
+                "n": 494,
+                "high": 35,
+                "share": 0.0709
+              },
+              "낮음": {
+                "n": 120,
+                "high": 8,
+                "share": 0.0667
+              }
+            }
+          }
+        },
+        "b-off0": {
+          "all": {
+            "n": 4717,
+            "discrimination": 2.124,
+            "rows": {
+              "높음": {
+                "n": 3360,
+                "high": 403,
+                "share": 0.1199
+              },
+              "보통": {
+                "n": 1056,
+                "high": 64,
+                "share": 0.0606
+              },
+              "낮음": {
+                "n": 301,
+                "high": 17,
+                "share": 0.0565
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": 2.594,
+            "rows": {
+              "높음": {
+                "n": 1876,
+                "high": 238,
+                "share": 0.1269
+              },
+              "보통": {
+                "n": 593,
+                "high": 36,
+                "share": 0.0607
+              },
+              "낮음": {
+                "n": 184,
+                "high": 9,
+                "share": 0.0489
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.626,
+            "rows": {
+              "높음": {
+                "n": 1484,
+                "high": 165,
+                "share": 0.1112
+              },
+              "보통": {
+                "n": 463,
+                "high": 28,
+                "share": 0.0605
+              },
+              "낮음": {
+                "n": 117,
+                "high": 8,
+                "share": 0.0684
+              }
+            }
+          }
+        },
+        "b-off5": {
+          "all": {
+            "n": 4717,
+            "discrimination": 2.014,
+            "rows": {
+              "높음": {
+                "n": 3485,
+                "high": 408,
+                "share": 0.1171
+              },
+              "보통": {
+                "n": 974,
+                "high": 61,
+                "share": 0.0626
+              },
+              "낮음": {
+                "n": 258,
+                "high": 15,
+                "share": 0.0581
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": 2.172,
+            "rows": {
+              "높음": {
+                "n": 1956,
+                "high": 242,
+                "share": 0.1237
+              },
+              "보통": {
+                "n": 539,
+                "high": 32,
+                "share": 0.0594
+              },
+              "낮음": {
+                "n": 158,
+                "high": 9,
+                "share": 0.057
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.809,
+            "rows": {
+              "높음": {
+                "n": 1529,
+                "high": 166,
+                "share": 0.1086
+              },
+              "보통": {
+                "n": 435,
+                "high": 29,
+                "share": 0.0667
+              },
+              "낮음": {
+                "n": 100,
+                "high": 6,
+                "share": 0.06
+              }
+            }
+          }
+        },
+        "b-off10": {
+          "all": {
+            "n": 4717,
+            "discrimination": 3.654,
+            "rows": {
+              "높음": {
+                "n": 3829,
+                "high": 424,
+                "share": 0.1107
+              },
+              "보통": {
+                "n": 789,
+                "high": 57,
+                "share": 0.0722
+              },
+              "낮음": {
+                "n": 99,
+                "high": 3,
+                "share": 0.0303
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": 7.593,
+            "rows": {
+              "높음": {
+                "n": 2124,
+                "high": 252,
+                "share": 0.1186
+              },
+              "보통": {
+                "n": 465,
+                "high": 30,
+                "share": 0.0645
+              },
+              "낮음": {
+                "n": 64,
+                "high": 1,
+                "share": 0.0156
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.765,
+            "rows": {
+              "높음": {
+                "n": 1705,
+                "high": 172,
+                "share": 0.1009
+              },
+              "보통": {
+                "n": 324,
+                "high": 27,
+                "share": 0.0833
+              },
+              "낮음": {
+                "n": 35,
+                "high": 2,
+                "share": 0.0571
+              }
+            }
+          }
+        },
+        "b-off15": {
+          "all": {
+            "n": 4717,
+            "discrimination": 3.595,
+            "rows": {
+              "높음": {
+                "n": 3920,
+                "high": 427,
+                "share": 0.1089
+              },
+              "보통": {
+                "n": 698,
+                "high": 54,
+                "share": 0.0774
+              },
+              "낮음": {
+                "n": 99,
+                "high": 3,
+                "share": 0.0303
+              }
+            }
+          },
+          "orderHolds": true,
+          "even": {
+            "n": 2653,
+            "discrimination": 7.45,
+            "rows": {
+              "높음": {
+                "n": 2182,
+                "high": 254,
+                "share": 0.1164
+              },
+              "보통": {
+                "n": 407,
+                "high": 28,
+                "share": 0.0688
+              },
+              "낮음": {
+                "n": 64,
+                "high": 1,
+                "share": 0.0156
+              }
+            }
+          },
+          "odd": {
+            "n": 2064,
+            "discrimination": 1.742,
+            "rows": {
+              "높음": {
+                "n": 1738,
+                "high": 173,
+                "share": 0.0995
+              },
+              "보통": {
+                "n": 291,
+                "high": 26,
+                "share": 0.0893
+              },
+              "낮음": {
+                "n": 35,
+                "high": 2,
+                "share": 0.0571
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "pooled": {
+    "a-v0.4": {
+      "all": {
+        "n": 14096,
+        "discrimination": null,
+        "rows": {
+          "높음": {
+            "n": 13774,
+            "high": 1412,
+            "share": 0.1025
+          },
+          "보통": {
+            "n": 322,
+            "high": 18,
+            "share": 0.0559
+          },
+          "낮음": {
+            "n": 0,
+            "high": 0,
+            "share": null
+          }
+        }
+      },
+      "orderHolds": true,
+      "even": {
+        "n": 7942,
+        "discrimination": null,
+        "rows": {
+          "높음": {
+            "n": 7740,
+            "high": 798,
+            "share": 0.1031
+          },
+          "보통": {
+            "n": 202,
+            "high": 10,
+            "share": 0.0495
+          },
+          "낮음": {
+            "n": 0,
+            "high": 0,
+            "share": null
+          }
+        }
+      },
+      "odd": {
+        "n": 6154,
+        "discrimination": null,
+        "rows": {
+          "높음": {
+            "n": 6034,
+            "high": 614,
+            "share": 0.1018
+          },
+          "보통": {
+            "n": 120,
+            "high": 8,
+            "share": 0.0667
+          },
+          "낮음": {
+            "n": 0,
+            "high": 0,
+            "share": null
+          }
+        }
+      }
+    },
+    "a-v0.6": {
+      "all": {
+        "n": 14096,
+        "discrimination": null,
+        "rows": {
+          "높음": {
+            "n": 13774,
+            "high": 1412,
+            "share": 0.1025
+          },
+          "보통": {
+            "n": 322,
+            "high": 18,
+            "share": 0.0559
+          },
+          "낮음": {
+            "n": 0,
+            "high": 0,
+            "share": null
+          }
+        }
+      },
+      "orderHolds": true,
+      "even": {
+        "n": 7942,
+        "discrimination": null,
+        "rows": {
+          "높음": {
+            "n": 7740,
+            "high": 798,
+            "share": 0.1031
+          },
+          "보통": {
+            "n": 202,
+            "high": 10,
+            "share": 0.0495
+          },
+          "낮음": {
+            "n": 0,
+            "high": 0,
+            "share": null
+          }
+        }
+      },
+      "odd": {
+        "n": 6154,
+        "discrimination": null,
+        "rows": {
+          "높음": {
+            "n": 6034,
+            "high": 614,
+            "share": 0.1018
+          },
+          "보통": {
+            "n": 120,
+            "high": 8,
+            "share": 0.0667
+          },
+          "낮음": {
+            "n": 0,
+            "high": 0,
+            "share": null
+          }
+        }
+      }
+    },
+    "b-v0.4": {
+      "all": {
+        "n": 14096,
+        "discrimination": 1.909,
+        "rows": {
+          "높음": {
+            "n": 12649,
+            "high": 1350,
+            "share": 0.1067
+          },
+          "보통": {
+            "n": 1125,
+            "high": 62,
+            "share": 0.0551
+          },
+          "낮음": {
+            "n": 322,
+            "high": 18,
+            "share": 0.0559
+          }
+        }
+      },
+      "orderHolds": false,
+      "even": {
+        "n": 7942,
+        "discrimination": 2.17,
+        "rows": {
+          "높음": {
+            "n": 7131,
+            "high": 766,
+            "share": 0.1074
+          },
+          "보통": {
+            "n": 609,
+            "high": 32,
+            "share": 0.0525
+          },
+          "낮음": {
+            "n": 202,
+            "high": 10,
+            "share": 0.0495
+          }
+        }
+      },
+      "odd": {
+        "n": 6154,
+        "discrimination": 1.588,
+        "rows": {
+          "높음": {
+            "n": 5518,
+            "high": 584,
+            "share": 0.1058
+          },
+          "보통": {
+            "n": 516,
+            "high": 30,
+            "share": 0.0581
+          },
+          "낮음": {
+            "n": 120,
+            "high": 8,
+            "share": 0.0667
+          }
+        }
+      }
+    },
+    "b-v0.6": {
+      "all": {
+        "n": 14096,
+        "discrimination": 1.897,
+        "rows": {
+          "높음": {
+            "n": 12584,
+            "high": 1348,
+            "share": 0.1071
+          },
+          "보통": {
+            "n": 1211,
+            "high": 65,
+            "share": 0.0537
+          },
+          "낮음": {
+            "n": 301,
+            "high": 17,
+            "share": 0.0565
+          }
+        }
+      },
+      "orderHolds": false,
+      "even": {
+        "n": 7942,
+        "discrimination": 2.201,
+        "rows": {
+          "높음": {
+            "n": 7087,
+            "high": 763,
+            "share": 0.1077
+          },
+          "보통": {
+            "n": 671,
+            "high": 36,
+            "share": 0.0537
+          },
+          "낮음": {
+            "n": 184,
+            "high": 9,
+            "share": 0.0489
+          }
+        }
+      },
+      "odd": {
+        "n": 6154,
+        "discrimination": 1.556,
+        "rows": {
+          "높음": {
+            "n": 5497,
+            "high": 585,
+            "share": 0.1064
+          },
+          "보통": {
+            "n": 540,
+            "high": 29,
+            "share": 0.0537
+          },
+          "낮음": {
+            "n": 117,
+            "high": 8,
+            "share": 0.0684
+          }
+        }
+      }
+    }
+  },
+  "calibration": {
+    "basis": "(나)·측정소 3곳 합산 구분력, 짝수 달 최대 → 홀수 달 확인. 동점이면 오프셋 0에 가까운 쪽",
+    "initialWindUncertDeg": [
+      28,
+      44,
+      59
+    ],
+    "candidates": [
+      {
+        "offset": -15,
+        "windUncertDeg": [
+          13,
+          29,
+          44
+        ],
+        "even": {
+          "n": 7942,
+          "discrimination": 1.754,
+          "rows": {
+            "높음": {
+              "n": 6421,
+              "high": 728,
+              "share": 0.1134
+            },
+            "보통": {
+              "n": 1227,
+              "high": 61,
+              "share": 0.0497
+            },
+            "낮음": {
+              "n": 294,
+              "high": 19,
+              "share": 0.0646
+            }
+          }
+        },
+        "odd": {
+          "n": 6154,
+          "discrimination": 1.014,
+          "rows": {
+            "높음": {
+              "n": 4954,
+              "high": 540,
+              "share": 0.109
+            },
+            "보통": {
+              "n": 1014,
+              "high": 62,
+              "share": 0.0611
+            },
+            "낮음": {
+              "n": 186,
+              "high": 20,
+              "share": 0.1075
+            }
+          }
+        },
+        "oddOrderHolds": false
+      },
+      {
+        "offset": -10,
+        "windUncertDeg": [
+          18,
+          34,
+          49
+        ],
+        "even": {
+          "n": 7942,
+          "discrimination": 2.284,
+          "rows": {
+            "높음": {
+              "n": 6600,
+              "high": 737,
+              "share": 0.1117
+            },
+            "보통": {
+              "n": 1117,
+              "high": 60,
+              "share": 0.0537
+            },
+            "낮음": {
+              "n": 225,
+              "high": 11,
+              "share": 0.0489
+            }
+          }
+        },
+        "odd": {
+          "n": 6154,
+          "discrimination": 1.25,
+          "rows": {
+            "높음": {
+              "n": 5113,
+              "high": 554,
+              "share": 0.1084
+            },
+            "보통": {
+              "n": 891,
+              "high": 55,
+              "share": 0.0617
+            },
+            "낮음": {
+              "n": 150,
+              "high": 13,
+              "share": 0.0867
+            }
+          }
+        },
+        "oddOrderHolds": false
+      },
+      {
+        "offset": -5,
+        "windUncertDeg": [
+          23,
+          39,
+          54
+        ],
+        "even": {
+          "n": 7942,
+          "discrimination": 2.177,
+          "rows": {
+            "높음": {
+              "n": 6997,
+              "high": 754,
+              "share": 0.1078
+            },
+            "보통": {
+              "n": 743,
+              "high": 44,
+              "share": 0.0592
+            },
+            "낮음": {
+              "n": 202,
+              "high": 10,
+              "share": 0.0495
+            }
+          }
+        },
+        "odd": {
+          "n": 6154,
+          "discrimination": 1.597,
+          "rows": {
+            "높음": {
+              "n": 5421,
+              "high": 577,
+              "share": 0.1064
+            },
+            "보통": {
+              "n": 613,
+              "high": 37,
+              "share": 0.0604
+            },
+            "낮음": {
+              "n": 120,
+              "high": 8,
+              "share": 0.0667
+            }
+          }
+        },
+        "oddOrderHolds": false
+      },
+      {
+        "offset": 0,
+        "windUncertDeg": [
+          28,
+          44,
+          59
+        ],
+        "even": {
+          "n": 7942,
+          "discrimination": 2.201,
+          "rows": {
+            "높음": {
+              "n": 7087,
+              "high": 763,
+              "share": 0.1077
+            },
+            "보통": {
+              "n": 671,
+              "high": 36,
+              "share": 0.0537
+            },
+            "낮음": {
+              "n": 184,
+              "high": 9,
+              "share": 0.0489
+            }
+          }
+        },
+        "odd": {
+          "n": 6154,
+          "discrimination": 1.556,
+          "rows": {
+            "높음": {
+              "n": 5497,
+              "high": 585,
+              "share": 0.1064
+            },
+            "보통": {
+              "n": 540,
+              "high": 29,
+              "share": 0.0537
+            },
+            "낮음": {
+              "n": 117,
+              "high": 8,
+              "share": 0.0684
+            }
+          }
+        },
+        "oddOrderHolds": false
+      },
+      {
+        "offset": 5,
+        "windUncertDeg": [
+          33,
+          49,
+          64
+        ],
+        "even": {
+          "n": 7942,
+          "discrimination": 1.87,
+          "rows": {
+            "높음": {
+              "n": 7201,
+              "high": 767,
+              "share": 0.1065
+            },
+            "보통": {
+              "n": 583,
+              "high": 32,
+              "share": 0.0549
+            },
+            "낮음": {
+              "n": 158,
+              "high": 9,
+              "share": 0.057
+            }
+          }
+        },
+        "odd": {
+          "n": 6154,
+          "discrimination": 1.757,
+          "rows": {
+            "높음": {
+              "n": 5568,
+              "high": 587,
+              "share": 0.1054
+            },
+            "보통": {
+              "n": 486,
+              "high": 29,
+              "share": 0.0597
+            },
+            "낮음": {
+              "n": 100,
+              "high": 6,
+              "share": 0.06
+            }
+          }
+        },
+        "oddOrderHolds": false
+      },
+      {
+        "offset": 10,
+        "windUncertDeg": [
+          38,
+          54,
+          69
+        ],
+        "even": {
+          "n": 7942,
+          "discrimination": 6.708,
+          "rows": {
+            "높음": {
+              "n": 7413,
+              "high": 777,
+              "share": 0.1048
+            },
+            "보통": {
+              "n": 465,
+              "high": 30,
+              "share": 0.0645
+            },
+            "낮음": {
+              "n": 64,
+              "high": 1,
+              "share": 0.0156
+            }
+          }
+        },
+        "odd": {
+          "n": 6154,
+          "discrimination": 1.791,
+          "rows": {
+            "높음": {
+              "n": 5795,
+              "high": 593,
+              "share": 0.1023
+            },
+            "보통": {
+              "n": 324,
+              "high": 27,
+              "share": 0.0833
+            },
+            "낮음": {
+              "n": 35,
+              "high": 2,
+              "share": 0.0571
+            }
+          }
+        },
+        "oddOrderHolds": true
+      },
+      {
+        "offset": 15,
+        "windUncertDeg": [
+          43,
+          59,
+          74
+        ],
+        "even": {
+          "n": 7942,
+          "discrimination": 6.673,
+          "rows": {
+            "높음": {
+              "n": 7471,
+              "high": 779,
+              "share": 0.1043
+            },
+            "보통": {
+              "n": 407,
+              "high": 28,
+              "share": 0.0688
+            },
+            "낮음": {
+              "n": 64,
+              "high": 1,
+              "share": 0.0156
+            }
+          }
+        },
+        "odd": {
+          "n": 6154,
+          "discrimination": 1.784,
+          "rows": {
+            "높음": {
+              "n": 5828,
+              "high": 594,
+              "share": 0.1019
+            },
+            "보통": {
+              "n": 291,
+              "high": 26,
+              "share": 0.0893
+            },
+            "낮음": {
+              "n": 35,
+              "high": 2,
+              "share": 0.0571
+            }
+          }
+        },
+        "oddOrderHolds": true
+      }
+    ],
+    "chosenOffset": 10,
+    "appliedToRules": false
+  },
+  "limits": [
+    "period7m",
+    "correlation",
+    "singleAsos",
+    "otherSources",
+    "noLevel",
+    "pointApprox",
+    "insideA",
+    "wdCode"
+  ]
+}
