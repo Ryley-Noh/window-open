@@ -1,6 +1,6 @@
 # AGENTS.md — 창문 열래? 말래?
 
-> 이 파일은 모든 AI 에이전트(Claude Code, Copilot 등)가 작업 전에 읽는 프로젝트 규칙이다.
+> 이 파일은 모든 AI 에이전트(Claude Code, Codex, Copilot 등)가 작업 전에 읽는 프로젝트 규칙이다.
 > `CLAUDE.md`는 이 파일을 가져오기만 한다(`@AGENTS.md`). 규칙은 이 파일 한 곳에서만 고친다.
 > 폴더별 세부 규칙은 `.claude/rules/*.md`, 역할별 에이전트는 `.claude/agents/*.md`에 있다.
 
@@ -102,3 +102,28 @@
 - 함수 위에 한 줄 주석으로 PRD 근거를 적는다. 예: `// PRD 8.3 (7) 사업장 점수 — 풍향 관문`
 - 숫자 임계값은 `config/rules.json`에서 받는다. 코드에 새 숫자를 넣어야 하면 먼저 묻는다.
 - 비동기 API 호출은 `Promise.allSettled`로 병렬 처리하고, 하나가 실패해도 나머지는 계속한다(PRD 13장).
+
+## 8. 에이전트 교대 (Claude Code ↔ Codex)
+
+Claude Code는 `CLAUDE.md`를 통해, Codex는 직접 이 파일을 읽는다. 어느 에이전트든 같은 규칙을 따르고, 한 에이전트가 사용 한도 등으로 멈추면 다른 에이전트가 이어받는다.
+
+- **이어받기**: 작업을 시작하면 가장 최근에 고친 `tasks/F-xx.report.md`의 "상태"·"결정 필요"·"다음 할 일"을 먼저 읽고 거기서 이어서 한다. 앞 에이전트가 끝낸 일을 처음부터 다시 하지 않는다.
+- **넘겨주기**: 보고서는 마지막에 몰아서 쓰지 않는다. 작업 단위(계획 승인, 테스트 통과, 리뷰 반영 등)가 끝날 때마다 갱신한다. 언제 끊길지 모르기 때문이다. "상태" 줄에 마지막으로 작업한 에이전트와 시각을 적는다(예: `진행 중 — Codex, 12/02 14:00`).
+- **역할 파일**: `.claude/agents/*.md`(core-dev, api-verifier, reviewer)는 Claude Code 형식이지만, Codex도 그 역할을 맡을 때는 해당 파일을 읽고 그대로 따른다. 폴더별 규칙 `.claude/rules/*.md`도 4장 표대로 먼저 읽는다.
+- **금지 명령 (Codex 포함 모든 에이전트)**: `.claude/settings.json`의 금지 항목은 Claude Code에만 자동 적용되므로 여기에도 적는다. `js/config.js`를 읽거나 고치지 않는다. `config/rules.lock`을 고치지 않는다. `--accept-rules`를 실행하지 않는다. `git commit --no-verify`·`git commit -n`을 쓰지 않는다.
+- **교차 검토**: 한 에이전트가 구현한 것을 다른 에이전트가 reviewer 역할(`.claude/agents/reviewer.md`)로 검토해도 된다. 검토자는 구현한 대화를 믿지 않고 파일과 `git diff`만 본다.
+
+### 8.1 평소 분업 (Claude Code가 지휘, Codex가 손을 보탬)
+
+codex 플러그인(`openai/codex-plugin-cc`)이 설치된 Claude Code 세션에 적용한다. 목적은 Claude 사용량을 아껴 한도에 덜 걸리게 하는 것이다.
+
+- **Claude Code가 직접 하는 일**: 계획 작성과 승인 받기, `js/core/` 판정 규칙(테스트 먼저), reviewer 지적의 반영 여부 판단, 보고서 작성.
+- **Codex에 맡기는 일** (`codex:codex-rescue` 서브에이전트 또는 `/codex:rescue`): 카드 범위 안의 `tools/`·`scripts/` 수집·변환 스크립트 작성, 실패한 테스트·오류의 원인 조사, 큰 데이터 파일 형식 확인처럼 반복적이고 양이 많은 일.
+- 맡길 때는 작업 카드 경로, 먼저 읽을 규칙 파일(4장 표), 바꿔도 되는 파일 목록을 함께 넘긴다. Codex가 만든 결과도 `node scripts/check.mjs`와 reviewer 검토를 똑같이 거친다.
+- 커밋 전 2차 검토로 `/codex:review`를 쓸 수 있다. 리뷰 게이트(`/codex:setup --enable-review-gate`)는 켜지 않는다(두 에이전트가 서로 주고받으며 사용량을 빠르게 쓴다).
+- 보고서 "한 일"에서 Codex가 한 항목 끝에 `(Codex)`를 붙인다.
+
+### 8.2 한도에 걸렸을 때 자동 이어받기
+
+- Claude Code가 요청 제한·사용 한도(`StopFailure`, `rate_limit`)로 멈추면 `.claude/hooks/on-rate-limit.ps1`이 Codex 창을 새로 연다. Codex는 이 장의 "이어받기"대로 최근 보고서를 읽고 **계획을 먼저 보여 준 뒤 승인을 기다린다.** 승인 전에는 파일을 고치지 않는다.
+- 같은 창이 반복해서 열리지 않도록 30분 안에는 다시 열지 않는다. 기록은 `.claude/hooks/rate-limit.local.log`(git 제외)에 남는다.
