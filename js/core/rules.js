@@ -23,6 +23,12 @@ const DIST_NEAR_KM = 3;   // PRD 8.3 (7) (가정) d ≤ 3km → 3
 const DIST_MID_KM = 7;    // PRD 8.3 (7) (가정) 3 < d ≤ 7km → 2
 const DIST_FAR_KM = 10;   // PRD 8.3 (7) (가정) 7 < d ≤ 10km → 1
 
+// F-28c 지금 값(시험 기준점) — 검증 도구가 "지금 값"을 숫자로 다시 쓰지 않고 이것을 받아 쓴다. 고정 객체
+export const SCORE_DEFAULTS = Object.freeze({
+  adjacentExtraDeg: ADJACENT_EXTRA_DEG,
+  distKm: Object.freeze([DIST_NEAR_KM, DIST_MID_KM, DIST_FAR_KM]),
+});
+
 // PRD 8.3 (7) ③ 배출 수준 구간 (가정)
 const LEVEL_HIGH_PCT = 70; // PRD 8.3 (7) (가정) P ≥ 70% → 2
 const LEVEL_MID_PCT = 30;  // PRD 8.3 (7) (가정) 30 ≤ P < 70% → 1
@@ -80,15 +86,18 @@ export function levelScore(levelPct) {
 
 // PRD 8.3 (7) 사업장 점수 — 풍향 관문 → 거리 → 배출 수준. 관문 제외면 ②③ 계산 안 함
 // phi는 허용각 함수(legacyHalfAngle / halfAngle) 결과를 받는다. 경계값은 포함(≤)
-export function scoreFacility({ distanceKm, deltaDeg, phi, levelPct }) {
+// opts(선택, F-28c 검증 도구의 숫자 시험용): { adjacentExtraDeg, distKm: [가까움, 중간, 멂] }. 없으면 지금 상수(앱은 넘기지 않는다)
+export function scoreFacility({ distanceKm, deltaDeg, phi, levelPct }, opts = {}) {
+  const extra = opts.adjacentExtraDeg ?? ADJACENT_EXTRA_DEG;
+  const [near, mid, far] = opts.distKm ?? SCORE_DEFAULTS.distKm;
   let align;
   if (deltaDeg <= phi) align = ALIGN_MATCH;
-  else if (deltaDeg <= phi + ADJACENT_EXTRA_DEG) align = ALIGN_ADJACENT;
+  else if (deltaDeg <= phi + extra) align = ALIGN_ADJACENT;
   else return { total: 0, excluded: true, phi };
 
-  const dist = distanceKm <= DIST_NEAR_KM ? 3
-    : distanceKm <= DIST_MID_KM ? 2
-    : distanceKm <= DIST_FAR_KM ? 1 : 0;
+  const dist = distanceKm <= near ? 3
+    : distanceKm <= mid ? 2
+    : distanceKm <= far ? 1 : 0;
   const level = levelScore(levelPct);
 
   return { total: align + dist + level, align, dist, level, phi, excluded: false };

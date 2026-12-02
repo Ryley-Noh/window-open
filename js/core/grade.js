@@ -8,6 +8,8 @@ import { scoreShapes, shapeDistanceKm } from './zone.js';
 // PRD 8.4 등급 경계 (가정) — v0.4에서 사업장 최대점 9 → 8에 맞춰 정함
 const GRADE_HIGH_MIN = 6;      // PRD 8.4 (가정) T ≥ 6 → 높음
 const GRADE_MID_MIN = 3;       // PRD 8.4 (가정) 3 ≤ T ≤ 5 → 보통
+// F-28c 지금 값(시험 기준점) — 검증 도구가 숫자를 다시 쓰지 않고 이것을 받아 쓴다. 고정 객체
+export const GRADE_DEFAULTS = Object.freeze({ high: GRADE_HIGH_MIN, mid: GRADE_MID_MIN });
 
 // PRD 8.3 (8) 지역 가산 (가정)
 const STAG_HIGH = 75;          // PRD 8.3 (8) (가정) 대기정체 높음(75) → +1
@@ -49,18 +51,19 @@ function stationBonus(station) {
 }
 
 // PRD 8.4 등급 기준 (default·calm 경로)
-function gradeOf(total) {
-  if (total >= GRADE_HIGH_MIN) return '높음';
-  if (total >= GRADE_MID_MIN) return '보통';
+// bounds(선택, F-28c 검증 도구의 숫자 시험용): { high, mid }. 없으면 지금 상수(앱은 넘기지 않는다)
+export function gradeOf(total, bounds = GRADE_DEFAULTS) {
+  if (total >= bounds.high) return '높음';
+  if (total >= bounds.mid) return '보통';
   return '낮음';
 }
 
 // PRD Q-22 판정 종합 — T = max(S) + 지역 가산 → 등급·reasonKey (정온 우선·위치 미확인 제외 포함)
 // facilities: [{ id, name, rings, levelPct }] — 원·site_id → 링 변환은 호출부가 한다
 // wind: { vec, wsd } / phi: 허용각(정온이면 null 허용, 무시) / stagnation: 25·50·75·100 또는 null
-// station: { ok, grades } / radiusKm: 선택 반경(Q-9)
+// station: { ok, grades } / radiusKm: 선택 반경(Q-9) / gradeBounds: 선택, F-28c 시험용 { high, mid }(없으면 지금 상수)
 // 바람 자료가 없으면 오류를 던진다. 호출부는 PRD 6장 예외 흐름대로 저장 데이터로 대체한다(Q-22 결정 B)
-export function judge({ facilities, home, wind, phi, stagnation, station, radiusKm }) {
+export function judge({ facilities, home, wind, phi, stagnation, station, radiusKm, gradeBounds = GRADE_DEFAULTS }) {
   // 1. 입력 검사 (리뷰 지적 2·5)
   const wsd = wind?.wsd;
   const vec = wind?.vec;
@@ -116,9 +119,9 @@ export function judge({ facilities, home, wind, phi, stagnation, station, radius
   } else if (calm && scored.some((s) => s.shapeKm <= CALM_NEAR_KM) && isNum(stagnation) && stagnation >= STAG_HIGH) {
     reasonKey = 'calmStagnant'; grade = '보통';
   } else if (calm) {
-    reasonKey = 'calm'; grade = gradeOf(total);
+    reasonKey = 'calm'; grade = gradeOf(total, gradeBounds);
   } else {
-    reasonKey = 'default'; grade = gradeOf(total);
+    reasonKey = 'default'; grade = gradeOf(total, gradeBounds);
   }
 
   // PRD 8.3 (9) 풍향 일치(Δ ≤ φ) 사업장 수 — 근거 표용. 집이 도형 안이면 일치로 본다(Q-14)

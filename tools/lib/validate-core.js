@@ -946,3 +946,354 @@ export function reportMarkdown(r) {
   else L.push(...limitBlock);
   return L.join('\n');
 }
+
+// ======================================================================
+// F-28c 판정 숫자 조합 시험 (L 3년, 조합 80개) — 앱이 쓰는 값은 바꾸지 않는다(채택은 사람이 정함)
+// 계산 규칙의 구조는 그대로 두고 E(인접 여유각)·D(거리 구간)·G(등급 경계)만 scoreFacility·gradeOf 선택 인자로 넘긴다
+// ======================================================================
+
+// F-28c 카드 "시험할 숫자와 후보". 지금 값은 SCORE_DEFAULTS·GRADE_DEFAULTS에서 찾는다(목록에 반드시 있어야 함)
+export const GRID_CANDIDATES = Object.freeze({
+  E: [0, 15, 30, 45],
+  D: [[2, 5, 10], [3, 7, 10], [4, 8, 10], [5, 10, 10]],
+  G: [[5, 2], [5, 3], [6, 3], [6, 4], [7, 4]],
+});
+// F-28c 2차 시험 — 사람 결정(12/2): E·G만 범위를 한 번 확장하고 D 5/10/10은 유지
+export const GRID_CANDIDATES_L2 = Object.freeze({
+  E: [30, 45, 60, 75, 90],
+  D: [[3, 7, 10], [4, 8, 10], [5, 10, 10]],
+  G: [[5, 2], [5, 3], [6, 3], [6, 4], [7, 4]],
+});
+// F-28c 2차 끝값 규칙 — 카드 "E 90° 또는 G 5/2·7/4가 뽑히면 범위 끝". E 30°는 1차에서 0·15°를 시험했으므로 끝이 아님
+// 값: 'both' = 첫 칸·마지막 칸, 'high' = 마지막 칸만, 'low' = 첫 칸만
+export const GRID_ENDPOINTS_L2 = Object.freeze({ E: 'high', G: 'both' });
+const GRID_MIN_GRADE_SHARE = 0.10; // F-28c 고르기 조건 ② 세 등급이 각각 사용 시간의 10% 이상
+const GRID_ODD_GAIN = 1.10;        // F-28c 채택 제안 조건: 홀수 달 합산 구분력 ≥ 지금 값 × 1.10
+const GRID_YEAR_FRACTION = 3 / 4;  // F-28c 채택 제안 조건: 연도 4개 중 3개 이상(연도 수 × 3/4 올림)
+const GRID_TOP_N = 10;             // F-28c 보고서 상위 10개 조합 표
+
+const AXES = ['E', 'D', 'G'];
+const eqArr = (a, b) => a.length === b.length && a.every((v, i) => v === b[i]);
+const idxOf = (list, v) => list.findIndex((x) => (Array.isArray(x) ? eqArr(x, v) : x === v));
+const comboId = (E, D, G) => `E${E}·D${D.join('/')}·G${G.join('/')}`;
+const idxDistance = (a, b) => AXES.reduce((s, k) => s + Math.abs(a[k] - b[k]), 0);
+
+// 지금 값의 후보 목록 칸 번호 — 목록에 없으면 멈춘다
+function currentIdx(cand) {
+  const cur = { E: SCORE_DEFAULTS.adjacentExtraDeg, D: SCORE_DEFAULTS.distKm, G: [GRADE_DEFAULTS.high, GRADE_DEFAULTS.mid] };
+  const idx = Object.fromEntries(AXES.map((k) => [k, idxOf(cand[k], cur[k])]));
+  for (const k of AXES) if (idx[k] < 0) throw new Error(`후보 ${k}에 지금 값(${cur[k]})이 없음`);
+  return idx;
+}
+
+// F-28c 방법 1 — 1단계 캐시. (나) 점 사업장만: 시간마다 φ(v0.6·오프셋 0, hourPhi), 점마다 거리·Δ를 한 번 구한다
+// judge와 같은 순서: 반경 필터(shapeDistanceKm ≤ radiusKm) → 점 → 풍하 D = (VEC + 180) mod 360 → Δ. 점이 아닌 도형이면 멈춘다
+export function buildGridCache({ home, rows, facilities, cfg, radiusKm }) {
+  const dist = [], brg = [];
+  for (const f of facilities) {
+    if (f.rings.some((ring) => ring.length !== 1)) throw new Error('조합 계산은 (나) 점 사업장만 지원 — 점이 아닌 도형이 들어옴');
+    if (shapeDistanceKm(home, f.rings) > radiusKm) continue;
+    for (const ring of f.rings) { dist.push(haversineKm(ring[0], home)); brg.push(bearingDeg(ring[0], home)); }
+  }
+  const nH = rows.length, nP = dist.length;
+  const phi = new Float64Array(nH);
+  const delta = new Float64Array(nH * nP);
+  for (let i = 0; i < nH; i++) {
+    const row = rows[i];
+    const { h } = hourPhi({ home, row, cfg, mode: 'v0.6' });
+    if (!Number.isFinite(h.phi)) throw new Error(`허용각 없음(정온 시간이 섞임?) ${row.key}`);
+    phi[i] = h.phi;
+    const downwind = (row.wd + 180) % 360;
+    for (let j = 0; j < nP; j++) delta[i * nP + j] = angleDiff(brg[j], downwind);
+  }
+  return { nH, nP, dist: Float64Array.from(dist), phi, delta };
+}
+
+// 2단계 — E·D 한 쌍으로 시간별 T = max(S) (judge: 대기정체·측정소 가산 없음, 합산 아님). 점수는 scoreFacility만 계산
+function gridTotals(cache, opts) {
+  const { nH, nP, dist, phi, delta } = cache;
+  const out = new Uint8Array(nH);
+  for (let i = 0; i < nH; i++) {
+    let m = 0;
+    for (let j = 0; j < nP; j++) {
+      const t = scoreFacility({ distanceKm: dist[j], deltaDeg: delta[i * nP + j], phi: phi[i], levelPct: null }, opts).total;
+      if (t > m) m = t;
+    }
+    out[i] = m;
+  }
+  return out;
+}
+
+// F-28c 고르기 조건 ①②③. combo/current = { even: 등급표, held: 짝수 달 측정소별 순서 지켜진 수 }
+// ① 짝수 달 합산 순서 지켜짐(판단 불가도 탈락) ② 세 등급 시간이 각각 합산의 10% 이상 ③ held ≥ 지금 값
+export function gridEligibility(combo, current, { minShare = GRID_MIN_GRADE_SHARE } = {}) {
+  const failed = [];
+  if (orderHolds(combo.even) !== true) failed.push('①');
+  const n = combo.even.n;
+  if (!(n > 0) || GRADES.some((g) => combo.even.rows[g].n / n < minShare)) failed.push('②');
+  if (combo.held < current.held) failed.push('③');
+  return { eligible: failed.length === 0, failed };
+}
+
+// F-28c 고르기 — 조건을 지킨 조합 중 짝수 달 합산 구분력 최대. 같으면 지금 값과 후보 칸 차이 합이 작은 쪽, 그것도 같으면 목록 앞
+export function pickGrid(combos, current, opts) {
+  const failed = {};
+  let best = null, bestD = null, bestDist = null;
+  for (const c of combos) {
+    const e = gridEligibility(c, current, opts);
+    failed[c.id] = e.failed;
+    const d = c.even.discrimination;
+    if (!e.eligible || !Number.isFinite(d)) continue;
+    const dist = idxDistance(c.idx, current.idx);
+    if (!best || d > bestD || (d === bestD && dist < bestDist)) { best = c; bestD = d; bestDist = dist; }
+  }
+  return { chosen: best, failed };
+}
+
+// F-28c 채택 제안 조건 — ⓐ 끝값이면 "범위 끝 — 유지" ⓑ 홀수 달 합산 구분력 ≥ 지금 값 × 1.10 + 홀수 달 순서 지켜짐
+// ⓒ 연도별 합산 구분력(그 해 P90)이 지금 값보다 높은 해 ≥ 연도 수 × 3/4(올림). ⓑⓒ 모두 맞을 때만 "채택 제안"
+// lens: 축별 후보 수 { E, D, G }. combo = { id, idx, odd, years: { 연도: 등급표 } }
+export function adoptionDecision({ chosen, current, lens, endpointAxes = AXES }) {
+  const keep = (reasons, extra = {}) => ({ adopt: false, verdict: '지금 값 유지', reasons, oddRatio: null, yearsHigher: null, yearsNeed: null, endpoints: [], ...extra });
+  if (!chosen) return keep(['고르기 조건을 지킨 조합이 없음']);
+  if (chosen.id === current.id) return keep(['고른 값이 지금 값']);
+
+  const cd = chosen.odd?.discrimination, bd = current.odd?.discrimination;
+  const oddRatio = Number.isFinite(cd) && Number.isFinite(bd) && bd > 0 ? cd / bd : null;
+  const oddOk = oddRatio != null && cd >= bd * GRID_ODD_GAIN && orderHolds(chosen.odd) === true;
+  const years = Object.keys(current.years ?? {}).sort();
+  const higher = years.filter((y) => {
+    const c = chosen.years?.[y]?.discrimination, b = current.years[y]?.discrimination;
+    return Number.isFinite(c) && Number.isFinite(b) && c > b;
+  });
+  const yearsNeed = Math.ceil(years.length * GRID_YEAR_FRACTION);
+  const yearsOk = years.length > 0 && higher.length >= yearsNeed;
+  const info = { oddRatio, yearsHigher: higher.length, yearsNeed, years: years.length };
+
+  // endpointAxes: 축 이름 배열(양쪽 끝) 또는 { 축: 'both'|'low'|'high' }
+  const sides = Array.isArray(endpointAxes) ? Object.fromEntries(endpointAxes.map((k) => [k, 'both'])) : endpointAxes;
+  const endpoints = Object.entries(sides).filter(([k, side]) =>
+    (side !== 'high' && chosen.idx[k] === 0) || (side !== 'low' && chosen.idx[k] === lens[k] - 1)).map(([k]) => k);
+  if (endpoints.length) {
+    return { ...keep([`${endpoints.join('·')}가 후보 범위의 끝값 — 범위를 넓힐지는 사람이 정함(과적합 경계)`], info), verdict: '범위 끝 — 유지', endpoints };
+  }
+  const reasons = [];
+  if (!oddOk) {
+    reasons.push(oddRatio == null ? '홀수 달 구분력을 비교할 수 없음'
+      : `홀수 달 구분력이 지금 값의 ${oddRatio.toFixed(2)}배${orderHolds(chosen.odd) === true ? '' : '·홀수 달 순서 안 지켜짐'} (기준 ${GRID_ODD_GAIN.toFixed(2)}배 이상 + 순서)`);
+  }
+  if (!yearsOk) reasons.push(`연도별로 지금 값보다 높은 해 ${higher.length}/${years.length} (기준 ${yearsNeed}개 이상)`);
+  if (reasons.length) return keep(reasons, info);
+  return { adopt: true, verdict: '채택 제안', reasons: [`홀수 달 구분력 ${oddRatio.toFixed(2)}배, 연도별 ${higher.length}/${years.length}해 높음`], endpoints: [], ...info };
+}
+
+// F-28c 전체 실행 — L 묶음만. 측정소마다 캐시를 만들고 E·D 16쌍 × G 5개를 다시 매겨 합산·측정소별·연도별 표를 만든다
+// 지금 값 조합은 runValidationRows의 (나)·v0.6 결과와 같아야 한다(GRID-3)
+export async function runGridRows({
+  asosRows, akRows, facilitiesJson, rulesCfg, stations, radiusKm, generatedAt, period,
+  batch = 'L-3y', candidates = GRID_CANDIDATES, endpointAxes = AXES, onProgress = () => {}, tick = async () => {},
+}) {
+  if (batch !== 'L-3y') throw new Error(`조합 시험은 L 묶음(L-3y)만 — 받은 묶음: ${batch}`);
+  const B = BATCHES[batch];
+  const sp = B.split;
+  const cand = candidates;
+  const curIdx = currentIdx(cand);
+  const lens = Object.fromEntries(AXES.map((k) => [k, cand[k].length]));
+  const ak = period ? akRows.filter((a) => { const k = akTimeKey(a[AK_COL.time]); return k != null && inPeriod(k, period); }) : akRows;
+  const fac = buildFacilities(facilitiesJson, 'b');
+  const cfg = { sigmaYRatio: rulesCfg.sigmaYRatio, windUncertDeg: rulesCfg.windUncertDeg, phiMin: rulesCfg.phiMin };
+
+  const names = new Set(stations.map((s) => s.name));
+  const keys = ak.filter((a) => names.has(a[AK_COL.station])).map((a) => akTimeKey(a[AK_COL.time])).filter(Boolean).sort();
+  const months = [...new Set(keys.map(periodMonth))].sort();
+
+  const combos = [];
+  cand.E.forEach((E, ei) => cand.D.forEach((D, di) => cand.G.forEach((G, gi) => combos.push({
+    id: comboId(E, D, G), E, D, G, idx: { E: ei, D: di, G: gi },
+    acc: { all: newCounts(), even: newCounts(), odd: newCounts(), years: {}, stations: {} },
+  }))));
+  const at = (ei, di, gi) => combos[(ei * lens.D + di) * lens.G + gi];
+
+  const stOut = [];
+  for (const [si, st] of stations.entries()) {
+    onProgress({ station: st.name, fraction: si / stations.length });
+    const home = { lat: st.lat, lng: st.lng };
+    const { rows, yearP90 } = prepareStation({ asos: asosRows, ak, name: st.name, split: sp, yearly: true });
+    const years = rows.map((r) => periodYear(r.key));
+    const yearHigh = rows.map((r, i) => { const yp = yearP90[years[i]]; return yp != null && r.so2 >= yp.threshold; });
+    const cache = buildGridCache({ home, rows, facilities: fac, cfg, radiusKm });
+    for (let ei = 0; ei < lens.E; ei++) {
+      for (let di = 0; di < lens.D; di++) {
+        const totals = gridTotals(cache, { adjacentExtraDeg: cand.E[ei], distKm: cand.D[di] });
+        for (let gi = 0; gi < lens.G; gi++) {
+          const c = at(ei, di, gi);
+          const bounds = { high: cand.G[gi][0], mid: cand.G[gi][1] };
+          const s = { all: newCounts(), even: newCounts(), odd: newCounts() };
+          for (let i = 0; i < rows.length; i++) {
+            const grade = cache.nP === 0 ? '낮음' : gradeOf(totals[i], bounds); // 반경 안 0곳 = noFacility → 낮음
+            const r = rows[i];
+            const part = r.even ? 'even' : 'odd';
+            addCount(c.acc.all, grade, r.high); addCount(c.acc[part], grade, r.high);
+            addCount(s.all, grade, r.high); addCount(s[part], grade, r.high);
+            addCount((c.acc.years[years[i]] ??= newCounts()), grade, yearHigh[i]);
+          }
+          c.acc.stations[st.name] = s;
+        }
+        await tick();
+      }
+    }
+    stOut.push({ name: st.name, usedHours: rows.length });
+  }
+  onProgress({ fraction: 1 });
+
+  // 개수 → 표. 고르기·채택 판단은 반올림 전 표로 한다(runValidationRows와 같음)
+  for (const c of combos) {
+    c.all = finishTable(c.acc.all); c.even = finishTable(c.acc.even); c.odd = finishTable(c.acc.odd);
+    c.years = Object.fromEntries(Object.keys(c.acc.years).sort().map((y) => [y, finishTable(c.acc.years[y])]));
+    c.stationTables = Object.fromEntries(Object.entries(c.acc.stations).map(([n, s]) => [n, {
+      all: finishTable(s.all), even: finishTable(s.even), odd: finishTable(s.odd),
+    }]));
+    const evenHolds = Object.values(c.stationTables).map((t) => orderHolds(t.even));
+    c.held = evenHolds.filter((v) => v === true).length;
+    c.judgeable = evenHolds.filter((v) => v != null).length;
+    delete c.acc;
+  }
+  const current = at(curIdx.E, curIdx.D, curIdx.G);
+  const baselineFailed = gridEligibility(current, current).failed;
+  const pick = pickGrid(combos, current);
+  const decision = baselineFailed.length
+    ? { adopt: false, verdict: '멈춤 — 사람 결정 필요', reasons: [`지금 값 조합이 고르기 조건 ${baselineFailed.join('')}에서 탈락(카드 "확인이 필요한 것")`], endpoints: [] }
+    : adoptionDecision({ chosen: pick.chosen, current, lens, endpointAxes });
+
+  // 순위: 조건 통과 → 짝수 달 구분력 내림차순 → 지금 값에 가까운 쪽 → 목록 순서
+  const disc = (c) => (Number.isFinite(c.even.discrimination) ? c.even.discrimination : -Infinity);
+  const passRank = (c) => (pick.failed[c.id].length === 0 ? 0 : 1);
+  const ranking = combos.map((c, i) => ({ c, i }))
+    .sort((a, b) => passRank(a.c) - passRank(b.c) || disc(b.c) - disc(a.c)
+      || idxDistance(a.c.idx, curIdx) - idxDistance(b.c.idx, curIdx) || a.i - b.i)
+    .map(({ c }) => c.id);
+
+  const tableOut = (t) => ({ all: roundTable(t.all), even: roundTable(t.even), odd: roundTable(t.odd), orderHolds: orderHolds(t.all) });
+  const shown = [...new Set([current.id, pick.chosen?.id].filter(Boolean))];
+  const byId = new Map(combos.map((c) => [c.id, c]));
+  const stationsOut = stOut.map((s) => ({
+    ...s, tables: Object.fromEntries(shown.map((id) => [id, tableOut(byId.get(id).stationTables[s.name])])),
+  }));
+  const undetermined = stationsOut
+    .filter((s) => orderHolds(current.stationTables[s.name].all) == null)
+    .map((s) => `${s.name}(${undeterminedReason(current.stationTables[s.name].all)})`);
+
+  const headline = `L 확정자료 · ${months[0]}~${months.at(-1)} · 측정소 ${stations.length}곳 · 짝수 달로 고름 · 홀수 달·연도별로 확인 · 조합 ${combos.length}개`;
+  const pickOut = (c) => (c ? { id: c.id, E: c.E, D: c.D, G: c.G, idx: c.idx } : null);
+  return {
+    version: 1,
+    kind: 'grid',
+    generatedAt,
+    headline,
+    batch: { id: batch, confirmed: true, split: sp },
+    note: '상관관계이며 원인을 뜻하지 않음',
+    period: { from: months[0] ?? null, to: months.at(-1) ?? null, months: months.length },
+    method: {
+      shapes: '(나) 사업장 = 같은 중심 점(r 0) — 주 지표',
+      phi: 'v0.6 분해(halfAngle), 오프셋 0 고정(F-28b 결정 Y ①)',
+      radiusKm, levelPct: null, regionalBonus: 'none', home: '측정소 좌표 = 집',
+      cache: '시간 × 측정소 × 사업장 점마다 φ·Δ·거리를 한 번 구하고 E·D마다 scoreFacility, G마다 gradeOf로 다시 매김',
+      split: '짝수 달로 고름, 홀수 달로 확인 (달 = 측정 구간 시작 시각 기준)',
+      yearly: '연도 = 측정 구간 시작 기준, 고농도 기준 = 그 해 그 측정소 P90(F-28b 결정 K ①)',
+      select: `조건 ① 짝수 달 합산 순서 지켜짐 ② 세 등급이 각각 짝수 달 합산 시간의 ${Math.round(GRID_MIN_GRADE_SHARE * 100)}% 이상 ③ 짝수 달 측정소별 순서 지켜진 수 ≥ 지금 값 → 짝수 달 합산 구분력 최대, 같으면 지금 값에 가까운 쪽(후보 칸 차이 합)`,
+      adopt: `끝값이 아니고, 홀수 달 합산 구분력 ≥ 지금 값 × ${GRID_ODD_GAIN.toFixed(2)}(순서 지켜짐), 연도별로 지금 값보다 높은 해 ≥ 연도 수 × 3/4`,
+    },
+    candidates: { E: cand.E, D: cand.D, G: cand.G },
+    current: pickOut(current),
+    chosen: pickOut(pick.chosen),
+    endpointAxes,
+    baselineFailed,
+    decision,
+    adopted: null,          // 채택값 — 항상 null. 채택은 사람이 정한다(카드 "AGENTS.md 3.2와의 관계")
+    appliedToRules: false,
+    combos: combos.map((c) => ({
+      id: c.id, E: c.E, D: c.D, G: c.G, idx: c.idx,
+      pooled: { all: roundTable(c.all), even: roundTable(c.even), odd: roundTable(c.odd) },
+      orderHolds: { all: orderHolds(c.all), even: orderHolds(c.even), odd: orderHolds(c.odd) },
+      years: Object.fromEntries(Object.entries(c.years).map(([y, t]) => [y, { all: roundTable(t), orderHolds: orderHolds(t) }])),
+      held: c.held, judgeable: c.judgeable,
+      failed: pick.failed[c.id], eligible: pick.failed[c.id].length === 0,
+      distance: idxDistance(c.idx, curIdx),
+    })),
+    ranking,
+    oneAtATime: Object.fromEntries(AXES.map((k) => [k, cand[k].map((_, i) => {
+      const idx = { ...curIdx, [k]: i };
+      return at(idx.E, idx.D, idx.G).id;
+    })])),
+    stations: stationsOut,
+    limits: [
+      `같은 L 자료(${months[0]}~${months.at(-1)}, 측정소 ${stations.length}곳) 안에서 짝수 달로 고르고 홀수 달·연도별로 확인한 것이다. 다른 지역·다른 해로 검증한 것이 아니다.`,
+      `후보 ${combos.length}개 중 가장 좋은 것을 고르면 우연히 좋아 보이는 조합이 뽑힐 수 있다(과적합). 그래서 홀수 달·연도별 확인과 끝값 규칙을 둔다(PRD 8.9.4).`,
+      LIMIT_TEXT.correlation, LIMIT_TEXT.facilityList2026, LIMIT_TEXT.noLevel, LIMIT_TEXT.pointApprox, LIMIT_TEXT.singleAsos,
+      ...(undetermined.length ? [`지금 값 기준 판단 불가 측정소: ${undetermined.join(', ')} — 순서를 볼 수 없어 조건 ③에서 세지 않는다.`] : []),
+    ],
+  };
+}
+
+// F-28c 보고서 md (docs/F-28c.grid-L.md). 맨 위에 headline과 결론
+export function gridMarkdown(r) {
+  const byId = new Map(r.combos.map((c) => [c.id, c]));
+  const cur = byId.get(r.current.id);
+  const chosen = r.chosen ? byId.get(r.chosen.id) : null;
+  const years = Object.keys(cur.years).sort();
+  const lab = (c) => `E ${c.E}° · D ${c.D.join('/')}km · G ${c.G.join('/')}`;
+  const ord = (v) => (v == null ? '판단 불가' : v ? '지켜짐' : '안 지켜짐');
+  const shares = (t) => GRADES.map((g) => pct(t.n ? t.rows[g].n / t.n : null)).join(' / ');
+  const cond = (c) => (c.eligible ? '통과' : `탈락 ${c.failed.join('')}`);
+  const tag = (c) => [c.id === r.current.id ? '지금 값' : '', chosen && c.id === chosen.id ? '고른 값' : ''].filter(Boolean).join('·');
+  const comboRow = (c, first) => `| ${first} | ${lab(c)}${tag(c) ? ` (${tag(c)})` : ''} | ${fx(c.pooled.even.discrimination)} | ${fx(c.pooled.odd.discrimination)} | ${ord(c.orderHolds.even)} / ${ord(c.orderHolds.odd)} | ${shares(c.pooled.even)} | ${years.map((y) => fx(c.years[y]?.all.discrimination)).join(' | ')} | ${c.held}/${c.judgeable} | ${cond(c)} |`;
+  const head = `| 순위 | 조합 | 짝수 달 구분력 | 홀수 달 구분력 | 순서(짝/홀) | 높음/보통/낮음 시간 비율(짝) | ${years.join(' | ')} | 지켜진 측정소(짝) | 조건 |`;
+  const sep = `|${'---|'.repeat(8 + years.length)}`;
+  const D = r.decision;
+
+  const trial = r.combos.length === 75 ? 'L2' : 'L';
+  const L = [`# 판정 숫자 조합 시험 결과 (F-28c · ${trial})`, '', `- **${r.headline}**`];
+  L.push(`- 결론: **${D.verdict}${chosen && D.adopt ? `: ${lab(chosen)}` : ''}** — ${D.reasons.join('; ')}`);
+  L.push(`- 지금 값: ${lab(cur)} · 규칙상 고른 값: ${chosen ? lab(chosen) : '없음'} (채택 아님 — 채택은 사람이 정함)`);
+  L.push(`- 생성 ${r.generatedAt} · **${r.note}**`, '');
+
+  L.push('## 방법', '');
+  for (const [k, v] of Object.entries(r.method)) L.push(`- ${k}: ${v}`);
+  L.push(`- 후보: E ${r.candidates.E.join(', ')}° · D ${r.candidates.D.map((d) => d.join('/')).join(', ')}km · G ${r.candidates.G.map((g) => g.join('/')).join(', ')}`, '');
+
+  L.push(`## 상위 ${GRID_TOP_N}개 조합 (조건 통과, 짝수 달 합산 구분력 순)`, '');
+  L.push('연도 열은 그 해 P90 기준 합산 구분력(전체 달).', '', head, sep);
+  const top = r.ranking.map((id) => byId.get(id)).filter((c) => c.eligible).slice(0, GRID_TOP_N);
+  top.forEach((c, i) => L.push(comboRow(c, i + 1)));
+  if (!top.some((c) => c.id === cur.id)) L.push(comboRow(cur, `${r.ranking.indexOf(cur.id) + 1}`));
+  const failCount = (m) => r.combos.filter((c) => c.failed.includes(m)).length;
+  L.push('', `조건 통과 ${r.combos.filter((c) => c.eligible).length}개 / ${r.combos.length}개 · 탈락(겹침 있음): ① ${failCount('①')}개 · ② ${failCount('②')}개 · ③ ${failCount('③')}개`, '');
+
+  L.push('## 한 가지씩 바꾼 표 (나머지는 지금 값)', '', head.replace('순위', '축'), sep);
+  for (const k of AXES) for (const id of r.oneAtATime[k]) L.push(comboRow(byId.get(id), k));
+  L.push('');
+
+  L.push('## 측정소별 등급표 — 지금 값 vs 고른 값 (전체 기간, 전체 P90)', '');
+  L.push('| 측정소 | | 높음 | 보통 | 낮음 | 구분력 | 순서 |', '|---|---|---|---|---|---|---|');
+  const cell = (t, g) => `${t.rows[g].n}h · ${pct(t.rows[g].share)}`;
+  for (const s of r.stations) {
+    const ids = [[r.current.id, '지금'], ...(chosen && chosen.id !== cur.id ? [[chosen.id, '고른']] : [])];
+    for (const [id, t] of ids) {
+      const x = s.tables[id];
+      L.push(`| ${s.name} | ${t} | ${cell(x.all, '높음')} | ${cell(x.all, '보통')} | ${cell(x.all, '낮음')} | ${fx(x.all.discrimination)} | ${ord(x.orderHolds)} |`);
+    }
+  }
+  L.push('');
+
+  L.push('## 채택 판단', '');
+  L.push(`- 판정: **${D.verdict}**`);
+  if (D.oddRatio != null) L.push(`- 홀수 달 합산 구분력: 고른 값 ÷ 지금 값 = ${D.oddRatio.toFixed(2)}배 (기준 ${GRID_ODD_GAIN.toFixed(2)}배 이상)`);
+  if (D.yearsHigher != null) L.push(`- 연도별로 지금 값보다 높은 해: ${D.yearsHigher}/${D.years} (기준 ${D.yearsNeed}개 이상)`);
+  if (D.endpoints?.length) L.push(`- 끝값 축: ${D.endpoints.join('·')}`);
+  if (trial === 'L2') L.push('- 2차 끝값 규칙: E·G만 적용(D 5/10/10은 끝값으로 보지 않음)');
+  if (r.baselineFailed.length) L.push(`- 지금 값 조합 탈락 조건: ${r.baselineFailed.join('')}`);
+  L.push('- 채택값: 없음(adopted null) — 숫자를 실제로 바꾸는 일은 이 카드 밖이며 사람이 정한다', '');
+
+  L.push('## 한계', '', ...r.limits.map((t) => `- ${t}`), '');
+  return L.join('\n');
+}

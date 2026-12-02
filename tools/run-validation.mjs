@@ -10,6 +10,9 @@
 //   node tools/run-validation.mjs --batch R --api tools/data/api-20261202  R(실시간 3MONTH + ASOS API)
 //   node tools/run-validation.mjs --batch final-7m --ak final-years --asos api --api <폴더> --period 2025-12:2026-06 \
 //        --coords-from data/validation.json --compare data/validation.json  6절 재현 검사(L 입력 경로로 1차 수치가 나오는지)
+//   node tools/run-validation.mjs --batch L --grid --api tools/data/api-20261202
+//                                                                          F-28c 판정 숫자 조합 시험(E·D·G 80개, L만). 결과 tools/data/out/grid-L.*
+//                                                                          확인 후 같은 명령에 --write → docs/F-28c.grid-L.md
 // 옵션: --out <폴더>  --write  --stations 이름,이름  --period YYYY-MM:YYYY-MM  --ak csv|final-years|api  --asos csv|api
 //       --ak-csv <파일> --asos-csv <파일> --final <폴더> --coords-from <validation.json>  --compare <validation.json>
 
@@ -18,7 +21,7 @@ import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   parseCsv, parseAkFinalYear, parseAkHistory, parseAsosApi, stationsFromFixture,
-  runValidationRows, reportMarkdown, orderHolds, akTimeKey, periodMonth, RADIUS_KM, OFFSETS, STATIONS_1ST, STATIONS_11,
+  runValidationRows, reportMarkdown, orderHolds, runGridRows, gridMarkdown, GRID_CANDIDATES_L2, GRID_ENDPOINTS_L2,akTimeKey, periodMonth, RADIUS_KM, OFFSETS, STATIONS_1ST, STATIONS_11,
 } from './lib/validate-core.js';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -181,6 +184,10 @@ function compareMarkdown(before, after, beforeLabel, afterLabel) {
 const o = args(process.argv.slice(2));
 const B = BATCH[o.batch];
 if (!B) fail('--batch final-7m | L | R 중 하나가 필요');
+// F-28c: 조합 시험은 L 묶음만(카드 "바꿀 파일")
+if (o.grid && o.batch !== 'L') fail('--grid는 --batch L에서만 쓸 수 있음');
+if (o.grid && o.compare) fail('--grid와 --compare는 함께 쓸 수 없음');
+if (o.grid2 && !o.grid) fail('--grid2는 --grid와 함께 써야 함');
 // 결정 W(12/2): 재현·시험용 옵션과 --write를 함께 쓰면 거부 — 저장본(data/·docs/)이 옛 좌표·잘린 기간 결과로 덮어써지는 것 방지
 const TRIAL_OPTS = ['coords-from', 'period', 'stations', 'ak', 'asos', 'ak-csv', 'asos-csv', 'final'];
 if (o.write) {
@@ -211,6 +218,48 @@ const asos = loadAsos(asosKind, o, need);
 for (const w of [...(ak.warnings ?? []), ...(asos.warnings ?? [])]) console.warn(`(경고) ${w}`);
 console.log(`입력: 측정소 ${ak.rows.length.toLocaleString()}행 [${ak.src.join(', ')}] · ASOS ${asos.rows.length.toLocaleString()}행 [${asos.src.join(', ')}]`);
 console.log(`좌표: ${o['coords-from'] ? `${o['coords-from']}에 기록된 좌표` : 'airkorea_stations.sample.json(공식)'} · 측정소 ${names.length}곳`);
+
+// ---------- F-28c 조합 시험 (--grid) ----------
+if (o.grid) {
+  const GRID_LIMIT_MS = 30 * 60 * 1000; // F-28c 카드: 조합 계산이 30분을 넘으면 방법을 제안하고 멈춘다
+  let last = null;
+  const second = Boolean(o.grid2);
+  const g = await runGridRows({
+    asosRows: asos.rows, akRows: ak.rows,
+    facilitiesJson: readJson(P('data', 'facilities.json')), rulesCfg: readJson(P('config', 'rules.json')),
+    stations, radiusKm: RADIUS_KM, generatedAt: new Date().toISOString(), batch: B.core, period,
+    onProgress: ({ station, fraction }) => {
+      if (station && station !== last) {
+        last = station;
+        process.stdout.write(`\n  ${station} (${Math.round(fraction * 100)}% · ${((Date.now() - t0) / 1000).toFixed(0)}초)`);
+      }
+    },
+    ...(second ? { candidates: GRID_CANDIDATES_L2, endpointAxes: GRID_ENDPOINTS_L2 } : {}),
+    tick: async () => { process.stdout.write('.'); },
+  });
+  const ms = Date.now() - t0;
+  console.log(`\n계산 ${(ms / 1000).toFixed(1)}초 · ${g.headline}`);
+  if (ms > GRID_LIMIT_MS) console.warn('(경고) 30분을 넘음 — 카드 "확인이 필요한 것": 결과를 쓰기 전에 방법을 다시 정할 것');
+  console.log(`결론: ${g.decision.verdict} — ${g.decision.reasons.join('; ')}`);
+  console.log(`지금 값 ${g.current.id} · 규칙상 고른 값 ${g.chosen?.id ?? '없음'}`);
+  const outDir = resolve(o.out ?? P('tools', 'data', 'out'));
+  mkdirSync(outDir, { recursive: true });
+  const md = gridMarkdown(g);
+  const suffix = second ? 'L2' : 'L';
+  const outJson = join(outDir, `grid-${suffix}.json`);
+  const outMd = join(outDir, `grid-${suffix}.md`);
+  writeFileSync(outJson, JSON.stringify(g, null, 2) + '\n');
+  writeFileSync(outMd, md);
+  console.log(`저장: ${outJson}\n      ${outMd}`);
+  if (o.write) {
+    const doc = P('docs', `F-28c.grid-${suffix}.md`);
+    writeFileSync(doc, md);
+    console.log(`저장소에 씀: docs/F-28c.grid-${suffix}.md — git diff로 확인하세요(JSON은 tools/data/out에만 둠)`);
+  } else {
+    console.log('(저장소에는 쓰지 않음 — 확인 후 같은 명령에 --write)');
+  }
+  process.exit(0);
+}
 
 let lastStation = null;
 const result = await runValidationRows({
