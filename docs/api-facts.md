@@ -1,7 +1,7 @@
 # API 확인 상태표
 
 > 에이전트는 이 표에서 **✅ 또는 📄** 인 파라미터·필드만 코드에 쓴다. ❓이면 코드를 쓰지 말고 TODO(V-xx)를 남긴다.
-> 갱신: api-verifier 에이전트 또는 사람. 근거는 PRD v0.6 10장 (2026-11-25 기준). 최근 갱신: 2026-12-01 3절(V-19, 초단기예보).
+> 갱신: api-verifier 에이전트 또는 사람. 근거는 PRD v0.6 10장 (2026-11-25 기준). 최근 갱신: 2026-12-01 5절 ASOS(V-20)·6.2 측정소별 실시간 3MONTH·6.3 확정 연도별 파일(F-28b Probe).
 
 | 표기 | 뜻 |
 |---|---|
@@ -79,10 +79,18 @@
 
 | 항목 | 값 | 상태 | 근거·비고 |
 |---|---|---|---|
-| 요청 파라미터 | `ServiceKey`, `pageNo`, `numOfRows`, `dataType`, `dataCd=ASOS`, `dateCd=HR`, `startDt`, `startHh` | 📄 | S16. 종료일시·지점번호 파라미터명은 ❓ |
-| 응답 필드 | `wd`, `ws`, `dc10Tca`, `wdQcflag` | 📄 | S16. 단위·결측 표기 ❓ |
-| 울산 지점번호 | — | ❓ | V-20 |
-| 한도 | 10,000건/일 | 📄 | S16 |
+| 요청 URL | `https://apis.data.go.kr/1360000/AsosHourlyInfoService/getWthrDataList` | ✅ | 2026-12-01 Probe(F-28b), fixture `asos_hourly.sample.json` |
+| 요청 파라미터 | `ServiceKey`(대문자 S), `pageNo`, `numOfRows`, `dataType=JSON`, `dataCd=ASOS`, `dateCd=HR`, `startDt`·`endDt`(`YYYYMMDD`), `startHh`·`endHh`(`HH`), `stnIds` | ✅ | 2026-12-01. 끝 시각 포함(`startHh=01` ~ 다음 날 `endHh=00` → 24행) |
+| 울산 지점번호 | `152` (`stnId "152"`, `stnNm "울산"`) | ✅ | 2026-12-01 (V-20). 1차 포털 CSV 지점 열과 같음 |
+| 결과 코드·경로 | `response.header.resultCode` = `"00"`(`resultMsg "NORMAL_SERVICE"`), 레코드 `response.body.items.item[]`, `response.body.totalCount`(숫자) | ✅ | 에어코리아(`items[]`)와 다름 |
+| 한 쪽 행 수·한 요청 기간 | `numOfRows=999`로 한 달(2026-06, 720행)을 한 쪽에 받음 | ✅ | 2026-12-01. **999보다 큰 값은 호출 안 함 → 최대값 ❓**. 한 요청에 한 달은 됨 |
+| 시각 `tm` | `"YYYY-MM-DD HH:00"`, 00~23시. 자정은 다음 날 `"… 00:00"` | ✅ | 2026-12-01. 1차 CSV `일시`와 같은 형식 |
+| 응답 값 형식 | 모든 필드 **문자열**. `ws` `"0.4"`(CSV는 `.4` — 숫자로는 같음), `dc10Tca` `"0"`~`"10"` | ✅ | 2026-12-01 |
+| 풍향 `wd` | 1차 CSV와 같은 코드: 16방위 중심각을 10° 반올림한 값(`20, 50, 70, …, 340, 360`), **정온 = `"0"`** | ✅ | 2026-12-01. 2026-06 720행이 1차 CSV와 `wd`·`ws`·`dc10Tca`·QC 모두 같음(차이 0) → F-28 결정 1·1-1 그대로 적용 가능 |
+| QC 플래그 | **`wdQcflg`**, **`wsQcflg`**(a 없음), 정상값 `""` | ✅ | 2026-12-01. 이전 표기 `wdQcflag`(S16·PRD 8.9.1·10.5·V-20)는 **틀림**(결정 J). 정상이 아닌 값의 뜻은 ❓(2026-06에는 없음) |
+| 결측 표기(`wd`·`ws`·`dc10Tca`) | 이번 3년치에서 **결측 없음** | ✅ | 2026-12-02 확인(사람). 2단계 수집 `tools/data/api-20261202`: 2023-01-01 01시 ~ 2026-12-01 23시 48달 34,343시간 빠짐 없음, `wd`·`ws`·`dc10Tca` 빈칸 0, `wdQcflg`·`wsQcflg` 모두 `""`, `wd` 모두 코드표 안. 1차 CSV와 겹치는 8,736시간 숫자 차이 0. 결측이 생기면 어떤 표기인지는 여전히 모름 — 파서는 null을 빈 칸으로 바꾸고 기존 결측 처리(`toNum` → null)를 따름 |
+| 그 밖의 응답 필드 | `rnum`, `stnId`, `stnNm`, `ta`, `rn`, `hm`, `pa`, `ps`, `ss`, `icsr`, `dsnw`, `dc10LmcsCa`, `vs`, `ts` 등(각 `*Qcflg`) | ✅ | 검증에는 쓰지 않음 |
+| 한도 | 10,000건/일 | 📄 | S16. 초과 시 결과 코드 ❓ |
 
 ## 6. 에어코리아 — PRD 10.6
 
@@ -90,11 +98,11 @@
 |---|---|---|---|
 | `getTMStdrCrdnt` | 읍면동명 (이름 ❓) | tmX, tmY (이름 ❓) | ❓ |
 | `getNearbyMsrstnList` | `tmX`, `tmY` | 측정소명·거리 (이름 ❓) | 요청 📄(S18), 응답 ❓ |
-| `getMsrstnList` | 시도 등 ❓ | 좌표(WGS84 여부 ❓) | ❓ |
-| `getMsrstnAcctoRltmMesureDnsty` | `stationName`, `dataTerm` | 항목별 값·**등급 필드와 코드값** ❓ | 요청 📄(S18), 응답 ❓ — **V-11 (W-1 입력, MVP 필수)** |
+| `getMsrstnList` (`MsrstnInfoInqireSvc`) | `serviceKey`, `returnType=json`, `numOfRows`, `pageNo`, `addr`(예: `울산`) | `response.body.items[]`: `stationName`, `addr`, `mangName`, `item`, `year`, **`dmX` = 위도, `dmY` = 경도**(문자열, WGS84 십진수 — 울산 값 35.x / 129.x로 확인) | ✅ 2026-12-01 22:22 (`save-fixtures.ps1 -Only airkorea_stations`, fixture `airkorea_stations.sample.json`, 울산 24곳). 이름 `X`가 위도인 점 주의 |
+| `getMsrstnAcctoRltmMesureDnsty` (측정소별 실시간, ver 1.3) | `serviceKey`, `returnType`, `numOfRows`, `pageNo`, `stationName`, `dataTerm=3MONTH`, `ver` | 아래 6.2 | ✅ 2026-12-01 (`scripts/fetch-validation-data.ps1 -Probe`, fixture `airkorea_rltm_3month.sample.json`) — F-28b R 묶음. V-11(앱의 W-1 입력)은 시도별 실시간을 씀(6.1) |
 | `getCtprvnRltmMesureDnsty` (시도별 실시간, ver 1.3) | `sidoName`, `returnType`, `numOfRows`, `pageNo`, `ver` | 아래 6.1 | ✅ 2026-11-29 (`scripts/save-fixtures.ps1`, fixture `airkorea_sido.sample.json`) |
 | 미세먼지 경보 / 오존 발생정보 | ❓ | 발령·해제 표시 ❓ | ❓ |
-| 1년 SO₂ 시간값 (검증용) | — | 시각 표기(1~24시 여부) ❓ | ❓ V-18 |
+| 장기 SO₂ 시간값 (검증용, API 아님) | — | 아래 6.3 | 📄 V-18 — 최종확정 내려받기 파일(사람 변환본) |
 
 ### 6.1 시도별 실시간 응답 (2026-11-29 fixture, 울산 24곳)
 
@@ -107,6 +115,32 @@
 | PM 등급의 기준 | `pm10Grade`·`pm25Grade` = 24시간 평균(`*Value24`) 기준, `pm10Grade1h`·`pm25Grade1h` = 1시간 값 기준 | ✅ | 웅촌면 PM2.5 1시간 20 → Grade1h "2", 24시간 12 → Grade "1". **이 서비스는 `*Grade`를 쓴다**(F-REAL 결정, 2026-11-29) |
 | 측정소 좌표 | 없음 | ✅ | 근접 측정소 자동 선택은 다음 카드 |
 | 등급 결측 표기 | — | ❓ | V-22. fixture 24곳 모두 값 있음. 빈칸·null·그 밖의 값은 null로 처리 |
+
+### 6.2 측정소별 실시간 `dataTerm=3MONTH` 응답 (2026-12-01 Probe, 덕신리)
+
+| 항목 | 값 | 상태 | 근거·비고 |
+|---|---|---|---|
+| 결과 코드·경로 | `response.header.resultCode` = `"00"`, 레코드 `response.body.items[]`(시도별과 같음), `totalCount`(숫자) | ✅ | |
+| 기간·행 수 | 덕신리 `totalCount` **2,183** = 2026-09-02 01:00 ~ 2026-12-01 23:00(호출 23:37), 빠진 시각·중복 없음 | ✅ | 약 91일. **측정소마다 다를 수 있음** → 2단계 manifest에 측정소별로 기록 |
+| 한 쪽 행 수 | `numOfRows=10000`에서 2,183행 전부 한 쪽 | ✅ | 3MONTH 전체가 한 쪽에 들어감. 실제 최대값은 ❓(10000은 받아들여짐) |
+| 순서 | 최신 → 과거(내림차순) | ✅ | |
+| 측정소명 | 항목에 **`stationName` 없음**(`mangName` `"도시대기"`만) | ✅ | 파서는 요청에 쓴 이름을 붙임 |
+| 시각 `dataTime` | `"YYYY-MM-DD HH:00"`, 01~24시. **자정은 `"… 24:00"`**(다음 날 `00:00` 없음) | ✅ | 90일 중 `24:00` 90행. 1차 `akTimeKey` 규칙(24 → 다음 날 00:00)과 같음 |
+| `so2Value` | 문자열, **소수 셋째 자리**(`"0.002"`) | ✅ | 1차·L 확정자료는 넷째 자리 → P90 근처 동점 증가(결정 I, R 보고서 한계) |
+| `so2Flag`·결측 | 정상 `null`. 이번 응답에서 null이 아닌 값은 **`"통신장애"` 34행뿐이고, 그 행의 `so2Value`는 `"-"`** | ✅ | `so2Flag`가 null인데 숫자가 아닌 `so2Value` 행은 없음. 결정 G ①: `so2Flag`가 null이 아니면 제외. 다른 플래그 값(점검 등)은 2단계 11곳 응답에서 기록 |
+| 그 밖의 필드 | `dataTime`, `mangName`, `so2Value`·`so2Grade`·`so2Flag`, `coValue`·`o3Value`·`no2Value`·`pm10Value`·`pm25Value`(+`*Grade`·`*Flag`), `pm10Value24`·`pm25Value24`, `pm10Grade1h`·`pm25Grade1h`, `khaiValue`·`khaiGrade` | ✅ | 검증에는 `dataTime`·`so2Value`·`so2Flag`만 씀 |
+| 0건 | 없는 측정소 이름 → `resultCode "00"`, `totalCount 0`, `items []`(오류 코드 아님) | ✅ | fixture `airkorea_rltm_3month_empty.sample.json` |
+
+### 6.3 최종확정 측정자료 연도별 파일 (L 묶음, API 아님)
+
+| 항목 | 값 | 상태 | 근거·비고 |
+|---|---|---|---|
+| 원본 | 에어코리아 통계정보 → 최종확정 측정자료 조회 → 확정자료 다운로드(월별 전국 xlsx) | 📄 | 사람이 내려받아 `tools/data/final/<연도>/`에 둠(저장소 제외) |
+| 변환본 | `tools/data/final/airkorea_final_ulsan_{2023..2026}.csv` — UTF-8, 울산 전 측정소, 2023-01-01 01시 ~ 2026-06-30 24시, 중복 0 | 📄 | 사람 변환(2026-12-01). fixture `airkorea_final_ulsan.sample.csv` |
+| 열 | `망,측정소코드,측정소명,측정일시,SO2,CO,O3,NO2,PM10,PM25` | 📄 | 파일 머리글 확인 |
+| `측정일시` | `YYYYMMDDHH`, **01~24시**(24 → 다음 날 00시) | 📄 | 1차 CSV `날짜`와 같은 규칙(`:00`·구분자만 다름) |
+| 값·결측 | 농도(SO2 ppm, 소수 넷째 자리), 결측 = **빈 칸** | 📄 | 1차 파일과 겹치는 15,264행 값 일치(사람 확인) |
+| 측정소 변경 | 측정소코드 **238124**: 2023년 `야음동` → 2024-01부터 `선암동`(이전, 주소 다름) | 📄 | 측정소는 **이름으로** 고르므로 선암동은 2024-01 이후만 들어감(F-28b 결정) |
 
 ## 7. 행정안전부 대기배출시설 인허가 (15154973) — PRD 10.2.1 (빌드 전용)
 

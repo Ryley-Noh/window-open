@@ -31,7 +31,15 @@ $calls = @(
      url = "https://apis.data.go.kr/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty?serviceKey=$k&sidoName=$ulsan&returnType=json&numOfRows=100&pageNo=1&ver=1.3" }
 )
 
-$memo = @("# fixtures 호출 기록", "", "- 호출 시각: $($now.ToString('yyyy-MM-dd HH:mm')) KST", "")
+# fixtures.md는 파일마다 한 줄. 이번에 받은 파일의 줄만 바꾸고 나머지 줄은 그대로 둔다(-Only로 덮어써 기록이 지워지던 문제)
+$memoFile = Join-Path $out 'fixtures.md'
+$stamp = $now.ToString('yyyy-MM-dd HH:mm') + ' KST'
+$memo = [ordered]@{}
+if (Test-Path $memoFile) {
+  foreach ($line in (Get-Content $memoFile -Encoding UTF8)) {
+    if ($line -match '^- (\S+\.sample\.\w+)') { $memo[$Matches[1]] = $line }
+  }
+}
 if ($Only) { $calls = @($calls | Where-Object { $_.name -eq $Only }) }
 foreach ($c in $calls) {
   $file = Join-Path $out ($c.name + '.sample.json')
@@ -46,13 +54,14 @@ foreach ($c in $calls) {
       Write-Host "   응답은 받았지만 정상 코드가 아니거나 0건 — 파일을 열어 확인하세요 ($size bytes)" -ForegroundColor Yellow
       Write-Host ("   " + $head.Substring(0, [Math]::Min(200, $head.Length)))
     }
-    $memo += "- $($c.name).sample.json — $($c.desc) — " + ($(if ($ok) {'정상'} else {'확인 필요'}))
+    $memo["$($c.name).sample.json"] = "- $($c.name).sample.json — $($c.desc) — " + ($(if ($ok) {'정상'} else {'확인 필요'})) + " ($stamp)"
   } catch {
     Write-Host "   실패: $($_.Exception.Message)" -ForegroundColor Red
-    $memo += "- $($c.name).sample.json — $($c.desc) — 실패"
+    $memo["$($c.name).sample.json"] = "- $($c.name).sample.json — $($c.desc) — 실패 ($stamp)"
   }
 }
-$memo += "", "요청 파라미터는 scripts/save-fixtures.ps1 참고. serviceKey는 저장하지 않음."
-$memo | Set-Content -Encoding UTF8 (Join-Path $out 'fixtures.md')
+$lines = @('# fixtures 호출 기록', '', '파일마다 한 줄. 같은 파일을 다시 받으면 그 줄만 바뀐다(`scripts/save-fixtures.ps1`).', '') + @($memo.Values) +
+  @('', '요청 파라미터는 scripts/save-fixtures.ps1 · scripts/fetch-validation-data.ps1 참고. serviceKey는 저장하지 않음.')
+$lines | Set-Content -Encoding UTF8 $memoFile
 Write-Host ""
 Write-Host "끝. 다음: npm run check" -ForegroundColor Cyan
