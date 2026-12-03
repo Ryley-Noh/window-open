@@ -1,7 +1,7 @@
 # API 확인 상태표
 
 > 에이전트는 이 표에서 **✅ 또는 📄** 인 파라미터·필드만 코드에 쓴다. ❓이면 코드를 쓰지 말고 TODO(V-xx)를 남긴다.
-> 갱신: api-verifier 에이전트 또는 사람. 근거는 PRD v0.6 10장 (2026-11-25 기준). 최근 갱신: 2026-12-01 5절 ASOS(V-20)·6.2 측정소별 실시간 3MONTH·6.3 확정 연도별 파일(F-28b Probe).
+> 갱신: api-verifier 에이전트 또는 사람. 근거는 PRD v0.6 10장 (2026-11-25 기준). 최근 갱신: 2026-12-03 1·2·3·6.1절 브라우저 직접 호출 허용(F-LIVE 1단계, V-5) / 2026-12-01 5절 ASOS(V-20)·6.2 측정소별 실시간 3MONTH·6.3 확정 연도별 파일(F-28b Probe).
 
 | 표기 | 뜻 |
 |---|---|
@@ -29,6 +29,8 @@
 | 좌표·주소·유량·온도 | 없음 | ✅ | 위치는 `facilities.json` |
 | 한도 | 개발계정 5,000건/일 | 📄 | S6 |
 | fixture | `tests/fixtures/tms_ulsan.sample.json` | ✅ | 저장됨: 2026-11-23 23:30 울산 전체 420건(배출구 420개·사업장 92곳), 상태 문자열 포함, 민감 항목 없음 |
+| 브라우저 직접 호출 | **허용**(2026-12-03, 127.0.0.1) | ✅ | 2026-12-03 21:10 `tools/cors-test.html`, Live Server 127.0.0.1:5500, 사람 실행(F-LIVE 1단계). HTTP 200, `resultCode "0"`/`resultMsg "NORMAL_CODE"`, 494행, 콘솔 오류 없음 |
+| `totalCount` | 2026-12-03 응답에 **없음** | ✅ | 2026-12-03 21:10 `tools/cors-test.html`, Live Server 127.0.0.1:5500, 사람 실행(F-LIVE 1단계). 11-23 호출에는 420이 있었음 → `totalCount`에 기대지 말고 **받은 행 수(`items.length`)로 "0건"을 판단**(사람 결정 2026-12-03). 울산 배출구 수 420 → 494로 바뀜 |
 
 ## 2. 기상청 단기예보 — 초단기실황 (15084084) — PRD 10.3
 
@@ -42,6 +44,7 @@
 | base_time 제공 시각 | 정시 발표, 직후 비어 있을 수 있음 | ❓ | 실제 호출로 몇 분 뒤 제공되는지 확인 |
 | 격자 변환 상수 | RE 6371.00877, GRID 5, SLAT1 30, SLAT2 60, OLON 126, OLAT 38, XO 43, YO 136 | 📄 | 활용가이드. 첨부 격자표로 울산 2곳 대조(V-9) |
 | fixture | `tests/fixtures/kma_ncst.sample.json` | ✅ | 2026-11-29 08:00 울산 남구(nx 102, ny 84) 8개 카테고리. 파서 `js/api/kmaNcst.js` |
+| 브라우저 직접 호출 | **허용**(2026-12-03, 127.0.0.1) | ✅ | 2026-12-03 21:10 `tools/cors-test.html`, Live Server 127.0.0.1:5500, 사람 실행(F-LIVE 1단계). `base_date 20261203`·`base_time 2000`(21:10 호출, 1시간 전 정시), HTTP 200, `"00"`/`NORMAL_SERVICE`, `totalCount` 8 = 8행 |
 
 ## 3. 기상청 단기예보 — 초단기예보 하늘상태 (v0.6) — PRD 10.3.1
 
@@ -66,6 +69,8 @@
 | 결측 표기 | — | ❓ | 포털 상세에 없음, fixture에 결측 없음. 활용가이드 확인. RN1의 `"강수없음"`처럼 숫자가 아닌 문자열이 오므로 SKY도 `"1"`·`"3"`·`"4"` 외 값은 null로 처리 권장 |
 | 초단기실황에 SKY 있는지 | 없음 | ✅ | `kma_ncst.sample.json` 8개 category에 SKY 없음(2절) → 초단기예보 필요 |
 | fixture | `tests/fixtures/kma_fcst.sample.json` | ✅ | 저장됨: 2026-11-29 08시 발표(응답 baseTime 0800), 울산 남구 nx 102·ny 84, 60행·10개 category, SKY 09:00~14:00 모두 `"1"`. 민감 항목 없음(serviceKey는 응답에 없음). 파서는 다음 단계 `js/api/kmaFcst.js`(`parseFcstSky`) 예정 |
+| 브라우저 직접 호출 | **허용**(2026-12-03, 127.0.0.1) | ✅ | 2026-12-03 21:10 `tools/cors-test.html`, Live Server 127.0.0.1:5500, 사람 실행(F-LIVE 1단계). `base_time 2030`(21:10 호출, 1시간 전 `HH30`), HTTP 200, `"00"`/`NORMAL_SERVICE` |
+| `numOfRows=100` | `totalCount` 66 = 받은 행 66 — 한 쪽에 모두 들어옴 | ✅ | 2026-12-03 21:10 `tools/cors-test.html`, Live Server 127.0.0.1:5500, 사람 실행(F-LIVE 1단계). 앱은 `numOfRows=100`으로 요청(사람 결정 2026-12-03). 2쪽 6행의 category는 아직 ❓(행 목록 미저장) |
 
 ## 4. 기상청 생활기상지수 4.0 — 대기정체지수 — PRD 10.4
 
@@ -115,6 +120,8 @@
 | PM 등급의 기준 | `pm10Grade`·`pm25Grade` = 24시간 평균(`*Value24`) 기준, `pm10Grade1h`·`pm25Grade1h` = 1시간 값 기준 | ✅ | 웅촌면 PM2.5 1시간 20 → Grade1h "2", 24시간 12 → Grade "1". **이 서비스는 `*Grade`를 쓴다**(F-REAL 결정, 2026-11-29) |
 | 측정소 좌표 | 없음 | ✅ | 근접 측정소 자동 선택은 다음 카드 |
 | 등급 결측 표기 | — | ❓ | V-22. fixture 24곳 모두 값 있음. 빈칸·null·그 밖의 값은 null로 처리 |
+| 브라우저 직접 호출 | **허용**(2026-12-03, 127.0.0.1) | ✅ | 2026-12-03 21:10 `tools/cors-test.html`, Live Server 127.0.0.1:5500, 사람 실행(F-LIVE 1단계). HTTP 200, `"00"`/`resultMsg "NORMAL_CODE"`, `totalCount` 24 = 24행 |
+| 한도 | 개발계정 **500건/일** | 📄 | 사람 확인 2026-12-03(data.go.kr 활용신청 상세, F-LIVE). 4개 API 중 가장 적음 → 앱은 예시 클릭당 1건 + 10분 메모리 캐시. 초과 시 결과 코드는 ❓(.claude/rules/api.md는 22) |
 
 ### 6.2 측정소별 실시간 `dataTerm=3MONTH` 응답 (2026-12-01 Probe, 덕신리)
 

@@ -1,7 +1,9 @@
 // @fixture tests/fixtures/airkorea_sido.sample.json
 // js/api/airkorea.js — 에어코리아 시도별 실시간 측정정보 응답 → 측정소별 등급 (PRD 10.6, 8.4.1, F-REAL)
-// 파서만 둔다. 호출(fetch)은 다음 카드에서 js/util/http.js로 한다.
+// 호출은 fetchSidoRealtime(F-LIVE) — js/util/http.js를 거친다. 파서는 그대로 쓴다.
 // '나쁨' 판단과 '확인됨'(stationConfirmed)은 js/core/grade.js가 한다. 여기서는 코드 → 한글 변환만 한다.
+
+import { getDataGoKr } from '../util/http.js';
 
 const OK_CODE = '00'; // api-facts 6.1절: response.header.resultCode = "00" (fixture 확인)
 
@@ -32,4 +34,12 @@ export function parseSidoRealtime(json) {
     out[row.stationName] = { ok: true, grades, time: row.dataTime ?? null };
   }
   return out;
+}
+
+// PRD 10.6 시도별 실시간 호출 — 요청 파라미터는 api-facts 6절(✅ getCtprvnRltmMesureDnsty, ver 1.3)
+export async function fetchSidoRealtime({ sidoName }) {
+  const { json } = await getDataGoKr('/B552584/ArpltnInforInqireSvc/getCtprvnRltmMesureDnsty', {
+    sidoName, returnType: 'json', numOfRows: 100, pageNo: 1, ver: '1.3',
+  }, { label: '측정소', okCodes: [OK_CODE], itemsOf: (j) => j?.response?.body?.items });
+  return parseSidoRealtime(json);
 }
