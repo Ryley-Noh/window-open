@@ -719,3 +719,26 @@ test('VAL-36 reviewer 검토 2-1: 결론의 순서 판정은 표의 "순서" 열
   assert.equal(r.conclusion.counts.notHeld, hs.filter((h) => h === false).length);
   assert.equal(r.conclusion.pooled.orderHolds, r.pooled['b-v0.6'].orderHolds);
 });
+
+// F-28d 결정(사람 12/3): 결과 맨 위에 판정 규칙 버전 표시, coordSensitivity 숫자를 v0.8.2 규칙 재계산값으로
+test('VAL-37 결과 맨 위 "규칙 v0.8.2(거리 5/10km)" (1차·L·R 모두, md 맨 위 표시 줄) · coordSensitivity 1.95 → 1.78',
+  need(vMod, 'runValidationRows', 'reportMarkdown', 'limitLines'), async () => {
+    const RULE = '규칙 v0.8.2(거리 5/10km)';
+    const input = synth({ startMs: Date.UTC(2026, 8, 2, 1), hours: 72 });
+    for (const opts of [{}, { batch: 'L-3y' }, { batch: 'R-90d', split: 'day' }]) {
+      const r = await synRun(input, opts);
+      assert.ok(r.batch.headline.endsWith(` · ${RULE}`), `${r.batch.id} headline: ${r.batch.headline}`);
+      // md: 제목 다음 첫 표시 줄(headline 줄)에 규칙 버전
+      const lines = V.reportMarkdown(r).split('\n');
+      assert.ok(lines.slice(0, 4).some((l) => l.includes(RULE)), `${r.batch.id} md 맨 위`);
+    }
+    // 기존 표시는 그대로(앞부분)
+    const L = await synRun(input, { batch: 'L-3y' });
+    assert.ok(L.batch.headline.startsWith('확정자료'));
+    // coordSensitivity: 1차 묶음 한계 문구
+    const f = await synRun(input);
+    const cs = V.limitLines(f).find((t) => t.includes('725m'));
+    assert.ok(cs.includes('1.95 → 1.78(v0.8.2 규칙)'), cs);
+    assert.ok(!cs.includes('2.12') && !cs.includes('1.89'), cs);
+    assert.ok(cs.includes('(나)·v0.4는 순서가 뒤집혔다'), cs);
+  });

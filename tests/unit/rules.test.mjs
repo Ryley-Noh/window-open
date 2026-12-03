@@ -26,8 +26,8 @@ test('T3 d=2km Δ=150° WSD=3 → 관문 제외 S=0 (가까워도 바람 위쪽)
   assert.equal(r.total, 0);
 });
 
-test('T4 d=8km Δ=20° WSD=6 P=10% → 3+1+0 = 4', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
-  assert.equal(score(8, 20, 6, 10).total, 4);
+test('T4 d=8km Δ=20° WSD=6 P=10% → 3+2+0 = 5 (v0.8.2)', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
+  assert.equal(score(8, 20, 6, 10).total, 5);
 });
 
 test('T5 d=9km Δ=90° WSD=2 P=80% → φ45, 90>75 제외 (배출 수준이 높아도 0)', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
@@ -49,19 +49,32 @@ test('배출 수준 경계: P 70 → 2, 69.9 → 1, 30 → 1, 29.9 → 0', need(
   assert.equal(score(2, 10, 3, 29.9).level, 0);
 });
 
-test('거리 경계: 3→3, 3.01→2, 7→2, 7.01→1, 10→1, 10.01→0', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
-  assert.equal(score(3, 0, 3, 0).dist, 3);
-  assert.equal(score(3.01, 0, 3, 0).dist, 2);
-  assert.equal(score(7, 0, 3, 0).dist, 2);
-  assert.equal(score(7.01, 0, 3, 0).dist, 1);
-  assert.equal(score(10, 0, 3, 0).dist, 1);
+test('거리 경계(v0.8.2): 5→3, 5.01→2, 10→2, 10.01→0', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
+  assert.equal(score(5, 0, 3, 0).dist, 3);
+  assert.equal(score(5.01, 0, 3, 0).dist, 2);
+  assert.equal(score(10, 0, 3, 0).dist, 2);
   assert.equal(score(10.01, 0, 3, 0).dist, 0);
 });
 
-test('T16 d=5km Δ=40° WSD=2 P=10% → φ45 일치 3+2+0 = 5', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
+// ---------- F-28d 거리 구간 v0.8.2 (PRD 8.3 (7) ②: d ≤ 5km → 3, 5 < d ≤ 10km → 2) ----------
+
+test('DIST-1 거리 구간 v0.8.2: 4.9·5.0 → 3, 5.1 → 2, 9.9·10.0 → 2', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
+  assert.equal(score(4.9, 0, 3, 0).dist, 3);
+  assert.equal(score(5.0, 0, 3, 0).dist, 3);
+  assert.equal(score(5.1, 0, 3, 0).dist, 2);
+  assert.equal(score(9.9, 0, 3, 0).dist, 2);
+  assert.equal(score(10.0, 0, 3, 0).dist, 2);
+});
+
+test('DIST-2 옛 경계(3·7km) 근처도 새 규칙 점수: 3.5 → 3, 7.5 → 2', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
+  assert.equal(score(3.5, 0, 3, 0).dist, 3);
+  assert.equal(score(7.5, 0, 3, 0).dist, 2);
+});
+
+test('T16 d=5km Δ=40° WSD=2 P=10% → φ45 일치 3+3+0 = 6 (경계 5km 포함, v0.8.2)', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {
   const r = score(5, 40, 2, 10);
   assert.equal(r.align, 3);
-  assert.equal(r.total, 5);
+  assert.equal(r.total, 6);
 });
 
 test('T17 d=2km Δ=50° WSD=4 P=0% → φ30 인접 1+3+0 = 4', need(rules, 'scoreFacility', 'legacyHalfAngle'), () => {

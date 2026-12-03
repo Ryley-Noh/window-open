@@ -1,5 +1,5 @@
 {
-  "$comment": "시연용 저장 데이터(가상 사업장). 점수는 js/core/grade.js judge() 결과를 옮긴 값. advice는 main.js가 decideWindowAdvice로 만든다",
+  "$comment": "시연용 저장 데이터(가상 사업장). 점수는 js/core/grade.js judge() 결과를 옮긴 값. advice는 main.js가 decideWindowAdvice로 만든다 · v0.8.2 거리 구간(5/10km) 기준(F-28d)",
   "base_time": "2026-11-29T15:00+09:00",
   "source": "fallback",
   "home": {
@@ -134,9 +134,9 @@
       ],
       "score": {
         "align": 3,
-        "dist": 2,
+        "dist": 3,
         "level": 0,
-        "total": 5,
+        "total": 6,
         "excluded": false,
         "inside": false,
         "distance_km": 4.79,

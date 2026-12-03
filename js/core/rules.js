@@ -18,10 +18,11 @@ export const ADJACENT_EXTRA_DEG = 30; // PRD 8.3 (7) (가정) φ < Δ ≤ φ + 3
 export const ALIGN_MATCH = 3;         // PRD 8.3 (7) (가정) 일치 점수
 export const ALIGN_ADJACENT = 1;      // PRD 8.3 (7) (가정) 인접 점수
 
-// PRD 8.3 (7) ② 거리 구간 (가정)
-const DIST_NEAR_KM = 3;   // PRD 8.3 (7) (가정) d ≤ 3km → 3
-const DIST_MID_KM = 7;    // PRD 8.3 (7) (가정) 3 < d ≤ 7km → 2
-const DIST_FAR_KM = 10;   // PRD 8.3 (7) (가정) 7 < d ≤ 10km → 1
+// PRD 8.3 (7) ② 거리 구간 — v0.8.2 실측 보정(F-28c). v0.8.1까지 가정 3/7/10km(3/2/1점)
+// 규칙 상수로 두고 config/rules.json으로 옮기지 않는다(PRD 8.9.4). 반경 10km(Q-9) 전제
+const DIST_NEAR_KM = 5;   // PRD 8.3 (7) v0.8.2 실측 보정(F-28c) d ≤ 5km → 3
+const DIST_MID_KM = 10;   // PRD 8.3 (7) v0.8.2 실측 보정(F-28c) 5 < d ≤ 10km → 2
+const DIST_FAR_KM = 10;   // PRD 8.3 (7) v0.8.2 1점 구간 없음(= DIST_MID_KM). 구조 유지용
 
 // F-28c 지금 값(시험 기준점) — 검증 도구가 "지금 값"을 숫자로 다시 쓰지 않고 이것을 받아 쓴다. 고정 객체
 export const SCORE_DEFAULTS = Object.freeze({

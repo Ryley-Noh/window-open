@@ -1,5 +1,5 @@
 {
-  "$comment": "시연용 저장 데이터(가상 사업장). 점수는 js/core/grade.js judge() 결과를 옮긴 값. advice는 main.js가 decideWindowAdvice로 만든다",
+  "$comment": "시연용 저장 데이터(가상 사업장). 점수는 js/core/grade.js judge() 결과를 옮긴 값. advice는 main.js가 decideWindowAdvice로 만든다 · v0.8.2 거리 구간(5/10km) 기준(F-28d, 사업장 D 위치 조정)",
   "base_time": "2026-11-29T15:00+09:00",
   "source": "fallback",
   "home": {
@@ -19,7 +19,7 @@
     "cls": null
   },
   "grade": "낮음",
-  "total": 2,
+  "total": 0,
   "reasonKey": "default",
   "alert": null,
   "station": {
@@ -36,35 +36,6 @@
     "time": null
   },
   "facilities": [
-    {
-      "label": "사업장 D",
-      "level_pct": null,
-      "precision": "A",
-      "shapes": [
-        {
-          "type": "circle",
-          "lat": 35.56,
-          "lng": 129.39,
-          "r_km": 0.5,
-          "origin": "demo"
-        }
-      ],
-      "score": {
-        "align": 1,
-        "dist": 1,
-        "level": 0,
-        "total": 2,
-        "excluded": false,
-        "inside": false,
-        "distance_km": 7.95,
-        "delta_deg": 45.6
-      },
-      "point": {
-        "lat": 35.5645,
-        "lng": 129.39
-      },
-      "top": true
-    },
     {
       "label": "사업장 A",
       "level_pct": 75,
@@ -163,6 +134,32 @@
         "excluded": true,
         "inside": false,
         "distance_km": 6.22,
+        "delta_deg": null
+      },
+      "point": null,
+      "top": true
+    },
+    {
+      "label": "사업장 D",
+      "level_pct": null,
+      "precision": "A",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.51,
+          "lng": 129.395,
+          "r_km": 0.5,
+          "origin": "demo"
+        }
+      ],
+      "score": {
+        "align": 0,
+        "dist": 0,
+        "level": 0,
+        "total": 0,
+        "excluded": true,
+        "inside": false,
+        "distance_km": 7.68,
         "delta_deg": null
       },
       "point": null,

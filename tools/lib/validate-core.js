@@ -26,6 +26,8 @@ export const MIN_GRADE_HOURS = 30;
 // 브라우저 도구(validate.js)와 Node 실행(run-validation.mjs)이 같은 값을 쓰도록 여기 한곳에 둔다
 export const RADIUS_KM = 10;                          // PRD Q-9 — js/main.js RADIUS_KM과 같은 값(앱과 같은 반경, F-28 결정 3 A)
 export const OFFSETS = [-15, -10, -5, 0, 5, 10, 15];  // F-28 카드·PRD 8.9.4 (Q-19 ①) windUncertDeg 오프셋 후보, 5° 간격
+// F-28d(사람 12/3) 결과 맨 위 판정 규칙 표시. 거리 구간은 숫자를 다시 쓰지 않고 rules.js SCORE_DEFAULTS에서 만든다(5/10/10 → "5/10")
+export const RULE_LABEL = `규칙 v0.8.2(거리 ${[...new Set(SCORE_DEFAULTS.distKm)].join('/')}km)`;
 // F-28 1차 측정소 3곳 · F-28b 카드 11곳(도로변 4곳 제외, 한계 14). 이름은 airkorea_stations.sample.json 원문, 좌표는 거기서 읽는다(결정 Q ②)
 export const STATIONS_1ST = ['부곡동(울산)', '여천동(울산)', '덕신리'];
 export const STATIONS_11 = [...STATIONS_1ST, '선암동', '상남리', '삼산동', '신정동', '대송동', '효문동', '약사동', '성남동'];
@@ -570,7 +572,7 @@ export const NOT_COMPARABLE_TEXT = '확정 전 자료는 SO₂ 분해능 때문�
 
 // 한계 문구 키 → 문장 (PRD 8.6 한계 13·14, 8.8, 8.9.5, F-28·F-28b 카드). insideA는 해당 측정소 이름을 limitLines에서 붙인다
 export const LIMIT_TEXT = {
-  coordSensitivity: '측정소 좌표를 옛 근사값에서 에어코리아 공식 좌표(airkorea_stations.sample.json)로 바꾸자 덕신리(725m 이동)의 (나)·v0.6 구분력이 2.12 → 1.89, (나)·v0.4는 순서가 뒤집혔다. 결과가 측정소 위치 근사에 민감하다(PRD 8.9.5 원인 ④, F-28b 결정 U).',
+  coordSensitivity: '측정소 좌표를 옛 근사값에서 에어코리아 공식 좌표(airkorea_stations.sample.json)로 바꾸자 덕신리(725m 이동)의 (나)·v0.6 구분력이 1.95 → 1.78(v0.8.2 규칙), (나)·v0.4는 순서가 뒤집혔다. 결과가 측정소 위치 근사에 민감하다(PRD 8.9.5 원인 ④, F-28b 결정 U).',
   period7m: '측정소 최종확정 자료가 7개월(2025-12~2026-06)뿐이라, 해풍이 잦은 여름(7~8월)이 빠졌다(PRD 8.6 한계 13).',
   facilityList2026: '사업장 위치(facilities.json)·TMS 목록은 2026년 기준이다. 그 전에는 없었거나 문을 닫은 사업장이 있을 수 있다.',
   rUnconfirmed: '측정소 값은 확정 전 자료(실시간 API)다. 확정 과정에서 값이 바뀔 수 있다.',
@@ -788,7 +790,7 @@ export async function runValidationRows({
     const late = out.filter((s) => s.firstKey && periodMonth(s.firstKey) > months[0]).map((s) => `${s.name} ${periodMonth(s.firstKey)}~`);
     periodText = `${months[0]}~${months.at(-1)}${late.length ? `(${late.join(', ')})` : ''}`;
   }
-  const headline = `${isConfirmed ? '확정자료' : '확정 전 자료(실시간 API)'} · ${periodText} · 측정소 ${stations.length}곳`;
+  const headline = `${isConfirmed ? '확정자료' : '확정 전 자료(실시간 API)'} · ${periodText} · 측정소 ${stations.length}곳 · ${RULE_LABEL}`;
 
   const limits = [
     ...B.limits, 'correlation', 'singleAsos', 'otherSources', 'noLevel', 'pointApprox',

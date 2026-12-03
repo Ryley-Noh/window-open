@@ -5,7 +5,7 @@ import { destination } from '../core/geo.js';
 import { ADJACENT_EXTRA_DEG } from '../core/rules.js';
 import { levelStyle, precisionLabel, LEVEL_ORDER } from './cards.js';
 
-const RING_KM = [3, 7, 10];      // F-UI 카드·PRD 10.8 거리 링 3/7/10km (판정 거리 구간과 같은 값)
+const RING_KM = [5, 10];         // PRD 10.8 거리 링 5/10km (v0.8.2, 판정 거리 구간 8.3 (7) ②와 같은 값)
 const ARC_SEGMENTS = 16;         // PRD 10.8 호를 16등분해 꼭짓점 계산
 const SECTOR_OPACITY = 0.25;     // PRD 9.4 부채꼴 반투명 파랑(불투명도 0.25)
 const ADJ_OPACITY = 0.1;         // PRD 9.4 인접 구간 더 옅은 파랑(불투명도 0.1)

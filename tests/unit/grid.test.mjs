@@ -19,12 +19,12 @@ const ring = (p) => [p];
 
 // ---------- GRID-1 ----------
 test('GRID-1 인자가 없으면 scoreFacility·judge 결과가 지금 상수와 같음, 지금 값 export', () => {
-  assert.deepEqual(R.SCORE_DEFAULTS, { adjacentExtraDeg: 30, distKm: [3, 7, 10] });
+  assert.deepEqual(R.SCORE_DEFAULTS, { adjacentExtraDeg: 30, distKm: [5, 10, 10] });
   assert.deepEqual(GR.GRADE_DEFAULTS, { high: 6, mid: 3 });
   assert.ok(Object.isFrozen(R.SCORE_DEFAULTS) && Object.isFrozen(R.SCORE_DEFAULTS.distKm), 'SCORE_DEFAULTS는 고정');
   assert.ok(Object.isFrozen(GR.GRADE_DEFAULTS), 'GRADE_DEFAULTS는 고정');
   // 거리·각도·φ·배출 수준 격자 — 인자 없음 = 지금 값을 명시한 인자
-  for (const d of [0, 2.5, 3, 3.01, 7, 7.01, 10, 10.01]) {
+  for (const d of [0, 2.5, 3, 3.01, 5, 5.01, 7, 7.01, 10, 10.01]) {
     for (const delta of [0, 30, 45, 60, 75, 90, 120]) {
       for (const phi of [22.5, 30, 45, 60]) {
         for (const p of [null, 10, 50, 80]) {
@@ -47,11 +47,12 @@ test('GRID-1 인자가 없으면 scoreFacility·judge 결과가 지금 상수와
 // ---------- GRID-2 ----------
 test('GRID-2 E·D·G 인자를 주면 경계값에서 점수·등급이 바뀜', need(gradeMod, 'gradeOf', 'judge'), () => {
   const s = (input, opts) => R.scoreFacility({ levelPct: null, ...input }, opts);
-  // D: 2.5km — 지금(3/7/10) 3점, 2/5/10이면 2점
+  // D: 2.5km — 지금(5/10/10) 3점, 2/5/10이면 2점
   assert.equal(s({ distanceKm: 2.5, deltaDeg: 10, phi: 30 }).dist, 3);
   assert.equal(s({ distanceKm: 2.5, deltaDeg: 10, phi: 30 }, { distKm: [2, 5, 10] }).dist, 2);
-  // D: 9km — 지금 1점, 5/10/10이면 2점. 10.01km는 어느 쪽이든 0점
-  assert.equal(s({ distanceKm: 9, deltaDeg: 10, phi: 30 }).dist, 1);
+  // D: 9km — 지금(5/10/10) 2점, 옛 값 3/7/10이면 1점. 10.01km는 어느 쪽이든 0점
+  assert.equal(s({ distanceKm: 9, deltaDeg: 10, phi: 30 }).dist, 2);
+  assert.equal(s({ distanceKm: 9, deltaDeg: 10, phi: 30 }, { distKm: [3, 7, 10] }).dist, 1);
   assert.equal(s({ distanceKm: 9, deltaDeg: 10, phi: 30 }, { distKm: [5, 10, 10] }).dist, 2);
   assert.equal(s({ distanceKm: 10.01, deltaDeg: 10, phi: 30 }, { distKm: [5, 10, 10] }).dist, 0);
   // D 경계 포함(≤): 4/8/10에서 4km → 3점, 8km → 2점
@@ -66,7 +67,7 @@ test('GRID-2 E·D·G 인자를 주면 경계값에서 점수·등급이 바뀜',
   // E 0이어도 Δ ≤ φ면 일치 3
   assert.equal(s({ distanceKm: 2, deltaDeg: 30, phi: 30 }, { adjacentExtraDeg: 0 }).align, 3);
   // E·D만 바꾸고 나머지는 지금 값
-  assert.equal(s({ distanceKm: 5, deltaDeg: 50, phi: 30 }, { adjacentExtraDeg: 45 }).dist, 2);
+  assert.equal(s({ distanceKm: 5, deltaDeg: 50, phi: 30 }, { adjacentExtraDeg: 45 }).dist, 3);
   // G: gradeOf
   assert.equal(GR.gradeOf(5), '보통');
   assert.equal(GR.gradeOf(5, { high: 5, mid: 2 }), '높음');
@@ -121,7 +122,7 @@ const FAC = { facilities: [
   [0, 2], [22.5, 2.5], [90, 5], [225, 8], [270, 9.5], [180, 12],
 ].map(([b, km], i) => { const p = destination(HOME, b, km); return { tms_name: `f${i}`, grade: 'B', shapes: [{ type: 'circle', lat: p.lat, lng: p.lng, r_km: 1 }] }; }) };
 const SYN_RULES = { ...CFG_V06, version: 'test' };
-const SMALL = { E: [0, 30], D: [[2, 5, 10], [3, 7, 10]], G: [[5, 2], [6, 3]] };
+const SMALL = { E: [0, 30], D: [[3, 7, 10], [5, 10, 10]], G: [[5, 2], [6, 3]] };
 
 // ---------- GRID-3 ----------
 test('GRID-3 캐시 + 다시 매기기의 지금 값 조합 = runValidationRows (나)·v0.6 등급표(측정소별·합산·연도별)',
@@ -133,7 +134,7 @@ test('GRID-3 캐시 + 다시 매기기의 지금 값 조합 = runValidationRows 
     assert.equal(g.combos.length, 2 * 2 * 2);
     const cur = g.combos.find((c) => c.id === g.current.id);
     assert.ok(cur, '지금 값 조합이 있음');
-    assert.deepEqual([cur.E, cur.D, cur.G], [30, [3, 7, 10], [6, 3]]);
+    assert.deepEqual([cur.E, cur.D, cur.G], [30, [5, 10, 10], [6, 3]]);
     for (const part of ['all', 'even', 'odd']) {
       assert.deepEqual(cur.pooled[part], base.pooled['b-v0.6'][part], `합산 ${part}`);
     }
