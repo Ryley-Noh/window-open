@@ -1,15 +1,17 @@
 // js/main.js — 화면 전환과 조립 (PRD 9.1 S1 → S3, 9.3 흐름, 6장 예외 흐름)
 // F-REAL: 예시 위치 → 저장된 실제 응답(data/fallback/snapshot/) + data/facilities.json
-//         → parseTms·parseNcst·parseSidoRealtime → circleRing → judge() → decideWindowAdvice() → 뷰 모델 → ui/*
+//         → parseTms·parseNcst·parseSidoRealtime → circleRing·구역 링 → judge() → decideWindowAdvice() → 뷰 모델 → ui/*
 // F-LIVE: 키(js/config.js)가 있으면 예시 위치는 지금 자료(API 4종)로 판정. 자료별로 실패하면 decideLiveSources 규칙대로
 //         굴뚝·하늘상태는 저장 자료로 대체, 측정소는 W-0, 바람은 판정하지 않음. 키가 없으면 F-REAL처럼 저장 자료로.
 // F-01: 도로명 주소 검색(카카오) → 울산이면 그 위치의 기상청 격자(latLonToGrid)·가까운 측정소(nearestStation)로 같은 흐름.
 //       예시 3곳도 같은 규칙(고정 격자·직접 지정 측정소 없음). 검색어·좌표는 저장하지 않는다(F-14 전까지).
 // F-UI 시나리오(가상 사업장, data/fallback/demo-*.json)는 "시나리오 보기"로 그대로 남긴다.
+// F-27(PRD v0.8.4 10.2.8): 페이지가 열리면 대형 단지 3곳(data/complexes.json)의 연속지적도를 브이월드에서 받아(JSONP, js/api/vworld.js)
+//       메모리에서만 구역을 만든다(약관 제19조 ⑥ — 저장하지 않음). 오기 전·실패한 단지는 원으로 판정하고, 오면 다시 판정한다.
 // 판정·점수·φ는 js/core가 계산하고, 여기서는 표시용 반올림과 모양 맞추기만 한다.
 import { getJSON, loadDataGoKrConfig } from './util/http.js';
 import { judge, decideWindowAdvice } from './core/grade.js';
-import { circleRing } from './core/zone.js';
+import { attachSites, facilityRings } from './core/siteShapes.js';
 import { halfAngle } from './core/rules.js';
 import { pgClass } from './core/stability.js';
 import { solarElevation } from './core/solar.js';
@@ -24,6 +26,8 @@ import { parseSidoRealtime, fetchSidoRealtime } from './api/airkorea.js';
 import { fetchTms } from './api/tms.js';
 import { fillTemplate, hourLabel, dayHourLabel, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge } from './ui/cards.js';
 import { renderMap } from './ui/map.js';
+import { buildSite, toZone } from './core/sites.js';
+import { fetchComplexParcels, loadVworldKey } from './api/vworld.js';
 
 // F-UI 가상 시나리오 (판정 결과가 파일에 들어 있음)
 const DEMOS = {
@@ -174,14 +178,13 @@ const displayPct = (v) => (v == null ? null : Math.max(0, Math.floor(v)));
 
 // ---------- 실제 데이터 → 판정 → 뷰 모델 ----------
 
-// PRD 8.3 (10) facilities.json 도형 → 판정 입력 링. 원(circle)만 링으로 바꾼다(site 도형은 아직 없음)
+// PRD 8.3 (10) 사업장 도형 → 판정 입력 링. 원은 16각형 링, 대형 단지는 앱 실행 때 메모리에서 만든 지적도 구역(F-27, attachSites로 붙임)
 // 링이 없으면 judge()가 위치 미확인으로 센다(PRD 8.3 (11))
 function toJudgeFacility(f, levelByName) {
-  const circles = (f.shapes ?? []).filter((s) => s.type === 'circle');
   return {
     id: f.tms_name,
     name: f.tms_name,
-    rings: circles.map((s) => circleRing({ lat: s.lat, lng: s.lng }, s.r_km)),
+    rings: facilityRings(f),
     levelPct: levelByName.get(f.tms_name) ?? null,
   };
 }
@@ -199,7 +202,8 @@ function facilityView(s, isTop, src, levelByName) {
     label: s.name,
     level_pct: displayPct(levelByName.get(s.id) ?? null),
     precision: src?.grade ?? 'unknown',
-    shapes: (src?.shapes ?? []).filter((sh) => sh.type === 'circle'),
+    // 원, 또는 링이 붙은 구역(F-27 — 지도는 단순화 외곽 그대로, 표시는 "구역(지적도 기준)")
+    shapes: (src?.shapes ?? []).filter((sh) => sh.type === 'circle' || (sh.type === 'site' && sh.rings?.length)),
     score: {
       align: s.align, dist: s.dist, level: s.level, total: s.total,
       excluded: s.excluded, inside: s.inside,
@@ -274,7 +278,9 @@ function snapshotTimes(snap) {
 function buildRealView(ex, data, phiCfg) {
   const snap = data; // 아래 판정 코드는 F-REAL 그대로(snap.* 이름)
   const levelByName = new Map((snap.tms ?? []).map((t) => [t.name, t.levelPct]));
-  const facilities = snap.facilities.map((f) => toJudgeFacility(f, levelByName));
+  // F-27 지금 메모리에 있는 구역만 붙인다(없거나 조회 중·실패한 단지는 원 그대로, PRD 10.2.8)
+  const located = attachSites(snap.facilities, siteState.zones);
+  const facilities = located.map((f) => toJudgeFacility(f, levelByName));
   const home = { lat: ex.lat, lng: ex.lng };
   const station = stationView(ex.station, snap.stations);
 
@@ -295,6 +301,7 @@ function buildRealView(ex, data, phiCfg) {
     station: { ...station, time: spaceIso(station.time), km: ex.near?.km ?? null, mang: ex.near?.mang ?? null, roadside: ex.near?.roadside ?? false },
     grid: data.source === 'snapshot' ? SNAPSHOT_GRID : ex.grid,
     alert,
+    sites: siteView(), // F-27 지도 범례 안내(조회 중·실패한 단지)
   };
 
   // 바람 자료가 없으면 판정하지 않는다(F-07 결정 B, F-LIVE decideLiveSources judge=false)
@@ -319,7 +326,7 @@ function buildRealView(ex, data, phiCfg) {
     return { ...base, windError: true };
   }
 
-  const srcByName = new Map(snap.facilities.map((f) => [f.tms_name, f]));
+  const srcByName = new Map(located.map((f) => [f.tms_name, f]));
   return {
     ...base,
     windError: false,
@@ -473,6 +480,14 @@ function renderAll(vm, text, isCurrent) {
     p.textContent = placeLine(vm);
     $('evidence').prepend(p);
   }
+  // F-27 대형 단지 구역을 받지 못했으면 근거 표 위에도 범례와 같은 안내 한 줄(PRD 10.2.8 "상세 패널에 안내", 사람 결정 12/4)
+  const failedNote = siteFailedLine(vm.sites, text);
+  if (failedNote) {
+    const p = document.createElement('p');
+    p.className = 'advice-note';
+    p.textContent = failedNote;
+    $('evidence').prepend(p);
+  }
   renderMap($('map'), $('map-legend'), vm, text, isCurrent);
 }
 
@@ -503,11 +518,13 @@ async function showPlace(place, button) {
   const hasKey = cfgRes.status === 'fulfilled' && cfgRes.value != null;
 
   let vm;
+  let placeData;
   let renderBadges;
   let note = '';
   if (!hasKey) {
     // 키 파일이 없거나 자리표시자 그대로 → 호출하지 않고 저장 자료로 판정(F-LIVE 카드)
-    vm = buildRealView(ex, snapshotData(snap), phiCfg);
+    placeData = snapshotData(snap);
+    vm = buildRealView(ex, placeData, phiCfg);
     renderBadges = (root) => {
       renderSnapshotBadge(root, vm);
       root.prepend(badge('실시간 키 없음 — 저장 자료로 보여 줍니다', 'badge badge-warn'));
@@ -517,25 +534,29 @@ async function showPlace(place, button) {
     const live = await fetchLive(new Date(), ex.grid);
     if (!isCurrent()) return;
     const plan = decideLiveSources({ live: liveStatus(live, ex.station), snapshot: snapshotTimes(snap) });
-    vm = buildRealView(ex, liveData(snap, live, plan), phiCfg);
+    placeData = liveData(snap, live, plan);
+    vm = buildRealView(ex, placeData, phiCfg);
     renderBadges = (root) => renderLiveBadge(root, plan, ex.grid);
     if (plan.badges.some((b) => b.kind !== 'live')) note = ' 일부 자료는 받지 못해 배지에 표시했어요.';
   }
 
   $('result').hidden = false;
   renderBadges($('source-badge'));
-  if (vm.windError) {
-    renderWindError(vm, text);
-  } else {
-    renderAll({ ...vm, advice: buildAdvice(vm, text) }, text, isCurrent);
-  }
+  paintPlace(vm, text, isCurrent);
+  // F-27 구역이 나중에 오면 API를 다시 부르지 않고 이 입력으로 다시 판정한다(refreshForSites)
+  lastPlace = { seq, ex, data: placeData, phiCfg, text };
   setStatus(`${ex.label} 결과를 표시했어요.${note}`);
   $('result').scrollIntoView({ block: 'start' });
 }
 
+function paintPlace(vm, text, isCurrent) {
+  if (vm.windError) renderWindError(vm, text);
+  else renderAll({ ...vm, advice: buildAdvice(vm, text) }, text, isCurrent);
+}
+
 // 시나리오 보기 (가상 사업장, F-UI 데모) — 실제 데이터 배지와 섞이지 않게 "가상 시나리오" 배지를 붙인다
 async function showDemo(key, button) {
-  const seq = ++requestSeq;
+  const seq = ++requestSeq; // 시나리오가 뜨면 lastPlace의 seq가 달라져 구역 다시 판정이 건너뛴다
   const isCurrent = () => seq === requestSeq;
   setStatus('시나리오 데이터를 불러오는 중이에요…');
   pressed(button);
@@ -557,6 +578,91 @@ async function showDemo(key, button) {
   setStatus(`시나리오(${vm.home.label}) 결과를 표시했어요.`);
   $('result').scrollIntoView({ block: 'start' });
 }
+
+// ---------- 대형 단지 구역 (F-27, PRD v0.8.4 10.2.8) ----------
+// 상태는 이 변수 하나(메모리)뿐이다 — 파일·localStorage·sessionStorage·IndexedDB에 두지 않는다(약관 제19조 ⑥). 새로고침하면 다시 받는다
+// status: loading(조회 중) | done(끝 — 일부 실패 가능) | off(키 없음·정의 파일 못 읽음 → 모두 원, D-a)
+// failed = 원으로 판정한 단지 이름(화면 안내), reasons = [{ site_id, code }] 실패 사유 코드(콘솔·점검용, 화면 문구 아님)
+const siteState = { status: 'loading', zones: [], failed: [], reasons: [] };
+let lastPlace = null; // 마지막으로 그린 위치 판정 입력 { seq, ex, data, phiCfg, text }
+
+// 화면용 요약 — 지도 범례·근거 표 안내가 쓴다(문구는 config/rules.json text.siteLoading·siteFailed·siteAttribution)
+function siteView() {
+  return { status: siteState.status, failed: [...siteState.failed] };
+}
+
+// 조회가 끝났는데 구역을 받지 못한 단지가 있으면 siteFailed 문구, 아니면 null
+function siteFailedLine(sites, text) {
+  if (!sites || sites.status === 'loading' || !sites.failed?.length || !text.siteFailed) return null;
+  return fillTemplate(text.siteFailed, { sites: sites.failed.join('·') });
+}
+
+// 구역 조회가 끝나면 지금 화면의 위치 결과만 다시 판정·그리기(같은 입력, API 다시 부르지 않음)
+function refreshForSites() {
+  const lp = lastPlace;
+  if (!lp || lp.seq !== requestSeq || $('result').hidden) return;
+  const isCurrent = () => lp.seq === requestSeq;
+  paintPlace(buildRealView(lp.ex, lp.data, lp.phiCfg), lp.text, isCurrent);
+  // 결과가 몇 초 뒤 바뀌므로 상태 줄로 알린다(PRD 13장 접근성 — 스크린리더). 구역이 하나도 없으면 실패 안내
+  const msg = siteState.zones.length ? lp.text.siteUpdated : siteFailedLine(siteView(), lp.text);
+  if (msg) setStatus(msg);
+}
+
+async function startSites() {
+  const t0 = performance.now();
+  const [defRes, keyRes] = await Promise.allSettled([getJSON('data/complexes.json'), loadVworldKey()]);
+  const def = defRes.status === 'fulfilled' ? defRes.value : null;
+  const complexes = Array.isArray(def?.complexes) ? def.complexes : [];
+  const key = keyRes.status === 'fulfilled' ? keyRes.value : null;
+  if (!complexes.length || !def?.params || !key) {
+    // D-a: 키가 없거나 정의를 못 읽으면 원으로 판정하고 "불러오지 못함" 안내
+    siteState.status = 'off';
+    siteState.failed = complexes.length ? complexes.map((c) => c.label) : ['대형 단지'];
+    siteState.reasons = complexes.map((c) => ({ site_id: c.site_id, code: key ? 'NO_DEFINITION' : 'NO_KEY' }));
+    console.info(`대형 단지 구역: 조회 안 함(${key ? '정의 파일 없음' : '브이월드 키 없음'}) — 원으로 판정`);
+    refreshForSites();
+    return;
+  }
+  let calls = 0;
+  try {
+    const out = await fetchComplexParcels(complexes, { key, domain: location.origin, params: def.params });
+    calls = out.calls;
+    const zones = [];
+    const failed = [];
+    const why = [];
+    const reasons = []; // 실패 사유 코드(SITE-7): edge | area | seed-not-found | too-few-vertices | BUILD_ERROR | 조회 오류 코드
+    // 단지마다 따로 만든다 — 한 단지 계산이 예외를 던져도 다른 단지 구역은 그대로(PRD 13장, 검토 F3)
+    for (const r of out.results) {
+      let code = r.ok ? null : r.code;
+      if (!code) {
+        try {
+          const built = buildSite(r.features, { home: r.complex.center, cfg: def.params, grid: r.complex.grid, maxAreaKm2: r.complex.max_area_km2 ?? null });
+          if (built.error) code = built.error;
+          else zones.push(toZone(r.complex, built));
+        } catch {
+          code = 'BUILD_ERROR';
+        }
+      }
+      if (code) { failed.push(r.complex.label); why.push(`${r.complex.site_id}:${code}`); reasons.push({ site_id: r.complex.site_id, code }); }
+    }
+    siteState.zones = zones;
+    siteState.failed = failed;
+    siteState.reasons = reasons;
+    if (out.stopped) why.unshift(`전체 중단 ${out.stopped}`);
+    if (why.length) console.warn(`대형 단지 구역 일부 실패 — 원으로 판정: ${why.join(', ')}`);
+  } catch (e) {
+    siteState.zones = [];
+    siteState.failed = complexes.map((c) => c.label);
+    siteState.reasons = complexes.map((c) => ({ site_id: c.site_id, code: typeof e?.code === 'string' ? e.code : 'UNKNOWN' }));
+    console.warn('대형 단지 구역 조회 실패 — 원으로 판정:', typeof e?.code === 'string' ? e.code : 'UNKNOWN');
+  }
+  siteState.status = 'done';
+  // 호출 수·걸린 시간만 남긴다(키·좌표 없음)
+  console.info(`대형 단지 구역: 호출 ${calls}회 · ${Math.round(performance.now() - t0)}ms · 구역 ${siteState.zones.length}/${complexes.length}곳`);
+  refreshForSites();
+}
+
+startSites();
 
 document.querySelectorAll('[data-example]').forEach((btn) => {
   btn.addEventListener('click', () => showPlace(EXAMPLES[btn.dataset.example], btn));

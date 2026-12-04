@@ -294,6 +294,71 @@ check('data/facilities.json·sites.geojson 형식', ({ fail, warn }) => {
   if (!any) return 'skip';
 });
 
+// ---------- 9b. 브이월드 (PRD v0.8.4 10.2.8, F-27 D-c) ----------
+// 약관 제19조 ④·⑥: 브이월드 응답·구역은 메모리에서만. JSONP는 js/api/vworld.js 한 곳(.claude/rules/api.md 예외)
+// main.js(구역 상태 siteState)·map.js(구역 그리기)도 포함(검토 F4)
+const VWORLD_FILES = ['js/api/vworld.js', 'js/core/sites.js', 'js/core/siteShapes.js', 'js/util/limit.js', 'js/main.js', 'js/ui/map.js', 'tools/compare-sites.html', 'tools/vworld-probe.html'];
+check('브이월드 저장 금지 (localStorage·sessionStorage·IndexedDB·Cache·파일 내려받기)', ({ fail }) => {
+  const banned = [/\blocalStorage\b/, /\bsessionStorage\b/, /\bindexedDB\b/i, /\bcaches\s*\./, /\bnew\s+Blob\b/, /\.download\s*=/, /createObjectURL/];
+  let any = false;
+  for (const f of VWORLD_FILES) {
+    if (!exists(f)) continue;
+    any = true;
+    // html은 <script> 안만 본다(설명 문장의 "localStorage에 저장하지 않음" 같은 글은 제외)
+    const raw = read(f);
+    const src = stripComments(f.endsWith('.html') ? [...raw.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/g)].map((m) => m[1]).join('\n') : raw);
+    for (const re of banned) {
+      const m = src.match(re);
+      if (m) fail(`${f}:${lineOf(src, m.index)} "${m[0]}" — 브이월드 자료는 저장하지 않는다(약관 제19조 ⑥)`);
+    }
+  }
+  // http.js 래퍼는 응답을 캐시하므로 vworld.js는 쓰지 않는다
+  if (exists('js/api/vworld.js') && /from\s+['"][^'"]*util\/(http|cache)\.js['"]/.test(stripComments(read('js/api/vworld.js')))) {
+    fail('js/api/vworld.js가 http.js·cache.js를 import — 브이월드 응답을 캐시에 남기지 않는다');
+  }
+  if (!any) return 'skip';
+});
+
+check('JSONP(<script> 삽입)는 js/api/vworld.js에서만', ({ fail }) => {
+  for (const f of walk('js', (p) => p.endsWith('.js'))) {
+    if (f === 'js/api/vworld.js') continue;
+    const src = stripComments(read(f));
+    const re = /createElement\s*\(\s*['"]script['"]\s*\)|[?&]callback=/g;
+    let m;
+    while ((m = re.exec(src))) fail(`${f}:${lineOf(src, m.index)} JSONP·스크립트 삽입 — js/api/vworld.js만 예외(PRD 10.2.8)`);
+  }
+});
+
+check('data/complexes.json 형식·members 존재', ({ fail }) => {
+  if (!exists('data/complexes.json')) return 'skip';
+  const d = JSON.parse(read('data/complexes.json'));
+  const names = exists('data/facilities.json')
+    ? new Set((JSON.parse(read('data/facilities.json')).facilities || []).map((r) => r.tms_name))
+    : new Set();
+  for (const k of ['tile_km', 'link_tol_m', 'min_vertices', 'max_vertices', 'dp_step_m', 'max_pages', 'timeout_ms', 'concurrency']) {
+    if (typeof d.params?.[k] !== 'number' || !(d.params[k] > 0)) fail(`complexes.json params.${k} — 양수 숫자 필요`);
+    if (!d.basis?.[k]) fail(`complexes.json basis.${k} 근거 없음`);
+  }
+  const list = Array.isArray(d.complexes) ? d.complexes : [];
+  if (!list.length) fail('complexes.json complexes가 비어 있음');
+  const ids = list.map((c) => c.site_id);
+  if (new Set(ids).size !== ids.length) fail('complexes.json site_id 중복');
+  list.forEach((c, i) => {
+    const id = c.site_id || `#${i}`;
+    if (!c.site_id || !c.label) fail(`${id} site_id·label 필요`);
+    if (!(typeof c.center?.lat === 'number' && typeof c.center?.lng === 'number')) fail(`${id} center.lat·lng(숫자) 필요`);
+    if (!Number.isInteger(c.grid) || c.grid < 1) fail(`${id} grid — 1 이상 정수`);
+    if (!('max_area_km2' in c) || !(c.max_area_km2 === null || (typeof c.max_area_km2 === 'number' && c.max_area_km2 > 0))) fail(`${id} max_area_km2 — 양수 또는 null(검사 안 함)`);
+    if (!Array.isArray(c.members) || !c.members.length) fail(`${id} members가 비어 있음`);
+    for (const m of c.members || []) if (!names.has(m)) fail(`${id} member "${m}"가 facilities.json tms_name에 없음`);
+  });
+  // 브이월드 원문·좌표가 섞여 들어오지 않았는지 (정의 파일에는 대표 좌표만)
+  // 응답 구조(response·result·featureCollection·features·geometry), 필지 속성(api-facts 11절), 구역 좌표(rings·coordinates)
+  const RAW_KEYS = /"(response|result|featureCollection|features|geometry|coordinates|rings|ring|pnu|jibun|bonbun|bubun|addr|jiga|gosi_year|gosi_month|ag_geom)"\s*:/i;
+  const hit = read('data/complexes.json').match(RAW_KEYS);
+  if (hit) fail(`complexes.json에 브이월드 원문·구역 좌표로 보이는 필드 "${hit[1]}" — 저장 금지(약관 제19조 ⑥)`);
+});
+
 // ---------- 10. 단위 테스트 ----------
 if (!args.has('--no-tests')) {
   check('단위 테스트 (node --test tests/unit)', ({ fail }) => {

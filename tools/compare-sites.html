@@ -1,0 +1,204 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>대형 단지 구역 비교 — 원 ↔ 지적도 구역 (F-27, 숫자만)</title>
+  <style>
+    body { font-family: system-ui, "Malgun Gothic", sans-serif; color: #1d1d1f; margin: 0 auto; padding: 16px; max-width: 1100px; line-height: 1.5; }
+    h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; margin-top: 1.4rem; }
+    .muted { color: #555; font-size: .9rem; }
+    .warn { background: #fff4e0; color: #8a4b00; padding: 8px; border-radius: 4px; }
+    button { font-size: .95rem; padding: 6px 12px; margin: 4px 6px 4px 0; }
+    pre { background: #f2f2f2; padding: 8px; white-space: pre-wrap; font-size: .82rem; }
+  </style>
+</head>
+<body>
+  <h1>대형 단지 구역 비교 — 원(r 1km) ↔ 지적도 구역 (F-27)</h1>
+  <p class="muted">
+    앱과 같은 코드(<code>js/api/vworld.js</code> JSONP + <code>js/core/sites.js</code>)로 3곳 구역을 메모리에서 만들고, 판정(<code>js/core/grade.js</code>)을 원/구역으로 각각 돌려
+    <b>집계 숫자만</b> 화면에 보여 준다. 브이월드 원문·필지·구역 좌표는 화면에 쓰지 않고 어디에도 저장하지 않는다(약관 제19조 ⑥). 키는 앱처럼 <code>js/config.js</code>의 <code>VWORLD_KEY</code>를 쓰며 화면·콘솔에 내지 않는다.
+  </p>
+  <p class="warn">Live Server(<code>http://127.0.0.1:5500/tools/compare-sites.html</code>)로 연다 — 브이월드 키에 등록한 도메인이어야 한다.</p>
+  <button id="run" type="button">비교 시작</button>
+  <button id="copy" type="button" disabled>결과 복사</button>
+  <span id="status" class="muted" role="status"></span>
+  <pre id="out" class="muted">아직 실행하지 않음</pre>
+
+<script type="module">
+// tools/compare-sites.html — F-27 "확인할 것" 표(1회성, 런타임 아님). 판정은 js/core를 그대로 쓴다(재구현 없음).
+// 입력은 앱 저장 자료(data/fallback/snapshot)와 같고, φ도 앱과 같은 순서(태양고도 → 안정도 → halfAngle).
+// 측정소 가산은 전/후가 같으므로 넣지 않는다(station null). 출력은 면적·거리·꼭짓점 수·등급 같은 집계 숫자뿐이다.
+import { getJSON } from '../js/util/http.js';
+import { judge } from '../js/core/grade.js';
+import { halfAngle } from '../js/core/rules.js';
+import { pgClass } from '../js/core/stability.js';
+import { solarElevation } from '../js/core/solar.js';
+import { parseTms } from '../js/core/tmsParse.js';
+import { parseNcst } from '../js/api/kmaNcst.js';
+import { parseFcstSky } from '../js/api/kmaFcst.js';
+import { attachSites, facilityRings } from '../js/core/siteShapes.js';
+import { shapeDistanceKm, circleRing } from '../js/core/zone.js';
+import { buildSite, toZone, polygonAreaKm2, maxBoundaryGapM } from '../js/core/sites.js';
+import { fetchComplexParcels, loadVworldKey } from '../js/api/vworld.js';
+
+const RADIUS_KM = 10;        // main.js RADIUS_KM(Q-9)과 같은 값
+const CIRCLE_KM = 1;         // facilities.json 원 반경(B 등급)
+const GRID_STEP_KM = 0.5;    // 격자 훑기 간격
+const GRID_PAD_KM = 6;       // 단지 대표 좌표 바깥으로 훑을 거리
+const DIRS = Array.from({ length: 16 }, (_, i) => i * 22.5);
+// 이어 붙임 거리 비교값(사람 지정 12/4): 30·10·3·0(맞닿음만 — 부동소수 오차용 0.5m)
+const TOL_COMPARE_M = [30, 10, 3, 0.5];
+// main.js EXAMPLES와 같은 3곳
+const EXAMPLES = [
+  { label: '야음장생포동', lat: 35.5285, lng: 129.3345 },
+  { label: '온산읍 덕신리', lat: 35.435116, lng: 129.313395 },
+  { label: '언양읍', lat: 35.565378, lng: 129.126114 },
+];
+
+const $ = (id) => document.getElementById(id);
+const lines = [];
+const out = (s = '') => { lines.push(s); $('out').textContent = lines.join('\n'); };
+const fmt = (v, d = 2) => (v == null || !Number.isFinite(v) ? '—' : v.toFixed(d));
+const tick = () => new Promise((r) => setTimeout(r, 0));
+
+async function run() {
+  $('run').disabled = true;
+  lines.length = 0;
+  $('out').classList.remove('muted');
+  $('status').textContent = '자료 읽는 중…';
+  const [def, rules, manifest, facilitiesJson, key] = await Promise.all([
+    getJSON('../data/complexes.json'), getJSON('../config/rules.json'), getJSON('../data/fallback/snapshot/manifest.json'),
+    getJSON('../data/facilities.json'), loadVworldKey(),
+  ]);
+  if (!key) { out('js/config.js에 VWORLD_KEY가 없어 비교할 수 없음'); $('run').disabled = false; return; }
+  const snap = (k) => getJSON(`../data/fallback/snapshot/${manifest.files[k].file}`);
+  const [tmsJ, ncstJ, fcstJ] = await Promise.all([snap('tms'), snap('ncst'), snap('fcst')]);
+  const tms = parseTms(tmsJ.response.body.items);
+  const ncst = parseNcst(ncstJ);
+  const sky = parseFcstSky(fcstJ)?.sky ?? null;
+  const levelByName = new Map(tms.map((t) => [t.name, t.levelPct]));
+  const phiCfg = { sigmaYRatio: rules.sigmaYRatio, windUncertDeg: rules.windUncertDeg, phiMin: rules.phiMin };
+
+  // 1. 구역 조회 — 앱과 같은 코드, 메모리에서만
+  $('status').textContent = '브이월드에서 받는 중…';
+  const t0 = performance.now();
+  const fetched = await fetchComplexParcels(def.complexes, { key, domain: location.origin, params: def.params });
+  const ms = Math.round(performance.now() - t0);
+  const zones = [];
+  out(`조회: 호출 ${fetched.calls}회 · ${ms}ms · 이어 붙임 ${def.params.link_tol_m}m · 타일 ${def.params.tile_km}km`);
+  out('');
+  const buildWith = (r, tolM) => buildSite(r.features, { home: r.complex.center, cfg: { ...def.params, link_tol_m: tolM }, grid: r.complex.grid, maxAreaKm2: r.complex.max_area_km2 ?? null });
+  const REASON = { 'seed-not-found': 'seed-not-found(대표 좌표 필지가 공장용지 아님)', edge: 'edge(받은 범위 가장자리 닿음)', area: 'area(면적 상한 넘음)', 'too-few-vertices': 'too-few-vertices' };
+  out(`## 단지별 — 원(r 1km) ↔ 구역 (지금 설정: 이어 붙임 ${def.params.link_tol_m}m, max_area_km2는 단지별 — null이면 검사 안 함)`);
+  out('| 단지 | 결과(실패면 사유 → 원) | 필지(받음 → 중복 제거) | 공장용지 | 묶음 | 껍질 꼭짓점 | 구역 꼭짓점 | precision_m | 원 면적 km² | 구역 면적 km² | 경계 간 최대 거리 m | 받은 범위 가장자리 | max_area_km2 |');
+  out('|---|---|---|---|---|---|---|---|---|---|---|---|---|');
+  for (const r of fetched.results) {
+    const c = r.complex;
+    const cap = c.max_area_km2 ?? 'null';
+    if (!r.ok) { out(`| ${c.label} | 조회 실패(${r.code}) | — | — | — | — | — | — | — | — | — | — | ${cap} |`); continue; }
+    const b = buildWith(r, def.params.link_tol_m);
+    const st = b.stats;
+    const circle = circleRing(c.center, CIRCLE_KM, 64);
+    const result = b.error ? REASON[b.error] ?? b.error : '구역';
+    const gap = b.error ? '—' : fmt(maxBoundaryGapM(circle, b.ring), 0);
+    const edge = st.edge == null ? '—' : st.edge ? '닿음' : '안 닿음';
+    out(`| ${c.label} | ${result} | ${st.input} → ${st.deduped} | ${st.factory} | ${st.cluster ?? '—'} | ${st.hullVertices ?? '—'} | ${st.vertices ?? '—'} | ${b.error ? '—' : b.precisionM} | ${fmt(polygonAreaKm2(circle))} | ${fmt(st.areaKm2)} | ${gap} | ${edge} | ${cap} |`);
+    if (!b.error) zones.push(toZone(c, b));
+  }
+
+  // 이어 붙임 거리 비교 — 같은 받은 필지로 메모리에서 다시 계산(추가 호출 없음). 0은 맞닿음만(부동소수 오차용 0.5m)
+  out('');
+  out('## 이어 붙임 거리 비교 — 같은 받은 필지, 추가 호출 없음 (0 = 맞닿음만, 오차용 0.5m)');
+  out('| 단지 | link_tol_m | 결과 | 묶음 필지 | 구역 면적 km² | 가장자리 | 구역 꼭짓점 |');
+  out('|---|---|---|---|---|---|---|');
+  for (const r of fetched.results) {
+    if (!r.ok) { out(`| ${r.complex.label} | — | 조회 실패(${r.code}) | — | — | — | — |`); continue; }
+    for (const tolM of TOL_COMPARE_M) {
+      const b = buildWith(r, tolM);
+      const st = b.stats;
+      out(`| ${r.complex.label} | ${tolM === 0.5 ? '0 (0.5)' : tolM} | ${b.error ?? '구역'} | ${st.cluster ?? '—'} | ${fmt(st.areaKm2)} | ${st.edge == null ? '—' : st.edge ? '닿음' : '안 닿음'} | ${st.vertices ?? '—'} |`);
+    }
+  }
+  if (!zones.length) { out('\n지금 설정으로 구역을 하나도 만들지 못해(모두 원) 판정 전/후 비교는 건너뜀'); finish(); return; }
+
+  // 2. 판정 전(원)/후(구역)
+  const raw = facilitiesJson.facilities;
+  const toJudge = (list) => list.map((f) => ({ id: f.tms_name, name: f.tms_name, rings: facilityRings(f), levelPct: levelByName.get(f.tms_name) ?? null }));
+  const before = toJudge(raw);
+  const after = toJudge(attachSites(raw, zones));
+  const refIso = `${ncst.baseDate.slice(0, 4)}-${ncst.baseDate.slice(4, 6)}-${ncst.baseDate.slice(6, 8)}T${ncst.baseTime.slice(0, 2)}:${ncst.baseTime.slice(2, 4)}:00+09:00`;
+  const phiAt = (home, wsd) => halfAngle(wsd, pgClass({ wsd, solarElevDeg: solarElevation(home.lat, home.lng, new Date(refIso)), sky }), phiCfg).phi;
+  const judgeAt = (facilities, home, vec, wsd) => {
+    const r = judge({ facilities, home, wind: { vec, wsd }, phi: phiAt(home, wsd), stagnation: null, station: null, radiusKm: RADIUS_KM });
+    const top = [...r.scored].sort((a, b) => b.total - a.total)[0];
+    return { grade: r.grade, total: r.total, top: top ? `${top.name} ${top.total}` : '—' };
+  };
+
+  out('');
+  out(`## 예시 3곳 — 저장 자료 바람 VEC ${ncst.vec}° · WSD ${ncst.wsd}m/s · 기준 ${refIso} · SKY ${sky}`);
+  out('| 위치 | 전 등급·점수 | 후 등급·점수 | 전 최고 사업장 | 후 최고 사업장 | 16방위 중 등급 바뀐 수 |');
+  out('|---|---|---|---|---|---|');
+  for (const ex of EXAMPLES) {
+    const b = judgeAt(before, ex, ncst.vec, ncst.wsd), a = judgeAt(after, ex, ncst.vec, ncst.wsd);
+    const changed = DIRS.filter((v) => judgeAt(before, ex, v, ncst.wsd).grade !== judgeAt(after, ex, v, ncst.wsd).grade).length;
+    out(`| ${ex.label} | ${b.grade} ${b.total} | ${a.grade} ${a.total} | ${b.top} | ${a.top} | ${changed}/16 |`);
+  }
+
+  // 3. 격자 훑기: 단지 대표 좌표 둘레 ±6km, 0.5km 간격 × 16방위. 등급이 바뀐 지점까지 거리 — 새 구역 경계·지금 원 경계·가까운 쪽
+  $('status').textContent = '격자 훑는 중…';
+  const zoneRings = zones.map((z) => z.rings[0]);
+  const memberNames = new Set(zones.flatMap((z) => z.members));
+  const circleRings = before.filter((f) => memberNames.has(f.id)).flatMap((f) => f.rings);
+  const band = (km) => (km <= 1 ? '≤1km' : km <= 2 ? '1~2km' : km <= 3 ? '2~3km' : '>3km');
+  const newBands = () => ({ '≤1km': 0, '1~2km': 0, '2~3km': 0, '>3km': 0 });
+  const dist = { zone: { max: 0, bands: newBands() }, circle: { max: 0, bands: newBands() }, nearer: { max: 0, bands: newBands() } };
+  let tested = 0, changed = 0;
+  const n = Math.round(GRID_PAD_KM / GRID_STEP_KM);
+  for (const z of zones) {
+    const c = def.complexes.find((x) => x.site_id === z.site_id).center;
+    const dLat = GRID_STEP_KM / 111.195, dLng = GRID_STEP_KM / (111.195 * Math.cos((c.lat * Math.PI) / 180));
+    for (let i = -n; i <= n; i++) {
+      for (let j = -n; j <= n; j++) {
+        const home = { lat: c.lat + i * dLat, lng: c.lng + j * dLng };
+        const zoneKm = Math.min(...zoneRings.map((r) => shapeDistanceKm(home, [r])));
+        const circleKm = Math.min(...circleRings.map((r) => shapeDistanceKm(home, [r])));
+        const km = { zone: zoneKm, circle: circleKm, nearer: Math.min(zoneKm, circleKm) };
+        for (const v of DIRS) {
+          tested++;
+          if (judgeAt(before, home, v, ncst.wsd).grade === judgeAt(after, home, v, ncst.wsd).grade) continue;
+          changed++;
+          for (const k of Object.keys(dist)) { dist[k].max = Math.max(dist[k].max, km[k]); dist[k].bands[band(km[k])]++; }
+        }
+      }
+      await tick();
+    }
+  }
+  out('');
+  out('## 격자 훑기 — 등급이 바뀌는 곳은 대형 단지 3km 안뿐인가 (PRD 8.8)');
+  out(`지점×방위 ${tested}개 중 등급이 바뀐 것 ${changed}개`);
+  out('| 기준 | 가장 먼 곳 km | ≤1km | 1~2km | 2~3km | >3km |');
+  out('|---|---|---|---|---|---|');
+  const NAMES = { zone: '새 구역 경계까지', circle: '지금 원(r 1km) 경계까지', nearer: '둘 중 가까운 쪽' };
+  for (const [k, d] of Object.entries(dist)) out(`| ${NAMES[k]} | ${fmt(d.max)} | ${Object.values(d.bands).join(' | ')} |`);
+  finish();
+}
+
+function finish() {
+  $('status').textContent = '끝 — 숫자를 복사해 보고서에 붙여 주세요.';
+  $('copy').disabled = false;
+  $('run').disabled = false;
+}
+
+$('run').addEventListener('click', () => run().catch((e) => {
+  // 오류는 코드만(키·URL 없음)
+  out(`멈춤: ${typeof e?.code === 'string' ? e.code : (e?.name ?? '오류')}`);
+  $('run').disabled = false;
+}));
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('out').textContent); $('status').textContent = '복사했습니다.'; }
+  catch { $('status').textContent = '복사 실패 — 직접 선택해 복사하세요.'; }
+});
+</script>
+</body>
+</html>

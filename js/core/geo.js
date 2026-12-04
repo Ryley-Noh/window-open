@@ -2,7 +2,7 @@
 // 점은 { lat, lng } (WGS84, 십진 도). 거리는 km, 각도는 도(°)이며 0°=북, 시계방향.
 
 // (가정) 평균 지구 반지름 [km] — 판정 임계값 아님
-const EARTH_RADIUS_KM = 6371;
+export const EARTH_RADIUS_KM = 6371;
 
 const toRad = (deg) => (deg * Math.PI) / 180;
 const toDeg = (rad) => (rad * 180) / Math.PI;

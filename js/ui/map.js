@@ -3,7 +3,7 @@
 // 사업장은 핀이 아니라 원·구역으로 그린다. 지도와 같은 정보를 아래 목록 표로도 제공한다.
 import { destination } from '../core/geo.js';
 import { ADJACENT_EXTRA_DEG } from '../core/rules.js';
-import { levelStyle, precisionLabel, LEVEL_ORDER } from './cards.js';
+import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate } from './cards.js';
 
 const RING_KM = [5, 10];         // PRD 10.8 거리 링 5/10km (v0.8.2, 판정 거리 구간 8.3 (7) ②와 같은 값)
 const ARC_SEGMENTS = 16;         // PRD 10.8 호를 16등분해 꼭짓점 계산
@@ -61,6 +61,11 @@ function renderLegend(legendEl, vm, text) {
   }
   add([sw('lg-home', '⌂'), ` 우리 집 (${vm.home.label}) · 거리 링 ${RING_KM.join('/')}km`]);
   add([sw('lg-zone'), ' 사업장 대략 위치(원·구역) — 실제 굴뚝 위치와 다를 수 있음']);
+  // F-27 대형 단지 구역(PRD 10.2.8) — 조회 중·실패 안내, 구역을 그렸으면 출처(약관 제13조 ⑧). 문구는 config/rules.json text
+  const st = vm.sites;
+  if (st?.status === 'loading' && text.siteLoading) add([text.siteLoading]);
+  if (st && st.status !== 'loading' && st.failed?.length && text.siteFailed) add([fillTemplate(text.siteFailed, { sites: st.failed.join('·') })]);
+  if (text.siteAttribution && vm.facilities.some((f) => f.shapes?.some((s) => s.origin === 'vworld'))) add([text.siteAttribution]);
   for (const s of LEVEL_ORDER) add([sw(`lv lv-${s.key}`, s.glyph), ` ${s.name}`]);
 }
 

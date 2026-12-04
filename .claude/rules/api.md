@@ -11,6 +11,7 @@ paths:
 - **필드명을 추측하지 않는다.** `docs/api-facts.md`에서 상태가 ✅(실제 호출 확인) 또는 📄(문서 확인)인 요청 파라미터·응답 필드만 쓴다. ❓이면 코드를 쓰지 말고 `// TODO(V-xx): 필드명 확인 필요 — 확인 방법: 기술문서 / 실제 호출`을 남긴 뒤 보고한다.
 - 파일 맨 위에 기준 fixture를 적는다: `// @fixture tests/fixtures/tms_ulsan.sample.json`. fixture가 없을 수밖에 없으면 `// @fixture none (카카오 SDK 콜백)`처럼 이유를 적는다. `scripts/check.mjs`가 검사한다.
 - `fetch`를 직접 부르지 않는다. 모든 호출은 `js/util/http.js`의 래퍼(타임아웃·재시도·캐시·폴백)를 거친다.
+- 브이월드 JSONP는 `js/api/vworld.js`만 예외(PRD 10.2.8).
 - API 모듈은 **응답 → 내부 형식 변환**까지만 한다. 판정·점수·화면 조작을 하지 않는다. 숫자 변환과 상태 문자열 분리는 가능하면 `js/core/tmsParse.js` 같은 순수 함수로 빼서 테스트한다.
 - 응답 경로가 API마다 다르다. TMS는 `response.body.items`, 인허가는 `response.body.items.item`, 팩토리온은 `body.items.item`. 섞지 않는다.
 - data.go.kr 오류 코드(22 한도 초과, 30 미등록 키 등)는 사용자 문구로 바꿔 던진다.

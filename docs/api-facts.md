@@ -202,10 +202,16 @@
 
 | 항목 | 상태 | 비고 |
 |---|---|---|
-| 인증키 발급 | ❓ | 2026-11-28 기준 신규 발급 불가(V-15). 12/7까지 발급되면 반영 |
-| 필지 조회 오퍼레이션·요청 파라미터 | ❓ | 키 발급 후 기술문서로 확인. **추측해서 코드 쓰지 않음** |
-| 지목(공장용지) 필드명 | ❓ | 위와 같음 |
-| 결과 공개 범위(이용 조건) | ❓ | V-21. 저장소에는 단순화한 외곽 + `site_id`만 |
+| 인증키 발급 | ✅ | 2026-12-04 사람이 발급·승인(F-27). 키는 `js/config.js`의 `VWORLD_KEY`(gitignore), 도구는 입력칸으로 받음 |
+| 요청 주소·오퍼레이션 | ✅ | `https://api.vworld.kr/req/data?service=data&version=2.0&request=GetFeature&data=LP_PA_CBND_BUBUN&format=json&crs=EPSG:4326&key=…&domain=…` (문서: [2D데이터 API 2.0 연속지적도](https://www.vworld.kr/dev/v4dv_2ddataguide2_s002.do?svcIde=cadastral), 실제 호출 2026-12-04 `tools/vworld-probe.html`) |
+| 요청 파라미터 | ✅ | `geomFilter`는 **경도 먼저**: `POINT(lng lat)`, `BOX(minLng,minLat,maxLng,maxLat)` — 위도 먼저 보내면 NOT_FOUND(실제 호출). box·polygon 면적 **2km² 이하**(📄). `size` 최대 1000, `page`(📄). `crs`는 응답 좌표계, 기본 EPSG:4326(📄). `attrFilter`·`columns`·`buffer`는 안 씀 |
+| 응답 구조 | ✅ | `response.status`(OK / NOT_FOUND / ERROR), `record`(total, current), `page`(total, current, size), `result.featureCollection`. 도형 **MultiPolygon**, 좌표 EPSG:4326 [경도, 위도], `featureCollection.crs`는 null. 오류 코드 목록은 📄(`INVALID_KEY`, `INCORRECT_KEY`(도메인 다름), `UNAVAILABLE_KEY`, `OVER_REQUEST_LIMIT`, `PARAM_REQUIRED`, `INVALID_TYPE`, `INVALID_RANGE`, `SYSTEM_ERROR`, `UNKNOWN_ERROR`) |
+| 속성 필드 | ✅ | `gosi_year`, `pnu`, `jibun`, `bonbun`, `bubun`, `addr`, `gosi_month`, `jiga`(실제 응답). 문서의 `ag_geom`은 속성 목록에 없음(도형은 Feature의 `geometry`) |
+| 지목(공장용지) 표기 | ✅ | **지목 전용 필드 없음.** `jibun` 끝 글자 = 지목 부호(예: 가짜 지번 `12-3장` = 공장용지, 문서 예시 `2-1대` = 대). 부호 규칙 출처: 「공간정보의 구축 및 관리 등에 관한 법률 시행규칙」 제64조 — 지목은 첫 글자로 표기하되 공장용지·주차장·하천·유원지는 둘째 글자(장·차·천·원)(사람 확인 12/4) + 1단계 실제 응답. 고려아연 둘레 1km² 66필지의 끝 글자 분포: 장 14 · 도 18 · 철 11 · 천 6 · 잡 6 · 제 4 · 답 4 · 전 2 · 구 1. F-27은 끝 글자 "장"만 쓴다(사람 결정 12/4) |
+| 페이지 처리 | ✅ | 1km² 상자 66건 → `size=1000`에서 `page.total` 1. 1.4km 상자(1.96km²)도 1쪽 예상, `page.total > 1`이면 다음 쪽을 받는다 |
+| 도메인 | ✅ | `domain=http://127.0.0.1:5500`(키 발급 URL)으로 정상 |
+| 브라우저 직접 호출(CORS) | ✅ | **`fetch`는 CORS 차단, JSONP(`callback`)는 성공.** JSONP는 앱의 `js/api/vworld.js` 한 파일에서만 쓴다(PRD v0.8.4 10.2.8 — 앱 실행 때 조회, 응답은 저장하지 않음) |
+| 결과 공개 범위(이용 조건) | ✅ | V-21(2026-12-04, PRD [S42] 이용약관 제19조 ④·⑥, 제13조 ⑦·⑧). **저장하지 않음 — 앱 실행 때 받아 메모리에서만 구역을 만든다**(원문·필지·외곽 좌표 모두 저장소·브라우저 저장소에 두지 않음). 저장소에는 단지 정의(`data/complexes.json`)만. 출처는 지도 범례에 표기 |
 
 ## 12. 에어코리아 측정소 '확인됨' 판단 (PRD 8.4.1, v0.8)
 
