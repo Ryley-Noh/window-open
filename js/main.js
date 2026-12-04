@@ -3,6 +3,8 @@
 //         → parseTms·parseNcst·parseSidoRealtime → circleRing → judge() → decideWindowAdvice() → 뷰 모델 → ui/*
 // F-LIVE: 키(js/config.js)가 있으면 예시 위치는 지금 자료(API 4종)로 판정. 자료별로 실패하면 decideLiveSources 규칙대로
 //         굴뚝·하늘상태는 저장 자료로 대체, 측정소는 W-0, 바람은 판정하지 않음. 키가 없으면 F-REAL처럼 저장 자료로.
+// F-01: 도로명 주소 검색(카카오) → 울산이면 그 위치의 기상청 격자(latLonToGrid)·가까운 측정소(nearestStation)로 같은 흐름.
+//       예시 3곳도 같은 규칙(고정 격자·직접 지정 측정소 없음). 검색어·좌표는 저장하지 않는다(F-14 전까지).
 // F-UI 시나리오(가상 사업장, data/fallback/demo-*.json)는 "시나리오 보기"로 그대로 남긴다.
 // 판정·점수·φ는 js/core가 계산하고, 여기서는 표시용 반올림과 모양 맞추기만 한다.
 import { getJSON, loadDataGoKrConfig } from './util/http.js';
@@ -13,6 +15,9 @@ import { pgClass } from './core/stability.js';
 import { solarElevation } from './core/solar.js';
 import { parseTms } from './core/tmsParse.js';
 import { decideLiveSources } from './core/liveSources.js';
+import { latLonToGrid, gridCacheKey } from './core/kmaGrid.js';
+import { nearestStation } from './core/station.js';
+import { searchAddress, isUlsan, addressSearchAvailable } from './api/kakaoLocal.js';
 import { parseNcst, fetchNcst } from './api/kmaNcst.js';
 import { parseFcstSky, fetchFcstSky } from './api/kmaFcst.js';
 import { parseSidoRealtime, fetchSidoRealtime } from './api/airkorea.js';
@@ -27,27 +32,30 @@ const DEMOS = {
   high: 'data/fallback/demo-high.json',
 };
 
-// F-REAL 예시 위치 3곳 — 동 단위 대표 좌표와 짝 측정소(저장 응답 24곳 중 이름). 사람이 정함(2026-11-29)
+// F-REAL 예시 위치 3곳 — 동 단위 대표 좌표. 사람이 정함(2026-11-29)
 // 덕신리·언양읍 = 행정복지센터 좌표(사람 확인). 야음장생포동은 행정복지센터가 사업장 원 안이라(Q-14)
-// 동 안의 대안 좌표를 쓴다. 근접 측정소 자동 선택은 다음 카드
+// 동 안의 대안 좌표를 쓴다. F-01: 측정소·격자는 주소 검색과 같은 규칙으로 계산한다(직접 지정하지 않음)
 const EXAMPLES = {
-  yaeum:   { label: '울산 남구 야음장생포동', lat: 35.5285, lng: 129.3345, station: '여천동(울산)' },
-  deoksin: { label: '울산 울주군 온산읍 덕신리', lat: 35.435116, lng: 129.313395, station: '덕신리' },
-  eonyang: { label: '울산 울주군 언양읍', lat: 35.565378, lng: 129.126114, station: '삼남읍' },
+  yaeum:   { label: '울산 남구 야음장생포동', lat: 35.5285, lng: 129.3345 },
+  deoksin: { label: '울산 울주군 온산읍 덕신리', lat: 35.435116, lng: 129.313395 },
+  eonyang: { label: '울산 울주군 언양읍', lat: 35.565378, lng: 129.126114 },
 };
 
 const RADIUS_KM = 10; // PRD Q-9 결정 반경 10km (F-03 반경 선택 전까지 고정, index.html 표시와 같음)
 const SNAPSHOT_DIR = 'data/fallback/snapshot/';
 const GRADE_KEYS = ['pm10', 'pm25', 'o3', 'no2', 'so2', 'co'];
 
-// F-LIVE 실시간 요청 — 저장 자료와 같은 범위(울산 전체 TMS·울산 남구 격자·울산 측정소). 근접 격자·측정소 선택은 다음 카드
-const LIVE_REQ = { areaNm: '울산', sidoName: '울산', nx: 102, ny: 84 };
+// F-LIVE 실시간 요청 — TMS·측정소는 울산 전체 1회. 기상 격자는 위치마다 계산(F-01, PRD 10.3 v0.8.3)
+const LIVE_REQ = { areaNm: '울산', sidoName: '울산' };
+// 저장 자료(키 없을 때)의 바람·하늘상태는 이 격자 값 하나뿐이다(data/fallback/snapshot, F-REAL)
+const SNAPSHOT_GRID = { nx: 102, ny: 84 };
 const LIVE_CACHE_MS = 10 * 60 * 1000; // F-LIVE 카드: 같은 페이지에서 10분 안에 다시 누르면 메모리 캐시(localStorage 안 씀)
 const liveCache = new Map(); // id → { at, promise }
 
 const $ = (id) => document.getElementById(id);
 let rulesPromise = null;
 let snapshotPromise = null;
+let stationsPromise = null;
 let requestSeq = 0; // 마지막으로 누른 버튼만 그린다(늦게 온 이전 응답이 덮어쓰지 않게, PRD 13장 한 번만 확정)
 
 // PRD 8.4 문구는 config/rules.json 한 곳에서 받는다. 한 번만 읽고, 실패하면 다음 클릭에 다시 읽는다(리뷰 참고 3)
@@ -57,6 +65,22 @@ function loadRules() {
     rulesPromise.catch(() => { rulesPromise = null; });
   }
   return rulesPromise;
+}
+
+// PRD 10.6 (v0.8.3) 측정소 목록(울산 24곳, WGS84) — data/stations.json. 실패하면 다음 클릭에 다시 읽는다
+// 목록이 없으면 측정소를 고르지 못한다 → 측정소 확인 불가(W-0)
+function loadStations() {
+  if (!stationsPromise) {
+    stationsPromise = getJSON('data/stations.json').then((j) => j.stations ?? []);
+    stationsPromise.catch(() => { stationsPromise = null; });
+  }
+  return stationsPromise;
+}
+
+// F-01 위치 → 판정에 쓸 장소: 집 좌표 + 기상청 격자 + 가까운 측정소(이름·측정망·거리·도로변 여부)
+function resolvePlace({ label, lat, lng }, stations) {
+  const near = stations ? nearestStation({ lat, lng }, stations) : null;
+  return { label, lat, lng, grid: latLonToGrid(lat, lng), station: near?.name ?? null, near };
 }
 
 // ---------- 저장된 실제 응답 읽기 (PRD 12.2 폴백, 13장 독립 실패) ----------
@@ -105,12 +129,14 @@ function cached(id, call) {
 }
 
 // API 4종을 병렬로(PRD 13장 Promise.allSettled). 오류 문구는 http.js가 키를 가린 것만 나온다
-async function fetchLive(now) {
+// 기상 2종은 격자별 캐시 키(F-01 ADDR-4) — 격자가 다르면 따로 부른다. TMS·측정소는 울산 전체라 그대로
+async function fetchLive(now, grid) {
+  const { nx, ny } = grid;
   const [tms, ncst, air, fcst] = await Promise.allSettled([
     cached('tms', () => fetchTms({ areaNm: LIVE_REQ.areaNm })),
-    cached('ncst', () => fetchNcst({ nx: LIVE_REQ.nx, ny: LIVE_REQ.ny, now })),
+    cached(gridCacheKey('ncst', grid), () => fetchNcst({ nx, ny, now })),
     cached('air', () => fetchSidoRealtime({ sidoName: LIVE_REQ.sidoName })),
-    cached('fcst', () => fetchFcstSky({ nx: LIVE_REQ.nx, ny: LIVE_REQ.ny, now })),
+    cached(gridCacheKey('fcst', grid), () => fetchFcstSky({ nx, ny, now })),
   ]);
   const results = { tms, ncst, air, fcst };
   for (const [name, r] of Object.entries(results)) {
@@ -266,7 +292,8 @@ function buildRealView(ex, data, phiCfg) {
     loaded: { tms: snap.tms != null, ncst: snap.ncst != null, airkorea: snap.stations != null, fcst: snap.fcst?.sky != null },
     home: { ...home, label: ex.label },
     radius_km: RADIUS_KM,
-    station: { ...station, time: spaceIso(station.time) },
+    station: { ...station, time: spaceIso(station.time), km: ex.near?.km ?? null, mang: ex.near?.mang ?? null, roadside: ex.near?.roadside ?? false },
+    grid: data.source === 'snapshot' ? SNAPSHOT_GRID : ex.grid,
     alert,
   };
 
@@ -357,23 +384,25 @@ function renderSnapshotBadge(root, vm) {
   root.replaceChildren(badge('저장된 데이터(측정 시각별)'));
   const t = vm.times;
   root.append(badge(vm.loaded.tms ? `굴뚝 ${dayHourLabel(t.tms)}` : '굴뚝 자료 없음'));
-  root.append(badge(vm.loaded.ncst ? `바람 ${dayHourLabel(t.ncst)} · 울산 남구 격자 값(모든 예시 공통)` : '바람 자료 없음'));
+  root.append(badge(vm.loaded.ncst ? `바람 ${dayHourLabel(t.ncst)} · 울산 남구 격자 값(모든 위치 공통)` : '바람 자료 없음'));
   root.append(badge(vm.loaded.airkorea ? `측정소 ${dayHourLabel(t.airkorea)}` : '측정소 자료 없음'));
   // 하늘상태는 예보 값이라 "예보"를 붙인다(측정값과 구분). 없으면 안정도 미반영(근거 표 머리글이 알려 줌)
-  root.append(badge(vm.loaded.fcst ? `하늘상태 ${dayHourLabel(t.fcst)} 예보 · 울산 남구 격자 값(모든 예시 공통)` : '하늘상태 자료 없음'));
+  root.append(badge(vm.loaded.fcst ? `하늘상태 ${dayHourLabel(t.fcst)} 예보 · 울산 남구 격자 값(모든 위치 공통)` : '하늘상태 자료 없음'));
 }
 
 // F-LIVE 상단 배지 — decideLiveSources 배지 목록 그대로. 실시간은 실제 기준 시각, 대체는 "저장 자료(○월 ○일 ○시)"
+// F-01: 바람·하늘상태는 그 위치의 격자 번호를 적는다
 const LIVE_BADGE = {
-  tms:  { name: '굴뚝', liveTail: '' },
-  ncst: { name: '바람', liveTail: ' 관측 · 울산 남구 격자 값(모든 예시 공통)' },
-  air:  { name: '측정소', liveTail: '' },
-  fcst: { name: '하늘상태', liveTail: ' 예보 · 울산 남구 격자 값(모든 예시 공통)' },
+  tms:  { name: '굴뚝', liveTail: () => '' },
+  ncst: { name: '바람', liveTail: (g) => ` 관측 · 격자 ${g.nx}, ${g.ny}` },
+  air:  { name: '측정소', liveTail: () => '' },
+  fcst: { name: '하늘상태', liveTail: (g) => ` 예보 · 격자 ${g.nx}, ${g.ny}` },
 };
-function renderLiveBadge(root, plan) {
+function renderLiveBadge(root, plan, grid) {
   root.replaceChildren(badge('지금 자료(기준 시각별)'));
   for (const b of plan.badges) {
-    const { name, liveTail } = LIVE_BADGE[b.source];
+    const name = LIVE_BADGE[b.source].name;
+    const liveTail = LIVE_BADGE[b.source].liveTail(grid);
     if (b.kind === 'live') root.append(badge(`${name} ${b.time ? dayHourLabel(b.time) : '시각 미상'}${liveTail}`));
     else if (b.kind === 'snapshot') root.append(badge(`${name} 저장 자료(${monthDayHourLabel(b.time)})`, 'badge badge-warn'));
     else root.append(badge(`${name} 자료 받지 못함`, 'badge badge-warn'));
@@ -395,19 +424,53 @@ function renderWindError(vm, text) {
   h.textContent = '바람 정보를 불러오지 못했어요';
   card.replaceChildren(h);
   renderStationCard($('station-card'), vm, text);
+  appendStationPlace($('station-card'), vm, text);
   showJudgeParts(false);
+}
+
+// F-01 측정소 카드 덧붙임 — 우리 집에서 측정소까지 거리, 도로변대기·항만이면 안내(PRD 10.6).
+// 안내 문구는 config/rules.json text.stationMangNote[측정망 이름] — 키가 없으면 안내를 생략한다(카드)
+function appendStationPlace(root, vm, text) {
+  const st = vm.station;
+  if (st?.km == null) return;
+  const p = document.createElement('p');
+  p.className = 'muted';
+  p.textContent = `우리 집에서 약 ${round1(st.km)}km`;
+  root.append(p);
+  const note = st.roadside ? text.stationMangNote?.[st.mang] : null;
+  if (note) {
+    const n = document.createElement('p');
+    n.className = 'advice-note';
+    n.textContent = note;
+    root.append(n);
+  }
+}
+
+// F-01 근거 표 위 한 줄 — 판정에 쓴 위치·바람 격자·측정소(이름·거리)
+function placeLine(vm) {
+  const parts = [`기준 위치: ${vm.home.label}`];
+  if (vm.grid) parts.push(`바람 격자 ${vm.grid.nx}, ${vm.grid.ny}`);
+  parts.push(vm.station?.name ? `측정소 ${vm.station.name}${vm.station.km != null ? `(약 ${round1(vm.station.km)}km)` : ''}` : '측정소 고르지 못함');
+  return parts.join(' · ');
 }
 
 function renderAll(vm, text, isCurrent) {
   showJudgeParts(true);
   renderAdviceCard($('advice-card'), vm, text);
   renderStationCard($('station-card'), vm, text);
+  appendStationPlace($('station-card'), vm, text);
   renderEvidence($('evidence'), vm, text);
   // F-LIVE reviewer R5 — 실시간 바람과 저장 굴뚝 자료를 섞었으면 근거 표 위에 한 줄(12/03 사람 결정)
   if (vm.tms_stored_at) {
     const p = document.createElement('p');
     p.className = 'advice-note';
     p.textContent = `굴뚝 자료: 저장 자료(${monthDayHourLabel(vm.tms_stored_at)})`;
+    $('evidence').prepend(p);
+  }
+  if (vm.source === 'snapshot' || vm.source === 'live') {
+    const p = document.createElement('p');
+    p.className = 'advice-note';
+    p.textContent = placeLine(vm);
     $('evidence').prepend(p);
   }
   renderMap($('map'), $('map-legend'), vm, text, isCurrent);
@@ -417,13 +480,14 @@ function pressed(button) {
   document.querySelectorAll('[data-example], [data-demo]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
 }
 
-// 예시 위치 — PRD 9.3 S1 → S3. 키가 있으면 지금 자료(F-LIVE), 없으면 저장 자료(F-REAL)
-async function showExample(key, button) {
+// 위치(예시 또는 검색한 울산 주소) — PRD 9.3 S1 → S3. 키가 있으면 지금 자료(F-LIVE), 없으면 저장 자료(F-REAL)
+// place = { label, lat, lng }. 격자·측정소는 resolvePlace로 계산(F-01)
+async function showPlace(place, button) {
   const seq = ++requestSeq;
   const isCurrent = () => seq === requestSeq;
   setStatus('데이터를 불러오는 중이에요…');
   pressed(button);
-  const [rulesRes, snapRes, cfgRes] = await Promise.allSettled([loadRules(), loadSnapshot(), loadDataGoKrConfig()]);
+  const [rulesRes, snapRes, cfgRes, stationsRes] = await Promise.allSettled([loadRules(), loadSnapshot(), loadDataGoKrConfig(), loadStations()]);
   if (!isCurrent()) return;
   if (rulesRes.status !== 'fulfilled' || snapRes.status !== 'fulfilled') {
     setStatus('데이터를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.');
@@ -431,7 +495,8 @@ async function showExample(key, button) {
     return;
   }
   const text = rulesRes.value.text;
-  const ex = EXAMPLES[key];
+  if (stationsRes.status !== 'fulfilled') console.warn('측정소 목록을 읽지 못함 — 측정소 확인 불가(W-0):', stationsRes.reason?.message);
+  const ex = resolvePlace(place, stationsRes.status === 'fulfilled' ? stationsRes.value : null);
   const { sigmaYRatio, windUncertDeg, phiMin } = rulesRes.value;
   const phiCfg = { sigmaYRatio, windUncertDeg, phiMin };
   const snap = snapRes.value;
@@ -449,11 +514,11 @@ async function showExample(key, button) {
     };
   } else {
     setStatus('지금 자료를 받는 중이에요…');
-    const live = await fetchLive(new Date());
+    const live = await fetchLive(new Date(), ex.grid);
     if (!isCurrent()) return;
     const plan = decideLiveSources({ live: liveStatus(live, ex.station), snapshot: snapshotTimes(snap) });
     vm = buildRealView(ex, liveData(snap, live, plan), phiCfg);
-    renderBadges = (root) => renderLiveBadge(root, plan);
+    renderBadges = (root) => renderLiveBadge(root, plan, ex.grid);
     if (plan.badges.some((b) => b.kind !== 'live')) note = ' 일부 자료는 받지 못해 배지에 표시했어요.';
   }
 
@@ -494,8 +559,108 @@ async function showDemo(key, button) {
 }
 
 document.querySelectorAll('[data-example]').forEach((btn) => {
-  btn.addEventListener('click', () => showExample(btn.dataset.example, btn));
+  btn.addEventListener('click', () => showPlace(EXAMPLES[btn.dataset.example], btn));
 });
 document.querySelectorAll('[data-demo]').forEach((btn) => {
   btn.addEventListener('click', () => showDemo(btn.dataset.demo, btn));
+});
+
+// ---------- 주소 검색 (F-01, PRD 10.8) ----------
+// 12/3 사람 결정: 도로명 주소(ROAD_ADDR)만 후보. 울산 밖이면 안내만. 검색어·좌표는 저장하지 않는다.
+// 안내 문구는 config/rules.json text.addressRoadOnly·addressUlsanOnly·addressUnavailable·addressSearchFailed·addressNotFound(사람 승인).
+// 설정을 읽지 못하면 문구 없이 둔다(입력칸 placeholder가 도로명 예시를 보여 준다)
+
+const addrInput = $('addr');
+const addrForm = addrInput.form;
+const addrButton = addrForm.querySelector('button[type="submit"]');
+// 안내 문구(눈에 보이는 줄)와 후보 목록 — index.html은 고치지 않고 여기서 만든다
+const addrMsg = document.createElement('p');
+addrMsg.className = 'note';
+addrMsg.setAttribute('role', 'status');
+const addrList = document.createElement('div');
+addrList.className = 'examples';
+addrList.setAttribute('role', 'group');
+addrList.setAttribute('aria-label', '주소 후보');
+addrForm.after(addrMsg, addrList);
+
+async function addrText(key) {
+  try {
+    return (await loadRules()).text[key] ?? '';
+  } catch {
+    return '';
+  }
+}
+
+function showAddrMsg(msg) {
+  addrMsg.textContent = msg;
+}
+
+// 후보를 고르면: 울산이 아니면 안내 후 멈춤, 울산이면 그 위치로 판정
+// 울산 밖: 진행 중인 판정을 무효로 하고(requestSeq) 이전 위치 결과를 숨긴다 — 앞 결과가 이 주소 결과처럼 보이지 않게(F-01 검토 A)
+async function pickCandidate(c) {
+  if (!isUlsan(c)) {
+    const seq = ++requestSeq;
+    const sSeq = searchSeq;
+    pressed(null);
+    $('result').hidden = true;
+    setStatus('');
+    const msg = await addrText('addressUlsanOnly');
+    if (seq === requestSeq && sSeq === searchSeq) showAddrMsg(msg); // 문구를 받은 뒤에 다시 확인(검토 C)
+    return;
+  }
+  showAddrMsg('');
+  showPlace({ label: c.label, lat: c.lat, lng: c.lng }, null);
+}
+
+function renderCandidates(candidates) {
+  addrList.replaceChildren(...candidates.map((c) => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = c.label;
+    b.addEventListener('click', () => pickCandidate(c));
+    return b;
+  }));
+}
+
+let searchSeq = 0; // 마지막 검색 결과만 그린다
+async function onSearch() {
+  const query = addrInput.value.trim();
+  if (!query) return;
+  const seq = ++searchSeq;
+  renderCandidates([]);
+  showAddrMsg('주소를 찾는 중이에요…');
+  let r;
+  try {
+    r = await searchAddress(query);
+  } catch (e) {
+    console.warn('주소 검색 불가:', e.message);
+    const msg = await addrText('addressUnavailable');
+    if (seq === searchSeq) showAddrMsg(msg); // 문구를 받은 뒤에 확인 — 이전 검색 문구가 새 검색을 덮지 않게(검토 C)
+    return;
+  }
+  if (seq !== searchSeq) return;
+  if (r.status === 'ok') {
+    showAddrMsg(`후보 ${r.candidates.length}개 — 눌러서 고르세요`);
+    renderCandidates(r.candidates);
+    return;
+  }
+  // 오류·시간 초과 / 0건 / 결과는 있으나 도로명 아님(12/4 사람 결정: 0건은 addressNotFound)
+  const key = r.status === 'error' ? 'addressSearchFailed' : r.status === 'zero' ? 'addressNotFound' : 'addressRoadOnly';
+  const msg = await addrText(key);
+  if (seq === searchSeq) showAddrMsg(msg);
+}
+
+addrForm.addEventListener('submit', (e) => {
+  e.preventDefault();
+  onSearch(); // 버튼과 Enter 모두
+});
+
+// SDK·services가 준비되면 입력칸을 켠다. 없으면 안내만 — 예시는 계속 동작
+addressSearchAvailable().then(async (ok) => {
+  if (!ok) {
+    showAddrMsg(await addrText('addressUnavailable'));
+    return;
+  }
+  addrInput.disabled = false;
+  addrButton.disabled = false;
 });

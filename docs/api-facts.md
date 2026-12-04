@@ -1,7 +1,7 @@
 # API 확인 상태표
 
 > 에이전트는 이 표에서 **✅ 또는 📄** 인 파라미터·필드만 코드에 쓴다. ❓이면 코드를 쓰지 말고 TODO(V-xx)를 남긴다.
-> 갱신: api-verifier 에이전트 또는 사람. 근거는 PRD v0.6 10장 (2026-11-25 기준). 최근 갱신: 2026-12-03 1·2·3·6.1절 브라우저 직접 호출 허용(F-LIVE 1단계, V-5) / 2026-12-01 5절 ASOS(V-20)·6.2 측정소별 실시간 3MONTH·6.3 확정 연도별 파일(F-28b Probe).
+> 갱신: api-verifier 에이전트 또는 사람. 근거는 PRD v0.6 10장 (2026-11-25 기준). 최근 갱신: 2026-12-03 9절 카카오 주소 검색 응답(F-01 1단계) / 2026-12-03 1·2·3·6.1절 브라우저 직접 호출 허용(F-LIVE 1단계, V-5) / 2026-12-01 5절 ASOS(V-20)·6.2 측정소별 실시간 3MONTH·6.3 확정 연도별 파일(F-28b Probe).
 
 | 표기 | 뜻 |
 |---|---|
@@ -174,7 +174,20 @@
 
 | 항목 | 상태 | 비고 |
 |---|---|---|
-| `services.Geocoder().addressSearch` | 📄 | 읍면동명이 담긴 응답 필드명 ❓ |
+| `services.Geocoder().addressSearch(query, callback)` | ✅ | 2026-12-03, `tests/fixtures/kakao_address.sample.json`(5건, `tools/kakao-probe.html`). 콜백 인자 `(result, status, pagination)` |
+| `status` | ✅ | `kakao.maps.services.Status.OK` 값이 문자열 `"OK"`. 5건 모두 OK |
+| 0건 응답 | ❓ | 아직 못 받음. 문서상 `Status.ZERO_RESULT`. ADDR-3 테스트는 `{ status: 'ZERO_RESULT' }` 모양으로 **가정** 표시. 확인 방법: 없는 주소(예: `울산 없는로 99999`)로 probe 실행 |
+| 여러 건 응답 | ❓ | 아직 못 받음(5건 모두 `result` 1개). `pagination.totalCount`·`perPage`(10) 있음. 확인 방법: 흔한 도로명만(예: `중앙로`) probe 실행 |
+| `result[].address_type` | ✅ | `"REGION"`(동·읍·리만 입력), `"ROAD_ADDR"`(도로명 + 건물번호). 지번 주소(`REGION_ADDR`)·`ROAD`는 문서상 값, 이번 응답엔 없음 📄 |
+| `result[].address_name` | ✅ | 짧은 이름 표기(`"울산 남구 삼산로 274"`, 입력이 `울산광역시…`여도 `"울산 울주군 온산읍 덕신리"`) |
+| `result[].x` / `result[].y` | ✅ | **x = 경도, y = 위도, 문자열**(`"129.337132415227"`, `"35.5389435517355"`). `address.x/y`, `road_address.x/y`도 같은 값 |
+| `result[].road_address` | ✅ | `ROAD_ADDR`이면 객체, `REGION`이면 `null`. 필드: `address_name`, `region_1depth_name`, `region_2depth_name`, `region_3depth_name`, `road_name`, `main_building_no`, `sub_building_no`, `building_name`, `underground_yn`, `zone_no`, `x`, `y` |
+| `result[].address` (지번) | ✅ | 두 유형 모두 객체. 필드: `address_name`, `region_1depth_name`, `region_2depth_name`, `region_3depth_name`, `region_3depth_h_name`, `b_code`, `h_code`, `main_address_no`, `sub_address_no`, `mountain_yn`, `x`, `y` |
+| 지역 1단계 `region_1depth_name` | ✅ | **짧은 이름** `"울산"`·`"서울"`(`울산광역시` 아님) → 울산 판정은 `=== "울산"` |
+| 지역 2단계 `region_2depth_name` | ✅ | `"남구"`, `"울주군"`, `"중구"` |
+| 지역 3단계 `region_3depth_name` | ✅ | **법정동**. 읍·면 아래 리는 `"온산읍 덕신리"`처럼 읍+리 한 칸 |
+| `address.region_3depth_h_name` | ✅ | **행정동**. 동·리만 입력한 `REGION`이면 빈 문자열일 수 있음(야음동·덕신리 `""`, 언양읍 `"언양읍"`). 도로명 `삼산로 274` → `"삼산동"`, `세종대로 110` → `"명동"`(법정동 `"태평로1가"`와 다름) |
+| `services.Places().keywordSearch` | — | **쓰지 않음**(12/3 사람 결정: 도로명 주소만 받음). 응답 확인 안 함 |
 | `kakao.maps.Circle`, `Polygon`, `Polyline` | 📄 | |
 | Drawing 라이브러리 내보내기 형식 | ❓ | F-26. 대안 geojson.io |
 

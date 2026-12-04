@@ -1,0 +1,228 @@
+[
+  {
+    "query": "울산 남구 야음동",
+    "calledAt": "2026-12-03T14:51:43.044Z",
+    "addressSearch": {
+      "status": "OK",
+      "result": [
+        {
+          "address": {
+            "address_name": "울산 남구 야음동",
+            "b_code": "3114010800",
+            "h_code": "",
+            "main_address_no": "",
+            "mountain_yn": "N",
+            "region_1depth_name": "울산",
+            "region_2depth_name": "남구",
+            "region_3depth_h_name": "",
+            "region_3depth_name": "야음동",
+            "sub_address_no": "",
+            "x": "129.33453455002",
+            "y": "35.5254718802545"
+          },
+          "address_name": "울산 남구 야음동",
+          "address_type": "REGION",
+          "road_address": null,
+          "x": "129.33453455002",
+          "y": "35.5254718802545"
+        }
+      ],
+      "pagination": {
+        "totalCount": 1,
+        "hasNextPage": false,
+        "hasPrevPage": false,
+        "first": 1,
+        "current": 1,
+        "last": 1,
+        "perPage": 10
+      }
+    },
+    "keywordSearch": null
+  },
+  {
+    "query": "울산광역시 울주군 온산읍 덕신리",
+    "calledAt": "2026-12-03T14:51:55.606Z",
+    "addressSearch": {
+      "status": "OK",
+      "result": [
+        {
+          "address": {
+            "address_name": "울산 울주군 온산읍 덕신리",
+            "b_code": "3171025032",
+            "h_code": "",
+            "main_address_no": "",
+            "mountain_yn": "N",
+            "region_1depth_name": "울산",
+            "region_2depth_name": "울주군",
+            "region_3depth_h_name": "",
+            "region_3depth_name": "온산읍 덕신리",
+            "sub_address_no": "",
+            "x": "129.305044234062",
+            "y": "35.4412809735101"
+          },
+          "address_name": "울산 울주군 온산읍 덕신리",
+          "address_type": "REGION",
+          "road_address": null,
+          "x": "129.305044234062",
+          "y": "35.4412809735101"
+        }
+      ],
+      "pagination": {
+        "totalCount": 1,
+        "hasNextPage": false,
+        "hasPrevPage": false,
+        "first": 1,
+        "current": 1,
+        "last": 1,
+        "perPage": 10
+      }
+    },
+    "keywordSearch": null
+  },
+  {
+    "query": "언양읍",
+    "calledAt": "2026-12-03T14:51:57.679Z",
+    "addressSearch": {
+      "status": "OK",
+      "result": [
+        {
+          "address": {
+            "address_name": "울산 울주군 언양읍",
+            "b_code": "3171025300",
+            "h_code": "3171025300",
+            "main_address_no": "",
+            "mountain_yn": "N",
+            "region_1depth_name": "울산",
+            "region_2depth_name": "울주군",
+            "region_3depth_h_name": "언양읍",
+            "region_3depth_name": "언양읍",
+            "sub_address_no": "",
+            "x": "129.125679846812",
+            "y": "35.5692432956836"
+          },
+          "address_name": "울산 울주군 언양읍",
+          "address_type": "REGION",
+          "road_address": null,
+          "x": "129.125679846812",
+          "y": "35.5692432956836"
+        }
+      ],
+      "pagination": {
+        "totalCount": 1,
+        "hasNextPage": false,
+        "hasPrevPage": false,
+        "first": 1,
+        "current": 1,
+        "last": 1,
+        "perPage": 10
+      }
+    },
+    "keywordSearch": null
+  },
+  {
+    "query": "삼산로 274",
+    "calledAt": "2026-12-03T14:51:59.566Z",
+    "addressSearch": {
+      "status": "OK",
+      "result": [
+        {
+          "address": {
+            "address_name": "울산 남구 삼산동 1479-5",
+            "b_code": "3114010600",
+            "h_code": "3114057000",
+            "main_address_no": "1479",
+            "mountain_yn": "N",
+            "region_1depth_name": "울산",
+            "region_2depth_name": "남구",
+            "region_3depth_h_name": "삼산동",
+            "region_3depth_name": "삼산동",
+            "sub_address_no": "5",
+            "x": "129.337132415227",
+            "y": "35.5389435517355"
+          },
+          "address_name": "울산 남구 삼산로 274",
+          "address_type": "ROAD_ADDR",
+          "road_address": {
+            "address_name": "울산 남구 삼산로 274",
+            "building_name": "",
+            "main_building_no": "274",
+            "region_1depth_name": "울산",
+            "region_2depth_name": "남구",
+            "region_3depth_name": "삼산동",
+            "road_name": "삼산로",
+            "sub_building_no": "",
+            "underground_yn": "N",
+            "x": "129.337132415227",
+            "y": "35.5389435517355",
+            "zone_no": "44719"
+          },
+          "x": "129.337132415227",
+          "y": "35.5389435517355"
+        }
+      ],
+      "pagination": {
+        "totalCount": 1,
+        "hasNextPage": false,
+        "hasPrevPage": false,
+        "first": 1,
+        "current": 1,
+        "last": 1,
+        "perPage": 10
+      }
+    },
+    "keywordSearch": null
+  },
+  {
+    "query": "서울 중구 세종대로 110",
+    "calledAt": "2026-12-03T14:52:01.055Z",
+    "addressSearch": {
+      "status": "OK",
+      "result": [
+        {
+          "address": {
+            "address_name": "서울 중구 태평로1가 31",
+            "b_code": "1114010300",
+            "h_code": "1114055000",
+            "main_address_no": "31",
+            "mountain_yn": "N",
+            "region_1depth_name": "서울",
+            "region_2depth_name": "중구",
+            "region_3depth_h_name": "명동",
+            "region_3depth_name": "태평로1가",
+            "sub_address_no": "",
+            "x": "126.977918351844",
+            "y": "37.566370776634"
+          },
+          "address_name": "서울 중구 세종대로 110",
+          "address_type": "ROAD_ADDR",
+          "road_address": {
+            "address_name": "서울 중구 세종대로 110",
+            "building_name": "서울특별시청",
+            "main_building_no": "110",
+            "region_1depth_name": "서울",
+            "region_2depth_name": "중구",
+            "region_3depth_name": "태평로1가",
+            "road_name": "세종대로",
+            "sub_building_no": "",
+            "underground_yn": "N",
+            "x": "126.977918351844",
+            "y": "37.566370776634",
+            "zone_no": "04524"
+          },
+          "x": "126.977918351844",
+          "y": "37.566370776634"
+        }
+      ],
+      "pagination": {
+        "totalCount": 1,
+        "hasNextPage": false,
+        "hasPrevPage": false,
+        "first": 1,
+        "current": 1,
+        "last": 1,
+        "perPage": 10
+      }
+    },
+    "keywordSearch": null
+  }
+]

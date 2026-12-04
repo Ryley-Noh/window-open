@@ -10,5 +10,6 @@
 - airkorea_rltm_3month.sample.json · airkorea_rltm_3month_empty.sample.json — 에어코리아 측정소별 실시간 덕신리 3MONTH(24행으로 자름) · 없는 측정소 0건 응답(F-28b R 묶음) — `scripts/fetch-validation-data.ps1 -Probe`, 메모 `airkorea_rltm_3month.sample.md` (2026-12-01 23:37 KST)
 - asos_hourly.sample.json — 기상청 ASOS 시간자료 지점 152, 2026-06-18 01시 ~ 06-19 00시 24행(F-28b L·R 묶음) — `scripts/fetch-validation-data.ps1 -Probe`, 메모 `asos_hourly.sample.md` (2026-12-01 23:37 KST)
 - airkorea_final_ulsan.sample.csv — 에어코리아 최종확정 연도별 파일(사람 변환본)에서 고른 96행(F-28b L 묶음) — API 아님, 메모 `airkorea_final_ulsan.sample.md` (2026-12-01)
+- kakao_address.sample.json — 카카오맵 JS SDK services.Geocoder().addressSearch 응답 5건(울산 남구 야음동 · 울산광역시 울주군 온산읍 덕신리 · 언양읍 · 삼산로 274 · 서울 중구 세종대로 110), 모두 status OK·1건. tools/kakao-probe.html 결과(같은 5건 2회 중 첫 회만), 키 없음 (2026-12-03 23:51 KST)
 
 요청 파라미터는 scripts/save-fixtures.ps1 · scripts/fetch-validation-data.ps1 참고. serviceKey는 저장하지 않음.
