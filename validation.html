@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>이 판정 규칙, 실제로 맞았을까? — 창문 열래? 말래?</title>
+  <link rel="stylesheet" href="css/style.css">
+  <!-- S6 규칙 검증 결과 (F-28UI, PRD F-28·9.2). 런타임 API 호출 없음 — 저장된 검증 결과 파일만 읽는다 -->
+  <script type="module" src="js/ui/validation.js"></script>
+</head>
+<body>
+  <header class="topbar">
+    <p class="logo"><a id="v-back" class="v-back" href="index.html">← 창문 열래? 말래?</a></p>
+  </header>
+
+  <main class="v-main">
+    <!-- 불러오기 상태. JS·설정을 못 읽었을 때 보일 문구는 data-failed -->
+    <p id="v-status" class="muted" role="status" aria-live="polite" data-failed="검증 결과를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.">검증 결과를 불러오는 중이에요</p>
+
+    <div id="v-content" hidden>
+      <!-- 1. 제목·한 줄 결론 -->
+      <section class="v-head">
+        <h1 id="v-title" class="v-title"></h1>
+        <p id="v-conclusion" class="v-conclusion"></p>
+        <p id="v-headline" class="muted"></p>
+      </section>
+
+      <!-- 2·3. 합산 표 + 구분력 + v0.4/v0.6 비교 -->
+      <section id="v-pooled" class="card v-card"></section>
+
+      <!-- 4. 측정소 고르기 + 표 + CPF 장미 -->
+      <section id="v-station" class="card v-card"></section>
+
+      <!-- 5. 연도별 안정성 -->
+      <section id="v-yearly" class="card v-card"></section>
+
+      <!-- 6. 보조 자료 한 줄 -->
+      <section id="v-reference" class="card v-card"></section>
+
+      <!-- 7. 한계 -->
+      <section id="v-limits" class="card v-card"></section>
+
+      <!-- 8. 출처·시각 -->
+      <p id="v-source" class="note"></p>
+    </div>
+  </main>
+</body>
+</html>
