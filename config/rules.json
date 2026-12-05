@@ -1,5 +1,5 @@
 {
-  "version": "0.8.1",
+  "version": "0.8.4",
   "$comment": "사람만 고친다. 고친 뒤 diff를 확인하고 node scripts/check.mjs --accept-rules (PRD 8.1 원칙 3)",
   "text": {
     "높음": {
@@ -54,6 +54,15 @@
     "siteFailed": "{sites}의 구역 정보를 불러오지 못해 대략 범위(원)로 판정했어요",
     "siteAttribution": "지적 구역: 브이월드(공간정보 오픈플랫폼) 연속지적도",
     "siteUpdated": "대형 단지 구역(지적도)을 받아 판정을 다시 했어요",
+    "explain": {
+      "button": "AI 해설 보기",
+      "loading": "해설을 만들고 있어요…",
+      "source_ai": "AI 해설(Gemini)",
+      "source_template": "기본 해설",
+      "quota": "AI 해설 사용량이 다 되어 기본 해설을 보여 드려요",
+      "no_key": "AI 키가 없어 기본 해설을 보여 드려요",
+      "disclaimer": "해설은 판정 결과를 쉬운 말로 풀어 쓴 것이에요. 등급·창문 안내는 바뀌지 않아요."
+    },
     "validation": {
       "title": "이 판정 규칙, 실제로 맞았을까?",
       "link": "이 판정 규칙, 실제로 맞았을까? →",
@@ -122,10 +131,25 @@
     }
   ],
   "phiMin": 22.5,
+  "explain": {
+    "model": "models/gemini-3.5-flash-lite",
+    "promptFile": "data/prompt_explain.v1.txt",
+    "templatesFile": "data/explain_templates.json",
+    "timeoutMs": 10000,
+    "retries": 1,
+    "evalRuns": 10,
+    "evalIntervalMs": 5000,
+    "forbidden": ["위반", "불법", "초과 배출", "초과배출", "안전해요", "안전합니다", "위험해요", "위험합니다", "괜찮아요", "괜찮습니다", "영향권"], "$forbidden": "check-ignore — 이 줄은 금칙어 목록 자체",
+    "openWords": ["열어도", "여세요", "열어 두", "환기해도"],
+    "ignoreTokens": ["PM2.5", "PM 2.5", "PM10", "NO2", "SO2", "O3"],
+    "limits": ["배출농도는 대기농도가 아님", "실시간 자료는 미확정", "단순 기하 판정", "사업장 위치는 대략 위치"],
+    "limitW1": "굴뚝·바람 판정 + 측정소 나쁨 우선(W-1)"
+  },
   "basis": {
-    "text": "PRD 8.4·8.4.1·8.5·6장 예외 흐름 문구 (Q-3 결정, v0.8.1) · text.validation = S6 검증 결과 화면 문구(F-28UI, 사람 승인 12/4, limits는 검토 G2 반영 — PRD 8.6 한계 14·15 포함) — 판정 임계값 아님",
+    "text": "PRD 8.4·8.4.1·8.5·6장 예외 흐름 문구 (Q-3 결정, v0.8.1) · text.validation = S6 검증 결과 화면 문구(F-28UI, 사람 승인 12/4, limits는 검토 G2 반영 — PRD 8.6 한계 14·15 포함) · text.explain = AI 해설 카드 문구(F-15, 사람 승인 12/5) — 판정 임계값 아님",
     "sigmaYRatio": "문헌: Briggs(1973) 시골 계수, Turner 워크북 [S27] — 원문 확인 필요 (PRD 8.3절 (6))",
     "windUncertDeg": "가정: D등급에서 v0.4 φ(30/45/60°)와 비슷해지도록 정한 초기값, 8.9절 실측 보정 예정 (Q-19)",
-    "phiMin": "가정: 16방위 1칸(22.5°), 8.8절 위치 오차 예산의 전제 유지"
+    "phiMin": "가정: 16방위 1칸(22.5°), 8.8절 위치 오차 예산의 전제 유지",
+    "explain": "F-15 AI 해설(PRD 11장, 판정 임계값 아님): 모델·무료 한도는 api-facts 10절(12/5 확인·사람 결정), 시간 초과 10초·재시도 1회는 PRD 11.5, 평가 10회는 PRD 17장, 호출 간격 5초는 무료 RPM 15(4초)에 여유, 금칙어는 AGENTS 3.4 전체(12/5 결정 B, PRD 11.4 v0.8.4), limits는 PRD 11.2 예시, ignoreTokens는 숫자 검사에서 오염물질 이름을 숫자로 보지 않기 위한 목록(12/5 사람 결정, 검토 S13에서 띄어 쓴 PM 2.5 추가), openWords는 W-4가 아닌 모든 창문 안내에서 막는 창문을 여는 표현(PRD 11.4 열어도 + 검토 S2, 12/5 사람 결정 — 공백 지운 문장으로도 검사)"
   }
 }

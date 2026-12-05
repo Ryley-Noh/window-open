@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Gemini 응답 확인 (F-15 1단계)</title>
+  <style>
+    :root { --fg: #1d1d1f; --muted: #555; --line: #ddd; --bg: #fff; --head: #f5f5f5; --ok: #1f6b2e; --okbg: #e6f4ea; --warn: #8a4b00; --warnbg: #fff4e0; --err: #a00; --errbg: #fde8e8; }
+    body { font-family: system-ui, "Malgun Gothic", sans-serif; color: var(--fg); background: var(--bg); margin: 0 auto; padding: 16px; max-width: 1100px; line-height: 1.5; }
+    h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; margin-top: 1.6rem; }
+    table { border-collapse: collapse; width: 100%; font-size: .86rem; margin: .5rem 0; }
+    th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+    th { background: var(--head); }
+    .muted { color: var(--muted); font-size: .9rem; }
+    .warn { background: var(--warnbg); color: var(--warn); padding: 8px; border-radius: 4px; }
+    .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-weight: 600; font-size: .85rem; }
+    .ok { background: var(--okbg); color: var(--ok); } .mid { background: var(--warnbg); color: var(--warn); } .bad { background: var(--errbg); color: var(--err); }
+    input[type=password] { font-size: 1rem; padding: 6px; width: min(520px, 100%); box-sizing: border-box; }
+    select { font-size: .95rem; padding: 4px; min-width: 320px; }
+    button { font-size: .95rem; padding: 6px 12px; margin: 4px 6px 4px 0; }
+    code, pre { background: #f2f2f2; padding: 0 3px; }
+    pre { padding: 8px; white-space: pre-wrap; word-break: break-all; font-size: .78rem; max-height: 360px; overflow: auto; }
+    section.run { border-top: 1px solid var(--line); margin-top: 1rem; padding-top: .5rem; }
+  </style>
+</head>
+<body>
+  <h1>Gemini 응답 확인 (F-15 1단계)</h1>
+  <p class="muted">
+    Gemini API(<code>generativelanguage.googleapis.com/v1beta</code>)를 브라우저에서 직접 불러 ① 모델 목록 ② CORS ③ JSON 출력 ④ 틀린 키 오류 모양을 확인한다.
+    키는 입력칸으로만 받고 <b>URL이 아니라 <code>x-goog-api-key</code> 헤더</b>로 보낸다. 저장(localStorage·쿠키·파일)·콘솔 출력하지 않고, 화면·요약에서는 가린다.
+    1회성 확인 도구 — 앱 런타임에서 쓰지 않는다.
+  </p>
+  <div class="warn">
+    <b>Live Server로 연다</b>(예: <code>http://127.0.0.1:5500/tools/gemini-probe.html</code>). 호출 수: ① 1~2회 · ② 1회 · ③ 1회 · ④ 1회(틀린 키). 무료 한도(분당·일당)는 AI Studio 화면에서 사람이 확인한다.
+  </div>
+
+  <h2>1. 키</h2>
+  <!-- form을 쓰지 않는다: 제출되면 키가 주소창·방문 기록에 남는다 -->
+  <label for="key">Google AI Studio 키</label><br>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="붙여넣기 — 저장되지 않음"><br>
+  <button id="clear" type="button">키 지우기</button>
+  <span id="status" class="muted"></span>
+
+  <h2>2. 확인</h2>
+  <button id="runList" type="button">① 모델 목록</button>
+  <br>
+  <label for="model">모델</label>
+  <select id="model"><option value="">① 실행 후 선택</option></select>
+  <br>
+  <label for="thinking">생각 설정 (②·③에 적용)</label>
+  <select id="thinking">
+    <option value="none">없음 (generationConfig에 넣지 않음)</option>
+    <option value="budget0">thinkingConfig.thinkingBudget: 0</option>
+    <option value="low">thinkingConfig.thinkingLevel: "low"</option>
+  </select>
+  <span class="muted">모델이 거부하면 오류 모양을 그대로 보여 준다.</span>
+  <br>
+  <button id="runShort" type="button">② 짧은 호출 (CORS)</button>
+  <button id="runJson" type="button">③ JSON 출력 (PRD 11.2 예시 입력)</button>
+  <label><input id="minmax" type="checkbox" checked> 스키마에 <code>things_to_check</code> 1~3개(<code>minItems</code>·<code>maxItems</code>) 포함</label>
+  <br>
+  <button id="runBadKey" type="button">④ 틀린 키 오류 모양</button>
+  <p class="muted">④는 입력한 키를 쓰지 않고 가짜 문자열 <code>invalid-key-for-probe</code>로 모델 목록을 1회 부른다(429는 일부러 만들지 않음).</p>
+
+  <h2>3. 보고서용 요약 (키 없음)</h2>
+  <button id="copy" type="button" disabled>요약 복사</button>
+  <button id="copyRaw" type="button" disabled title="마지막 ③ 응답 본문 그대로 — tests/fixtures/gemini_explain.sample.json 저장용(키 없음)">③ 원문 응답 복사</button>
+  <pre id="report" class="muted">실행 후 여기에 요약이 쌓인다.</pre>
+
+  <h2>4. 실행 결과</h2>
+  <div id="runs"></div>
+
+<script type="module">
+// tools/gemini-probe.html — F-15 1단계 Gemini 응답 확인 (1회성 도구, 런타임 아님)
+// 요청 형식은 Google AI for Developers 문서(Gemini API 레퍼런스 models.list / models.generateContent,
+// 구조화된 출력 responseMimeType·responseSchema) 기준이다. 응답 필드의 실제 모양은 이 도구로 확인해 docs/api-facts.md 10절에 적는다.
+// 이 도구는 연결 가능 여부를 보려고 fetch를 직접 부른다(앱 런타임은 js/util/http.js를 거친다).
+
+const BASE = 'https://generativelanguage.googleapis.com/v1beta';
+const TIMEOUT_MS = 30000;
+const BAD_KEY = 'invalid-key-for-probe';
+
+// PRD 11.3 시스템 프롬프트 초안 그대로 + 11.4 출력 형식(규칙 13의 "아래 JSON 형식")
+const SYSTEM_PROMPT = `너는 대기환경 공공데이터를 비전문가에게 설명하는 도우미다.
+
+규칙:
+1. 입력 JSON에 있는 값만 사용한다. 새로운 숫자, 농도, 건강 영향, 법 조항을 만들지 않는다.
+2. grade, total_score, window_advice는 확정된 값이다. 바꾸거나 다른 안내를 제안하지 않는다.
+3. window_rule이 "W-1"이면, 창문 안내가 "근처 측정소에서 실제로 측정된 공기 상태" 때문이라고 먼저 설명하고, 굴뚝·바람 판정(grade)은 그와 별개라고 구분해서 말한다.
+   그 외에는 window_advice가 "주변 굴뚝과 바람 방향 기준"이라는 점을 한 번 밝힌다. "W-0"이면 측정소 값을 확인하지 못했다고 말하고, 창문을 "열어도 된다/좋다"는 표현을 쓰지 않는다.
+4. 굴뚝 측정값은 "굴뚝 출구의 배출 농도"이며 주민이 마시는 공기의 농도가 아니라는 점을 한 번 설명한다.
+5. station.measured가 true인 값은 "측정된 값", 바람 판정은 "바람 방향으로 추정한 것"이라고 구분해서 말한다.
+6. 특정 사업장을 비난하거나 위반이라고 표현하지 않는다. "기준 대비 현재 수준"처럼 중립적으로 쓴다.
+7. "위험하다", "안전하다"를 단정하지 않는다.
+8. wind.calm이 true이면 방향 판정이 불가하다고 말하고 대기정체 정보를 중심으로 설명한다.
+9. alert가 있으면 경보 내용을 먼저 안내한다.
+10. top_facilities 중 excluded가 true인 사업장은 "지금 바람이 그 사업장 쪽에서 우리 집으로 향하지 않아 판정에서 뺐다"고 설명한다. 거리가 가깝다는 이유만으로 영향이 있다고 말하지 않는다.
+11. 사업장 위치는 location_precision에 적힌 대로 "대략적인 위치"라고 말하고, 정확한 굴뚝 위치처럼 표현하지 않는다. unlocated_facility_count가 1 이상이면 그 수만큼 위치를 확인하지 못해 판정에서 뺐다고 한 번 말한다.
+12. wind.stability_class와 phi_* 값은 "왜 판정 범위(허용각)가 이만큼인지"를 설명할 때만 쓴다. 안정도를 근거로 등급을 바꾸거나 연기가 퍼지는 거리·농도·영향 범위를 말하지 않는다.
+13. 중학생도 이해할 수 있는 쉬운 한국어로 쓰고, 반드시 아래 JSON 형식으로만 답한다.
+
+{
+  "summary": "창문 안내와 그 이유 3문장 이내",
+  "measured_vs_estimated": "측정값과 추정의 차이 1문장",
+  "things_to_check": ["확인해 볼 점 1", "확인해 볼 점 2", "확인해 볼 점 3"]
+}`;
+
+// PRD 11.2 입력 JSON 예시 그대로
+const EXAMPLE_INPUT = {
+  address_display: '울산 남구 ○○동',
+  base_time: '2026-12-01T15:00+09:00',
+  grade: '낮음',
+  total_score: 0,
+  window_advice: '닫아 두는 걸 권해요',
+  window_rule: 'W-1',
+  window_reason: "측정소 PM2.5 '나쁨'",
+  wind: { from_deg: 315, from_text: '북서', speed_ms: 3.2, calm: false, half_angle_deg: 30,
+          stability_class: 'D', phi_plume_deg: 10, phi_wind_deg: 28, phi_source: 'v0.6' },
+  stagnation_index: '보통',
+  station: { name: '○○동', pm25_grade: '나쁨', no2_grade: '좋음', so2_grade: '좋음', measured: true },
+  alert: null,
+  top_facilities: [
+    { label: '사업장 A', distance_km: 5.1, delta_deg: 120, level_pct: 22,
+      location_precision: '대략 ±0.5km',
+      excluded: true, excluded_reason: '바람 방향 아님',
+      score_breakdown: { wind_align: 0, distance: 0, level: 0 } },
+  ],
+  aligned_facility_count: 0,
+  unlocated_facility_count: 1,
+  limits: ['굴뚝·바람 판정 + 측정소 나쁨 우선(W-1)', '배출농도는 대기농도가 아님', '실시간 자료는 미확정', '단순 기하 판정', '사업장 위치는 대략 위치'],
+};
+
+// PRD 11.4 출력 스키마 (Gemini responseSchema — OpenAPI 하위 집합)
+function outputSchema(withMinMax) {
+  const arr = { type: 'ARRAY', items: { type: 'STRING' } };
+  if (withMinMax) { arr.minItems = 1; arr.maxItems = 3; }
+  return {
+    type: 'OBJECT',
+    properties: { summary: { type: 'STRING' }, measured_vs_estimated: { type: 'STRING' }, things_to_check: arr },
+    required: ['summary', 'measured_vs_estimated', 'things_to_check'],
+    propertyOrdering: ['summary', 'measured_vs_estimated', 'things_to_check'],
+  };
+}
+
+const $ = (id) => document.getElementById(id);
+const report = [];
+let lastModelsRaw = null;
+
+const getKey = () => $('key').value.trim();
+// 화면·요약에 나가는 모든 문자열에서 키를 가린다
+const mask = (s) => { const k = getKey(); let t = String(s ?? ''); if (k) t = t.split(k).join('***'); return t; };
+const esc = (s) => mask(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+function addReport(line) {
+  report.push(mask(line));
+  $('report').textContent = report.join('\n');
+  $('copy').disabled = false;
+}
+
+function section(title) {
+  const s = document.createElement('section');
+  s.className = 'run';
+  s.innerHTML = `<h3>${esc(title)}</h3>`;
+  $('runs').prepend(s);
+  return s;
+}
+const tag = (cls, text) => `<span class="tag ${cls}">${esc(text)}</span>`;
+
+// 요청 1회: 헤더 키, 시간 측정, 결과 분류(ok | http | network | timeout)
+async function call(path, { method = 'GET', body = null, key = getKey() } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), TIMEOUT_MS);
+  const t0 = performance.now();
+  try {
+    const headers = { 'x-goog-api-key': key };
+    if (body) headers['Content-Type'] = 'application/json';
+    const res = await fetch(`${BASE}/${path}`, { method, headers, body: body ? JSON.stringify(body) : null, signal: ctrl.signal });
+    const ms = Math.round(performance.now() - t0);
+    const text = await res.text();
+    let json = null; try { json = JSON.parse(text); } catch { /* 본문이 JSON이 아님 */ }
+    return { kind: res.ok ? 'ok' : 'http', status: res.status, ms, text, json, ctype: res.headers.get('content-type') };
+  } catch (e) {
+    const ms = Math.round(performance.now() - t0);
+    if (e.name === 'AbortError') return { kind: 'timeout', ms, error: `시간 초과(${TIMEOUT_MS}ms)` };
+    // fetch의 TypeError = CORS 차단 또는 네트워크 오류(브라우저는 둘을 구분해 주지 않음 → 개발자 도구 콘솔에서 CORS 문구 확인)
+    return { kind: 'network', ms, error: `${e.name}: ${e.message}` };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+function needKey() {
+  if (getKey()) return true;
+  $('status').textContent = '키를 먼저 넣어 주세요.';
+  return false;
+}
+// 오류 구분 (api-facts 10절, 12/5 사람 결정): 400 + reason API_KEY_INVALID → 키 오류 / 그 밖의 400 → 요청 오류 / 429 → 한도
+const reasonOf = (j) => (j?.error?.details ?? []).map((d) => d?.reason).find((x) => typeof x === 'string') ?? null;
+function errClass(status, j) {
+  if (status === 400) return reasonOf(j) === 'API_KEY_INVALID' ? '키 오류' : '요청 오류';
+  if (status === 429) return '한도 초과';
+  return 'HTTP 오류';
+}
+let lastJsonRaw = null;
+const errShape = (j) => j?.error ? { code: j.error.code, status: j.error.status, message: j.error.message, details_types: (j.error.details ?? []).map((d) => d['@type'] + (d.reason ? ` reason=${d.reason}` : '')) } : null;
+
+// ① 모델 목록 — generateContent 지원 모델만
+$('runList').onclick = async () => {
+  if (!needKey()) return;
+  const s = section('① 모델 목록 GET /v1beta/models');
+  const all = [];
+  let token = '', pages = 0, last;
+  do {
+    last = await call(`models?pageSize=1000${token ? `&pageToken=${encodeURIComponent(token)}` : ''}`);
+    pages++;
+    if (last.kind !== 'ok') break;
+    all.push(...(last.json?.models ?? []));
+    token = last.json?.nextPageToken ?? '';
+  } while (token && pages < 5);
+  if (last.kind !== 'ok') {
+    s.innerHTML += `<p>${tag('bad', last.kind)} HTTP ${esc(last.status ?? '-')} · ${last.ms}ms</p><pre>${esc(last.error ?? last.text)}</pre>`;
+    addReport(`① 모델 목록: 실패 kind=${last.kind} status=${last.status ?? '-'} ${last.error ?? ''}`);
+    return;
+  }
+  lastModelsRaw = all;
+  const gen = all.filter((m) => (m.supportedGenerationMethods ?? []).includes('generateContent'));
+  const sel = $('model');
+  sel.innerHTML = gen.map((m) => `<option value="${esc(m.name)}">${esc(m.name)}</option>`).join('');
+  const pref = gen.find((m) => /flash/i.test(m.name) && !/lite|preview|exp|image|tts|live|audio/i.test(m.name));
+  if (pref) sel.value = pref.name;
+  s.innerHTML += `<p>${tag('ok', 'ok')} ${last.ms}ms · 전체 ${all.length}개 / generateContent 지원 ${gen.length}개 · 쪽 ${pages}</p>
+    <table><tr><th>name</th><th>displayName</th><th>inputTokenLimit</th><th>outputTokenLimit</th><th>thinking</th></tr>
+    ${gen.map((m) => `<tr><td>${esc(m.name)}</td><td>${esc(m.displayName ?? '')}</td><td>${esc(m.inputTokenLimit ?? '')}</td><td>${esc(m.outputTokenLimit ?? '')}</td><td>${esc(m.thinking ?? '')}</td></tr>`).join('')}
+    </table>
+    <p class="muted">첫 모델 1건의 키 목록(필드 이름 확인용): <code>${esc(Object.keys(all[0] ?? {}).join(', '))}</code></p>`;
+  addReport(`① 모델 목록: ok ${last.ms}ms, 전체 ${all.length} / generateContent ${gen.length}, 응답 최상위 키 [${Object.keys(last.json ?? {}).join(', ')}], 모델 키 [${Object.keys(all[0] ?? {}).join(', ')}]`);
+  addReport(`   generateContent 지원: ${gen.map((m) => `${m.name}(in ${m.inputTokenLimit}/out ${m.outputTokenLimit})`).join(', ')}`);
+};
+
+// 생각 설정 → generationConfig 일부 (선택값을 요약에 남길 이름도 함께)
+function thinkingConfig() {
+  const v = $('thinking').value;
+  if (v === 'budget0') return { label: 'thinkingBudget=0', cfg: { thinkingConfig: { thinkingBudget: 0 } } };
+  if (v === 'low') return { label: 'thinkingLevel=low', cfg: { thinkingConfig: { thinkingLevel: 'low' } } };
+  return { label: '생각 설정 없음', cfg: {} };
+}
+// 요청 모델·응답 modelVersion(다를 수 있음)·시간·생각 토큰 한 줄
+const runLine = (model, th, r, d) => `요청 ${model} → modelVersion ${d?.modelVersion ?? '-'} · ${th.label} · ${r.ms}ms · thoughtsTokenCount ${d?.usage?.thoughtsTokenCount ?? '-'}`;
+
+function pickModel() {
+  const m = $('model').value;
+  if (!m) $('status').textContent = '① 모델 목록을 먼저 실행하고 모델을 고르세요.';
+  return m;
+}
+// 응답에서 본문·종료 이유·토큰 사용량을 꺼낸다(모양 확인용)
+function digest(j) {
+  const c = j?.candidates?.[0];
+  return {
+    text: (c?.content?.parts ?? []).filter((p) => !p.thought).map((p) => p.text ?? '').join(''),
+    finishReason: c?.finishReason ?? null,
+    usage: j?.usageMetadata ?? null,
+    modelVersion: j?.modelVersion ?? null,
+    topKeys: Object.keys(j ?? {}),
+    candKeys: Object.keys(c ?? {}),
+  };
+}
+
+// ② 짧은 호출 — CORS·키 확인
+$('runShort').onclick = async () => {
+  if (!needKey()) return;
+  const model = pickModel(); if (!model) return;
+  const th = thinkingConfig();
+  const s = section(`② 짧은 호출 POST /v1beta/${model}:generateContent (${th.label})`);
+  const body = { contents: [{ role: 'user', parts: [{ text: '"확인"이라고 한 단어로만 답해.' }] }] };
+  if (th.cfg.thinkingConfig) body.generationConfig = th.cfg;
+  const r = await call(`${model}:generateContent`, { method: 'POST', body });
+  if (r.kind === 'ok') {
+    const d = digest(r.json);
+    s.innerHTML += `<p>${tag('ok', 'CORS 통과·성공')} HTTP ${r.status} · ${r.ms}ms · Content-Type ${esc(r.ctype)}</p>
+      <p><b>${esc(runLine(model, th, r, d))}</b></p>
+      <table><tr><th>본문</th><td>${esc(d.text)}</td></tr><tr><th>finishReason</th><td>${esc(d.finishReason)}</td></tr>
+      <tr><th>modelVersion</th><td>${esc(d.modelVersion)}</td></tr><tr><th>usageMetadata</th><td><code>${esc(JSON.stringify(d.usage))}</code></td></tr>
+      <tr><th>최상위 키 / candidates[0] 키</th><td>${esc(d.topKeys.join(', '))} / ${esc(d.candKeys.join(', '))}</td></tr></table>`;
+    addReport(`② ${runLine(model, th, r, d)}`);
+    addReport(`   CORS 통과 HTTP ${r.status} ${r.ms}ms, 최상위 키 [${d.topKeys}], candidates[0] 키 [${d.candKeys}], finishReason=${d.finishReason}, usage=${JSON.stringify(d.usage)}`);
+  } else if (r.kind === 'http') {
+    const e = errShape(r.json);
+    const cls = errClass(r.status, r.json);
+    s.innerHTML += `<p>${tag('bad', cls)} HTTP ${r.status} · ${r.ms}ms (응답을 읽었으므로 CORS는 통과)</p><pre>${esc(JSON.stringify(e ?? r.text, null, 2))}</pre>`;
+    addReport(`② 짧은 호출(${model}, ${th.label}): ${cls} HTTP ${r.status} (CORS 통과), error=${JSON.stringify(e)}`);
+  } else {
+    s.innerHTML += `<p>${tag('bad', r.kind === 'timeout' ? '시간 초과' : 'CORS 차단 또는 네트워크 오류')} ${r.ms}ms</p><pre>${esc(r.error)}</pre>
+      <p class="muted">개발자 도구 콘솔에 "blocked by CORS policy"가 있으면 CORS 차단이다.</p>`;
+    addReport(`② 짧은 호출(${model}, ${th.label}): ${r.kind} ${r.error}`);
+  }
+};
+
+// ③ JSON 출력 — responseMimeType + responseSchema, PRD 11.2 예시 입력 1회
+$('runJson').onclick = async () => {
+  if (!needKey()) return;
+  const model = pickModel(); if (!model) return;
+  const withMinMax = $('minmax').checked;
+  const th = thinkingConfig();
+  const s = section(`③ JSON 출력 (${model}, ${th.label}, minItems·maxItems ${withMinMax ? '포함' : '없음'})`);
+  const body = {
+    systemInstruction: { parts: [{ text: SYSTEM_PROMPT }] },
+    contents: [{ role: 'user', parts: [{ text: JSON.stringify(EXAMPLE_INPUT) }] }],
+    generationConfig: { responseMimeType: 'application/json', responseSchema: outputSchema(withMinMax), ...th.cfg },
+  };
+  const r = await call(`${model}:generateContent`, { method: 'POST', body });
+  if (r.kind !== 'ok') {
+    const e = errShape(r.json);
+    s.innerHTML += `<p>${tag('bad', r.kind === 'http' ? errClass(r.status, r.json) : r.kind)} HTTP ${esc(r.status ?? '-')} · ${r.ms}ms</p><pre>${esc(r.error ?? JSON.stringify(e ?? r.text, null, 2))}</pre>`;
+    addReport(`③ JSON 출력(${model}, ${th.label}, minmax=${withMinMax}): 실패 kind=${r.kind} status=${r.status ?? '-'} error=${JSON.stringify(e) ?? r.error}`);
+    return;
+  }
+  const d = digest(r.json);
+  lastJsonRaw = r.text;
+  $('copyRaw').disabled = false;
+  let parsed = null, parseErr = null;
+  try { parsed = JSON.parse(d.text); } catch (e) { parseErr = e.message; }
+  const shapeOk = parsed && typeof parsed.summary === 'string' && typeof parsed.measured_vs_estimated === 'string'
+    && Array.isArray(parsed.things_to_check) && parsed.things_to_check.length >= 1 && parsed.things_to_check.length <= 3
+    && parsed.things_to_check.every((x) => typeof x === 'string');
+  // 참고용: 출력 속 숫자 목록(검증 규칙은 2단계 core에서 — 여기서는 눈으로 보기만)
+  const nums = parsed ? (JSON.stringify(parsed).match(/\d+(?:\.\d+)?/g) ?? []) : [];
+  s.innerHTML += `<p>${tag(parsed ? 'ok' : 'bad', parsed ? 'JSON.parse 성공' : 'JSON.parse 실패')} ${tag(shapeOk ? 'ok' : 'mid', shapeOk ? '형식 맞음' : '형식 다름')} HTTP ${r.status} · <b>${r.ms}ms</b></p>
+    <p><b>${esc(runLine(model, th, r, d))}</b></p>
+    <table><tr><th>finishReason</th><td>${esc(d.finishReason)}</td></tr><tr><th>modelVersion</th><td>${esc(d.modelVersion)}</td></tr>
+    <tr><th>usageMetadata</th><td><code>${esc(JSON.stringify(d.usage))}</code></td></tr>
+    <tr><th>출력 속 숫자(참고)</th><td>${esc(nums.join(', ') || '없음')}</td></tr></table>
+    ${parseErr ? `<p>${esc(parseErr)}</p>` : ''}
+    <pre>${esc(parsed ? JSON.stringify(parsed, null, 2) : d.text)}</pre>`;
+  addReport(`③ ${runLine(model, th, r, d)}`);
+  addReport(`   minmax=${withMinMax}, HTTP ${r.status} ${r.ms}ms, parse=${parsed ? 'ok' : `실패(${parseErr})`}, 형식=${shapeOk ? '맞음' : '다름'}, things_to_check ${parsed?.things_to_check?.length ?? '-'}개, finishReason=${d.finishReason}, usage=${JSON.stringify(d.usage)}, 출력 숫자=[${nums.join(', ')}]`);
+  addReport(`   출력: ${JSON.stringify(parsed ?? d.text)}`);
+};
+
+// ④ 틀린 키 — 오류 본문 모양
+$('runBadKey').onclick = async () => {
+  const s = section('④ 틀린 키 GET /v1beta/models');
+  const r = await call('models?pageSize=1', { key: BAD_KEY });
+  const e = errShape(r.json);
+  s.innerHTML += `<p>${tag(r.kind === 'http' ? 'mid' : 'bad', r.kind)} HTTP ${esc(r.status ?? '-')} · ${r.ms}ms · Content-Type ${esc(r.ctype ?? '-')}</p>
+    <pre>${esc(r.error ?? JSON.stringify(r.json ?? r.text, null, 2))}</pre>`;
+  addReport(`④ 틀린 키: ${r.kind === 'http' ? errClass(r.status, r.json) : r.kind} kind=${r.kind} HTTP ${r.status ?? '-'}, error=${JSON.stringify(e) ?? r.error}`);
+};
+
+$('copyRaw').onclick = async () => {
+  if (!lastJsonRaw) return;
+  try { await navigator.clipboard.writeText(mask(lastJsonRaw)); $('status').textContent = '③ 원문 응답을 복사했어요(키 없음).'; }
+  catch { $('status').textContent = '복사 실패'; }
+};
+$('clear').onclick = () => { $('key').value = ''; $('status').textContent = '키를 지웠어요.'; };
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.writeText($('report').textContent); $('status').textContent = '요약을 복사했어요(키 없음).'; }
+  catch { $('status').textContent = '복사 실패 — 요약 칸을 직접 선택해 복사하세요.'; }
+};
+</script>
+</body>
+</html>

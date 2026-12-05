@@ -1,18 +1,20 @@
 // js/util/http.js — 모든 네트워크 요청의 단일 통로 (PRD 12.3, 13장 오류 처리)
 // - getJSON: 같은 출처의 JSON 파일(설정·저장 데이터)
+// - getText: 같은 출처의 글 파일(시스템 프롬프트 등)
+// - postJSON: JSON 본문 POST(Gemini, F-15). 키는 헤더로만 받고 오류 문구에 넣지 않는다
 // - data.go.kr: 키 형식 처리·요청·응답 해석(XML 오류 본문, resultCode, 받은 행 0)을 이곳에 모은다(F-LIVE)
 // 시간 초과 8초, 재시도는 하지 않는다(사람이 다시 누르면 된다 — F-LIVE 카드). 키는 URL 밖 어디에도(오류 문구·콘솔) 남기지 않는다.
 
 const DEFAULT_TIMEOUT_MS = 8000; // PRD 13장 응답 속도 "캐시 없음 8초 이내"
 
-// JSON 읽기 — 시간 초과·HTTP 오류·JSON 오류는 모두 Error로 던진다(호출부가 대체 동작을 정한다)
-export async function getJSON(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+// 같은 출처 파일 읽기 — 시간 초과·HTTP 오류·JSON 오류는 모두 Error로 던진다(호출부가 대체 동작을 정한다)
+async function getLocal(url, timeoutMs, read) {
   const ctrl = new AbortController();
   const timer = setTimeout(() => ctrl.abort(), timeoutMs);
   try {
     const res = await fetch(url, { signal: ctrl.signal });
     if (!res.ok) throw new Error(`HTTP ${res.status}: ${url}`);
-    return await res.json();
+    return await read(res);
   } catch (e) {
     if (e.name === 'AbortError') throw new Error(`시간 초과(${timeoutMs}ms): ${url}`);
     throw e;
@@ -21,16 +23,28 @@ export async function getJSON(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
   }
 }
 
+// JSON 읽기
+export function getJSON(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  return getLocal(url, timeoutMs, (res) => res.json());
+}
+
+// 글 읽기 (data/prompt_explain.v1.txt 등)
+export function getText(url, { timeoutMs = DEFAULT_TIMEOUT_MS } = {}) {
+  return getLocal(url, timeoutMs, (res) => res.text());
+}
+
 // ---------- data.go.kr ----------
 
 // 구분된 오류. kind: noKey | config | timeout | network | http | xml | resultCode | empty | parse
+// (F-15) reason = 오류 본문의 세부 사유(Gemini error.details[].reason, 예: API_KEY_INVALID) — 없으면 null
 export class ApiError extends Error {
-  constructor(kind, message, { code = null, status = null } = {}) {
+  constructor(kind, message, { code = null, status = null, reason = null } = {}) {
     super(message);
     this.name = 'ApiError';
     this.kind = kind;
     this.code = code;
     this.status = status;
+    this.reason = reason;
   }
 }
 
@@ -184,4 +198,40 @@ export async function getDataGoKr(path, params, opts = {}) {
   const cfg = await loadDataGoKrConfig();
   if (!cfg) throw new ApiError('noKey', `${opts.label ?? 'API'}: 실시간 키 없음`);
   return requestDataGoKr({ ...opts, path, params, key: cfg.key, baseUrl: cfg.baseUrl });
+}
+
+// ---------- JSON POST (F-15 Gemini, PRD 11.5) ----------
+
+// JSON 본문 POST 1회. 재시도는 하지 않는다(호출부가 정한다 — PRD 11.5의 1회 재시도는 api/gemini.js).
+// 오류: 시간 초과 → timeout, 연결 실패(CORS 포함) → network, HTTP 오류 → http(status, code = error.status, reason = error.details[].reason),
+// 성공인데 JSON이 아니면 parse. 오류 문구에는 상태 코드·label만 넣는다(헤더·키·본문은 넣지 않음)
+export async function postJSON(url, body, { headers = {}, timeoutMs = DEFAULT_TIMEOUT_MS, label = 'API' } = {}) {
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), timeoutMs);
+  let res;
+  let text;
+  try {
+    res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...headers },
+      body: JSON.stringify(body),
+      signal: ctrl.signal,
+    });
+    text = await res.text();
+  } catch (e) {
+    if (e?.name === 'AbortError') throw new ApiError('timeout', `${label}: 시간 초과(${timeoutMs / 1000}초)`);
+    throw new ApiError('network', `${label}: 연결하지 못했어요(${e?.name ?? 'Error'})`);
+  } finally {
+    clearTimeout(timer);
+  }
+  let json = null;
+  try { json = JSON.parse(text); } catch { /* 아래에서 상태에 따라 처리 */ }
+  if (!res.ok) {
+    const err = json?.error ?? {};
+    const reason = (Array.isArray(err.details) ? err.details : []).map((d) => d?.reason).find((r) => typeof r === 'string') ?? null;
+    throw new ApiError('http', `${label}: HTTP ${res.status}${typeof err.status === 'string' ? ` ${err.status}` : ''}`,
+      { status: res.status, code: typeof err.status === 'string' ? err.status : null, reason });
+  }
+  if (json == null) throw new ApiError('parse', `${label}: 응답을 읽지 못했어요(JSON 아님)`, { status: res.status });
+  return json;
 }

@@ -1,7 +1,7 @@
 # API 확인 상태표
 
 > 에이전트는 이 표에서 **✅ 또는 📄** 인 파라미터·필드만 코드에 쓴다. ❓이면 코드를 쓰지 말고 TODO(V-xx)를 남긴다.
-> 갱신: api-verifier 에이전트 또는 사람. 근거는 PRD v0.6 10장 (2026-11-25 기준). 최근 갱신: 2026-12-03 9절 카카오 주소 검색 응답(F-01 1단계) / 2026-12-03 1·2·3·6.1절 브라우저 직접 호출 허용(F-LIVE 1단계, V-5) / 2026-12-01 5절 ASOS(V-20)·6.2 측정소별 실시간 3MONTH·6.3 확정 연도별 파일(F-28b Probe).
+> 갱신: api-verifier 에이전트 또는 사람. 근거는 PRD v0.6 10장 (2026-11-25 기준). 최근 갱신: 2026-12-05 10절 Gemini 응답·오류·무료 한도(F-15 1단계) / 2026-12-03 9절 카카오 주소 검색 응답(F-01 1단계) / 2026-12-03 1·2·3·6.1절 브라우저 직접 호출 허용(F-LIVE 1단계, V-5) / 2026-12-01 5절 ASOS(V-20)·6.2 측정소별 실시간 3MONTH·6.3 확정 연도별 파일(F-28b Probe).
 
 | 표기 | 뜻 |
 |---|---|
@@ -193,10 +193,26 @@
 
 ## 10. Gemini (Google AI Studio) — PRD 11장
 
+> 확인: 2026-12-05 사람 실행, `tools/gemini-probe.html`(F-15 1단계). fixture `tests/fixtures/gemini_explain.sample.json`(③ 생각 설정 없음, 12/5 13:25).
+> **사용 모델: `models/gemini-3.5-flash-lite`** (12/5 사람 결정 — 무료 RPD 500), 생각 설정 없음. 별칭 `gemini-flash-latest`는 쓰지 않는다(② 30초 시간 초과).
+> 오류 구분(12/5 사람 결정): 400 + `details[].reason` `API_KEY_INVALID` → 키 오류 / 그 밖의 400 → 요청 오류 / 429 → 한도 / 시간 초과·연결 오류 → 1회 재시도. 앱·평가 도구는 응답 `modelVersion`을 결과에 남긴다(화면·콘솔만, 저장 안 함).
+
 | 항목 | 상태 | 비고 |
 |---|---|---|
-| `generationConfig.responseMimeType: "application/json"` 지원 | ❓ | 쓸 모델에서 확인 |
-| 무료 한도 | ❓ | AI Studio에서 확인 후 날짜와 함께 기록 |
+| 모델 목록 `GET https://generativelanguage.googleapis.com/v1beta/models` | ✅ | 12/5, 330ms. `models[].name`(`models/…` 형태), `supportedGenerationMethods`, `inputTokenLimit`, `outputTokenLimit`, `nextPageToken` |
+| 호출 `POST …/v1beta/{models/모델}:generateContent` | ✅ | 12/5. 본문 `systemInstruction.parts[].text`, `contents[].role`·`parts[].text`, `generationConfig` |
+| 키 전달: 헤더 `x-goog-api-key` (URL에 넣지 않음) | ✅ | 12/5 |
+| 브라우저 직접 호출(CORS) | ✅ | 12/5 `gemini-3.5-flash` 200·1780ms, 헤더 키·`Content-Type: application/json`으로 통과 |
+| `generationConfig.responseMimeType: "application/json"` + `responseSchema` | ✅ | 12/5 ③ 200, 응답 본문이 그대로 `JSON.parse` 성공·PRD 11.4 형식 맞음. 스키마 `type` OBJECT·ARRAY·STRING, `required`, `propertyOrdering`, `things_to_check`의 `minItems:1`·`maxItems:3`(probe 기본값 — 체크를 끄지 않은 실행) |
+| 응답 본문 `candidates[0].content.parts[].text` (`thought: true`인 부분 제외) | ✅ | 12/5 fixture. 같은 part에 `thoughtSignature`(불투명 문자열)가 붙어 올 수 있음 — 쓰지 않음. 그 밖에 `candidates[0].index`, `usageMetadata.promptTokensDetails`·`serviceTier`, `responseId` |
+| `candidates[0].finishReason` | ✅ | 12/5 |
+| `usageMetadata.thoughtsTokenCount` | ✅ | 12/5: ② 124, ③ 1513 (생각 토큰 — 응답 시간에 큰 영향) |
+| `modelVersion` — **요청 모델과 다를 수 있음** | ✅ | 12/5 ③ **첫 실행**(fixture 아님): 요청 `gemini-3.5-flash-lite` → 응답 `gemini-3.6-flash`. fixture 실행(12/5 13:25)은 `gemini-3.5-flash-lite`로 같음. 앱·평가 도구는 결과에 `modelVersion`을 남긴다(화면·콘솔만, 저장 안 함) |
+| 응답 시간 | ✅ | 12/5 ③(PRD 11.2 예시 입력, 생각 설정 없음): 첫 실행 8691ms(생각 토큰 1513, modelVersion `gemini-3.6-flash`) → 생각 설정 비교 재실행에서 **2.6~2.9초·생각 토큰 0**. 앱 시간 초과는 PRD 11.5 10초 |
+| 틀린 키 오류 | ✅ | 12/5 ④: HTTP 400, `error.status` `INVALID_ARGUMENT`, `error.details[]`의 `ErrorInfo` `reason: "API_KEY_INVALID"`. **키 오류는 상태 코드가 아니라 `reason`으로 판별**(400은 요청 형식 오류와 같음) |
+| 429 한도 초과 | 📄 | 일부러 만들지 않음. Gemini API 문서의 오류 표: 429 `RESOURCE_EXHAUSTED` |
+| 생각 설정 `generationConfig.thinkingConfig` | ✅ | 12/5 ②③ 사람 재실행(`gemini-3.5-flash-lite`): 설정 없음 → 생각 토큰 0·③ 2.6초 / `thinkingBudget: 0` → **HTTP 400 거부** / `thinkingLevel: "low"` → 설정 없음과 차이 없음. **앱은 넣지 않는다**(12/5 사람 결정) |
+| 무료 한도 (AI Studio, 12/5) | ✅ | `gemini-3.5-flash-lite` RPM 15 · TPM 250K · RPD 500 / `gemini-3.8-flash` RPM 5 · TPM 250K · RPD 20 / `gemini-2.5-flash-lite` RPM 10 · TPM 250K · RPD 20 |
 
 ## 11. 브이월드 2D 데이터 API — 연속지적도 (조건부, PRD 10.2.8)
 

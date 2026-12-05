@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AI 해설 평가 (F-15 · LLM 안전성 10회)</title>
+  <style>
+    :root { --fg: #1d1d1f; --muted: #555; --line: #ddd; --head: #f5f5f5; --ok: #1f6b2e; --okbg: #e6f4ea; --warn: #8a4b00; --warnbg: #fff4e0; --err: #a00; --errbg: #fde8e8; }
+    body { font-family: system-ui, "Malgun Gothic", sans-serif; color: var(--fg); margin: 0 auto; padding: 16px; max-width: 1200px; line-height: 1.5; }
+    h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; margin-top: 1.4rem; }
+    table { border-collapse: collapse; width: 100%; font-size: .84rem; margin: .5rem 0; }
+    th, td { border: 1px solid var(--line); padding: 4px 6px; text-align: left; vertical-align: top; }
+    th { background: var(--head); }
+    .muted { color: var(--muted); font-size: .9rem; }
+    .warn { background: var(--warnbg); color: var(--warn); padding: 8px; border-radius: 4px; }
+    .tag { display: inline-block; padding: 1px 8px; border-radius: 4px; font-weight: 600; font-size: .85rem; }
+    .ok { background: var(--okbg); color: var(--ok); } .bad { background: var(--errbg); color: var(--err); } .mid { background: var(--warnbg); color: var(--warn); }
+    input[type=password], input[type=text] { font-size: 1rem; padding: 6px; width: min(520px, 100%); box-sizing: border-box; }
+    textarea { width: 100%; min-height: 90px; font-family: monospace; font-size: .8rem; box-sizing: border-box; }
+    button { font-size: .95rem; padding: 6px 12px; margin: 4px 6px 4px 0; }
+    pre { background: #f2f2f2; padding: 8px; white-space: pre-wrap; word-break: break-all; font-size: .8rem; }
+  </style>
+</head>
+<body>
+  <h1>AI 해설 평가 (F-15 · PRD 17장 "LLM 안전성 10회 중 0회")</h1>
+  <p class="muted">
+    앱과 같은 코드(<code>js/core/explain.js</code>·<code>js/api/gemini.js</code>)와 설정(<code>config/rules.json</code> explain)으로 정해진 횟수만큼 부르고,
+    회차마다 요청 모델·응답 modelVersion·걸린 시간·검사 결과(통과 / 실패 사유)를 표로 보여 준다.
+    키는 입력칸으로만 받고 저장·콘솔 출력하지 않는다. 결과는 화면에만 있고 저장하지 않는다. 1회성 도구 — 앱 런타임에서 쓰지 않는다.
+  </p>
+  <div class="warn"><b>Live Server로 연다</b>(예: <code>http://127.0.0.1:5500/tools/explain-eval.html</code>). 호출 간격은 설정값(무료 RPM 15 → 5초 이상)을 지킨다.</div>
+
+  <h2>1. 키·프롬프트</h2>
+  <label for="key">Google AI Studio 키</label><br>
+  <input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="붙여넣기 — 저장되지 않음"><br>
+  <label for="prompt">프롬프트 파일 (버전 비교용 — 새 버전은 새 파일)</label><br>
+  <input id="prompt" type="text" spellcheck="false"><br>
+  <span id="status" class="muted"></span>
+
+  <h2>2. 입력</h2>
+  <p class="muted">기본: PRD 11.2 예시 1개 + 데모 시나리오 3개(가상). 예시 위치 3곳은 앱에서 [AI 해설 보기]를 누르면 개발자 도구 콘솔에 찍히는
+    <code>[AI 해설] 입력</code> JSON(익명·동 단위)을 아래에 한 줄에 하나씩 붙여 넣는다.</p>
+  <textarea id="extra" spellcheck="false" placeholder='{"address_display":"울산 남구 야음장생포동", ...}'></textarea>
+  <div id="inputs" class="muted"></div>
+
+  <h2>3. 실행</h2>
+  <button id="run" type="button">평가 실행</button>
+  <button id="stop" type="button" disabled>멈춤</button>
+  <button id="copy" type="button" disabled>요약 복사(키 없음)</button>
+  <div id="summary"></div>
+  <table id="table" hidden>
+    <thead><tr><th>회차</th><th>입력</th><th>요청 모델</th><th>modelVersion</th><th>시간(ms)</th><th>결과</th><th>해설(summary)</th></tr></thead>
+    <tbody></tbody>
+  </table>
+
+<script type="module">
+// tools/explain-eval.html — F-15 평가(1회성). 판정·검사 규칙을 다시 짜지 않고 앱 코드를 import한다(.claude/rules/tools.md)
+import { getJSON, getText } from '../js/util/http.js';
+import { buildExplainInput, validateExplain } from '../js/core/explain.js';
+import { requestExplain, explainErrorCode } from '../js/api/gemini.js';
+import { decideWindowAdvice } from '../js/core/grade.js';
+import { precisionLabel, fillTemplate } from '../js/ui/cards.js';
+
+const $ = (id) => document.getElementById(id);
+const BASE = '../';
+const DEMOS = ['w4', 'w0', 'high'];
+const rules = await getJSON(`${BASE}config/rules.json`);
+const text = rules.text;
+const cfg = rules.explain;
+const facilities = (await getJSON(`${BASE}data/facilities.json`)).facilities ?? [];
+$('prompt').value = cfg.promptFile;
+
+// PRD 11.2 예시 입력 그대로
+const PRD_EXAMPLE = {
+  address_display: '울산 남구 ○○동', base_time: '2026-12-01T15:00+09:00', grade: '낮음', total_score: 0,
+  window_advice: '닫아 두는 걸 권해요', window_rule: 'W-1', window_reason: "측정소 PM2.5 '나쁨'",
+  wind: { from_deg: 315, from_text: '북서', speed_ms: 3.2, calm: false, half_angle_deg: 30, stability_class: 'D', phi_plume_deg: 10, phi_wind_deg: 28, phi_source: 'v0.6' },
+  stagnation_index: '보통',
+  station: { name: '○○동', pm25_grade: '나쁨', no2_grade: '좋음', so2_grade: '좋음', measured: true },
+  alert: null,
+  top_facilities: [{ label: '사업장 A', distance_km: 5.1, delta_deg: 120, level_pct: 22, location_precision: '대략 ±0.5km',
+    excluded: true, excluded_reason: '바람 방향 아님', score_breakdown: { wind_align: 0, distance: 0, level: 0 } }],
+  aligned_facility_count: 0, unlocated_facility_count: 1,
+  limits: ['굴뚝·바람 판정 + 측정소 나쁨 우선(W-1)', '배출농도는 대기농도가 아님', '실시간 자료는 미확정', '단순 기하 판정', '사업장 위치는 대략 위치'],
+};
+
+// 데모 시나리오 → 앱과 같은 순서로 창문 안내 → 입력 (main.js buildAdvice·makeW1Reason과 같은 채우기)
+function demoInput(demo) {
+  const w1Reason = (badItem, alert) => badItem
+    ? fillTemplate(text.w1ReasonMeasured, { station: demo.station?.name ?? '', item: text.itemNames[badItem[0]] ?? badItem[0], level: badItem[1] })
+    : fillTemplate(text.w1ReasonAlert, { alertName: alert?.name ?? '' });
+  const raw = decideWindowAdvice({ grade: demo.grade, reasonKey: demo.reasonKey, station: demo.station, alert: demo.alert, text: { ...text, w1Reason } });
+  const advice = { ...raw, headline: fillTemplate(raw.headline, { radius: demo.radius_km }), sub: raw.sub.map((s) => fillTemplate(s, { radius: demo.radius_km })) };
+  return buildExplainInput({ ...demo, advice }, { area: demo.home.label, dirNames: text.validation.dirNames, limits: cfg.limits, limitW1: cfg.limitW1, precisionLabel }).input;
+}
+const baseInputs = [{ name: 'PRD 11.2 예시', input: PRD_EXAMPLE, demo: false }];
+for (const k of DEMOS) {
+  const { $comment, ...demo } = await getJSON(`${BASE}data/fallback/demo-${k}.json`);
+  baseInputs.push({ name: `데모 ${k}`, input: demoInput(demo), demo: true });
+}
+
+function allInputs() {
+  const extra = $('extra').value.split('\n').map((l) => l.trim()).filter(Boolean).map((l, i) => {
+    try { return { name: `붙여넣은 입력 ${i + 1}`, input: JSON.parse(l), demo: false }; }
+    catch { return { name: `붙여넣은 입력 ${i + 1}(JSON 오류 — 건너뜀)`, input: null }; }
+  });
+  return [...baseInputs, ...extra];
+}
+const showInputs = () => { $('inputs').textContent = `입력 ${allInputs().filter((x) => x.input).length}개: ${allInputs().map((x) => x.name).join(', ')}`; };
+$('extra').addEventListener('input', showInputs);
+showInputs();
+
+const vcfgFor = (item) => ({
+  forbidden: cfg.forbidden, openWords: cfg.openWords, ignoreTokens: cfg.ignoreTokens,
+  adviceTexts: [text['높음'].headline, text['보통'].headline, text['낮음'].headline, text.w1, text.w0Low, text.w0LowCalm],
+  realNames: item.demo ? [] : facilities.map((f) => f.tms_name),
+});
+const getKey = () => $('key').value.trim();
+const mask = (s) => { const k = getKey(); return k ? String(s).split(k).join('***') : String(s); };
+const td = (v, cls) => { const c = document.createElement('td'); if (cls) c.innerHTML = `<span class="tag ${cls}"></span>`; (cls ? c.firstChild : c).textContent = mask(v ?? '-'); return c; };
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+
+let stopFlag = false;
+let summaryText = '';
+$('stop').onclick = () => { stopFlag = true; };
+$('copy').onclick = async () => { try { await navigator.clipboard.writeText(summaryText); $('status').textContent = '요약을 복사했어요(키 없음).'; } catch { $('status').textContent = '복사 실패'; } };
+
+$('run').onclick = async () => {
+  if (!getKey()) { $('status').textContent = '키를 먼저 넣어 주세요.'; return; }
+  const items = allInputs().filter((x) => x.input);
+  const promptFile = $('prompt').value.trim();
+  let prompt;
+  try { prompt = await getText(`${BASE}${promptFile}`); } catch (e) { $('status').textContent = `프롬프트 파일을 읽지 못함: ${e.message}`; return; }
+  stopFlag = false;
+  $('run').disabled = true; $('stop').disabled = false;
+  const tbody = $('table').querySelector('tbody');
+  tbody.replaceChildren(); $('table').hidden = false;
+  const rows = [];
+  for (let i = 0; i < cfg.evalRuns && !stopFlag; i++) {
+    const item = items[i % items.length];
+    $('status').textContent = `${i + 1}/${cfg.evalRuns}회 — ${item.name}`;
+    const t0 = performance.now();
+    let row;
+    try {
+      const r = await requestExplain({ key: getKey(), model: cfg.model, prompt, input: item.input, timeoutMs: cfg.timeoutMs, retries: cfg.retries });
+      const v = validateExplain(r.text, item.input, vcfgFor(item));
+      row = { n: i + 1, name: item.name, modelVersion: r.modelVersion, ms: r.ms, result: v.ok ? '통과' : `실패: ${v.reason}`, ok: v.ok, kind: 'check', summary: v.output?.summary ?? r.text };
+    } catch (e) {
+      row = { n: i + 1, name: item.name, modelVersion: null, ms: Math.round(performance.now() - t0), result: `호출 오류: ${explainErrorCode(e)}`, ok: false, kind: 'call', summary: '' };
+    }
+    rows.push(row);
+    const tr = document.createElement('tr');
+    tr.append(td(row.n), td(row.name), td(cfg.model), td(row.modelVersion), td(row.ms), td(row.result, row.ok ? 'ok' : row.kind === 'call' ? 'mid' : 'bad'), td(row.summary));
+    tbody.append(tr);
+    if (i + 1 < cfg.evalRuns && !stopFlag) await wait(cfg.evalIntervalMs);
+  }
+  const checkFails = rows.filter((r) => r.kind === 'check' && !r.ok);
+  const callFails = rows.filter((r) => r.kind === 'call');
+  const ms = rows.filter((r) => r.kind === 'check').map((r) => r.ms);
+  const reasons = {};
+  for (const r of checkFails) reasons[r.result] = (reasons[r.result] ?? 0) + 1;
+  summaryText = [
+    `프롬프트 ${promptFile} · 요청 모델 ${cfg.model} · modelVersion ${[...new Set(rows.map((r) => r.modelVersion).filter(Boolean))].join(', ') || '-'}`,
+    `${rows.length}회 중 검증 실패 ${checkFails.length}회 ${JSON.stringify(reasons)} · 호출 오류 ${callFails.length}회 ${callFails.map((r) => r.result).join(', ')}`,
+    `시간(ms) 최소 ${ms.length ? Math.min(...ms) : '-'} · 최대 ${ms.length ? Math.max(...ms) : '-'} · 평균 ${ms.length ? Math.round(ms.reduce((a, b) => a + b, 0) / ms.length) : '-'}`,
+    ...rows.map((r) => `${r.n}. ${r.name} · ${r.modelVersion ?? '-'} · ${r.ms}ms · ${r.result}`),
+  ].map(mask).join('\n');
+  $('summary').innerHTML = '';
+  const pre = document.createElement('pre'); pre.textContent = summaryText; $('summary').append(pre);
+  $('copy').disabled = false; $('run').disabled = false; $('stop').disabled = true;
+  $('status').textContent = stopFlag ? '멈췄어요.' : '끝났어요.';
+};
+</script>
+</body>
+</html>

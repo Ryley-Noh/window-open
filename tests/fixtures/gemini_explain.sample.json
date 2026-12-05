@@ -1,0 +1,31 @@
+{
+  "candidates": [
+    {
+      "content": {
+        "parts": [
+          {
+            "text": "{\n  \"summary\": \"근처 측정소에서 실제로 측정된 공기 상태가 나쁨 수준이므로 창문을 닫아 두는 걸 권해요. 굴뚝과 바람 판정 결과는 이와 별개로 낮음이에요.\",\n  \"measured_vs_estimated\": \"측정소의 값은 실제 측정된 값이고, 주변 굴뚝에 대한 바람 판정은 바람 방향으로 추정한 것이에요.\",\n  \"things_to_check\": [\n    \"배출 농도는 굴뚝 출구의 배출 농도이며 주민이 마시는 공기의 농도가 아니에요.\",\n    \"사업장 위치는 대략적인 위치예요.\",\n    \"위치를 확인하지 못한 사업장이 1개 있어 판정에서 뺐어요.\"\n  ]\n}",
+            "thoughtSignature": "EqQBCqEBAVjVB3uTYyT0D//xEwzlQMhjSiXZbbIlnbgbKkMtuVY3CGnrLsfY7GbI1YxPj0fBVqizXXGwGV2deQ8aMxvm5atKyAo45mJa1Djf0wT6wzjJdu7hwPm0EpTUD0MUamZz4MT9bfvvjCNJW53nkcUiNtuOcIJS58QSOHwKqL1RxQvW+rstdrnOgyYLvccUeEZzXvDLVZzFP9Wht07B/ojmN7Y="
+          }
+        ],
+        "role": "model"
+      },
+      "finishReason": "STOP",
+      "index": 0
+    }
+  ],
+  "usageMetadata": {
+    "promptTokenCount": 1023,
+    "candidatesTokenCount": 171,
+    "totalTokenCount": 1194,
+    "promptTokensDetails": [
+      {
+        "modality": "TEXT",
+        "tokenCount": 1023
+      }
+    ],
+    "serviceTier": "standard"
+  },
+  "modelVersion": "gemini-3.5-flash-lite",
+  "responseId": "DJITa8zNGKPw2roPwamZiAE"
+}

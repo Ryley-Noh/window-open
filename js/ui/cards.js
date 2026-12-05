@@ -251,3 +251,31 @@ export function renderEvidence(root, vm, text) {
   root.append(el('p', { class: 'muted', text: '점수 내역 = 풍향 + 거리 + 배출 수준 · 거리·Δ는 점수가 가장 높게 나온 대표점 기준' }));
   if (vm.unlocated > 0) root.append(el('p', { class: 'muted', text: fillTemplate(text.unlocatedNote, { n: vm.unlocated }) }));
 }
+
+// ---------- AI 해설 카드 (F-15·F-16, PRD 11장) ----------
+// state: { status: 'idle', onRequest } | { status: 'loading' } | { status: 'done', result: { source: 'ai'|'template', reason, output } }
+// 해설 내용은 받은 그대로 textContent로만 넣는다. 등급·창문 안내는 위 카드가 정본이고 이 카드는 설명만 한다
+const EXPLAIN_NOTE = { quota: 'quota', noKey: 'no_key' }; // 사유 코드 → text.explain 문구 키(다른 사유는 콘솔에만)
+
+export function renderExplainCard(root, state, text) {
+  const t = text.explain ?? {};
+  root.className = 'card explain-card';
+  root.setAttribute('aria-live', 'polite');
+  root.replaceChildren();
+  if (state.status === 'idle' || state.status === 'loading') {
+    const btn = el('button', { type: 'button', class: 'explain-btn', disabled: state.status === 'loading', text: t.button });
+    if (state.onRequest) btn.addEventListener('click', () => { btn.disabled = true; state.onRequest(); });
+    root.append(btn);
+    if (state.status === 'loading') root.append(el('p', { class: 'muted', text: t.loading }));
+    return;
+  }
+  const { source, reason, output } = state.result;
+  const ai = source === 'ai';
+  root.append(el('div', { class: 'badges' }, el('span', { class: ai ? 'badge badge-ai' : 'badge badge-muted', text: ai ? t.source_ai : t.source_template })));
+  const noteKey = ai ? null : EXPLAIN_NOTE[reason];
+  if (noteKey && t[noteKey]) root.append(el('p', { class: 'advice-note', text: t[noteKey] }));
+  root.append(el('p', { class: 'explain-summary', text: output.summary }));
+  if (output.measured_vs_estimated) root.append(el('p', { class: 'explain-measured', text: output.measured_vs_estimated }));
+  root.append(el('ul', { class: 'explain-checks' }, output.things_to_check.map((s) => el('li', { text: s }))));
+  root.append(el('p', { class: 'muted explain-disclaimer', text: t.disclaimer }));
+}

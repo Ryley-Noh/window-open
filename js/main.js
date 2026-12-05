@@ -9,7 +9,7 @@
 // F-27(PRD v0.8.4 10.2.8): 페이지가 열리면 대형 단지 3곳(data/complexes.json)의 연속지적도를 브이월드에서 받아(JSONP, js/api/vworld.js)
 //       메모리에서만 구역을 만든다(약관 제19조 ⑥ — 저장하지 않음). 오기 전·실패한 단지는 원으로 판정하고, 오면 다시 판정한다.
 // 판정·점수·φ는 js/core가 계산하고, 여기서는 표시용 반올림과 모양 맞추기만 한다.
-import { getJSON, loadDataGoKrConfig } from './util/http.js';
+import { getJSON, getText, loadDataGoKrConfig } from './util/http.js';
 import { judge, decideWindowAdvice } from './core/grade.js';
 import { attachSites, facilityRings } from './core/siteShapes.js';
 import { halfAngle } from './core/rules.js';
@@ -24,7 +24,9 @@ import { parseNcst, fetchNcst } from './api/kmaNcst.js';
 import { parseFcstSky, fetchFcstSky } from './api/kmaFcst.js';
 import { parseSidoRealtime, fetchSidoRealtime } from './api/airkorea.js';
 import { fetchTms } from './api/tms.js';
-import { fillTemplate, hourLabel, dayHourLabel, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge } from './ui/cards.js';
+import { fillTemplate, hourLabel, dayHourLabel, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard } from './ui/cards.js';
+import { buildExplainInput, resolveExplain } from './core/explain.js';
+import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
 import { renderMap } from './ui/map.js';
 import { buildSite, toZone } from './core/sites.js';
 import { fetchComplexParcels, loadVworldKey } from './api/vworld.js';
@@ -40,9 +42,10 @@ const DEMOS = {
 // 덕신리·언양읍 = 행정복지센터 좌표(사람 확인). 야음장생포동은 행정복지센터가 사업장 원 안이라(Q-14)
 // 동 안의 대안 좌표를 쓴다. F-01: 측정소·격자는 주소 검색과 같은 규칙으로 계산한다(직접 지정하지 않음)
 const EXAMPLES = {
-  yaeum:   { label: '울산 남구 야음장생포동', lat: 35.5285, lng: 129.3345 },
-  deoksin: { label: '울산 울주군 온산읍 덕신리', lat: 35.435116, lng: 129.313395 },
-  eonyang: { label: '울산 울주군 언양읍', lat: 35.565378, lng: 129.126114 },
+  // area = AI 해설 입력의 동 단위 주소(F-15, PRD 11.2) — 예시는 이름이 곧 동 단위
+  yaeum:   { label: '울산 남구 야음장생포동', area: '울산 남구 야음장생포동', lat: 35.5285, lng: 129.3345 },
+  deoksin: { label: '울산 울주군 온산읍 덕신리', area: '울산 울주군 온산읍 덕신리', lat: 35.435116, lng: 129.313395 },
+  eonyang: { label: '울산 울주군 언양읍', area: '울산 울주군 언양읍', lat: 35.565378, lng: 129.126114 },
 };
 
 const RADIUS_KM = 10; // PRD Q-9 결정 반경 10km (F-03 반경 선택 전까지 고정, index.html 표시와 같음)
@@ -82,9 +85,9 @@ function loadStations() {
 }
 
 // F-01 위치 → 판정에 쓸 장소: 집 좌표 + 기상청 격자 + 가까운 측정소(이름·측정망·거리·도로변 여부)
-function resolvePlace({ label, lat, lng }, stations) {
+function resolvePlace({ label, area = null, lat, lng }, stations) {
   const near = stations ? nearestStation({ lat, lng }, stations) : null;
-  return { label, lat, lng, grid: latLonToGrid(lat, lng), station: near?.name ?? null, near };
+  return { label, area, lat, lng, grid: latLonToGrid(lat, lng), station: near?.name ?? null, near };
 }
 
 // ---------- 저장된 실제 응답 읽기 (PRD 12.2 폴백, 13장 독립 실패) ----------
@@ -296,7 +299,7 @@ function buildRealView(ex, data, phiCfg) {
     times: { ...data.times, airkorea: spaceIso(station.time) ?? data.times.airkorea },
     tms_stored_at: data.tmsStoredAt ?? null, // F-LIVE: 굴뚝을 저장 자료로 대체했으면 그 시각(근거 표 위 안내, reviewer R5)
     loaded: { tms: snap.tms != null, ncst: snap.ncst != null, airkorea: snap.stations != null, fcst: snap.fcst?.sky != null },
-    home: { ...home, label: ex.label },
+    home: { ...home, label: ex.label, area: ex.area ?? null },
     radius_km: RADIUS_KM,
     station: { ...station, time: spaceIso(station.time), km: ex.near?.km ?? null, mang: ex.near?.mang ?? null, roadside: ex.near?.roadside ?? false },
     grid: data.source === 'snapshot' ? SNAPSHOT_GRID : ex.grid,
@@ -342,6 +345,7 @@ function buildRealView(ex, data, phiCfg) {
     // 지도에는 반경 안 전체(scored), 근거 표는 그중 앞 3곳(top) — judge() 정렬 그대로
     facilities: r.scored.map((s, i) => facilityView(s, i < r.top.length, srcByName.get(s.id), levelByName)),
     unlocated: r.unlocated,
+    aligned_count: r.alignedCount, // AI 해설 입력 aligned_facility_count(PRD 11.2) — judge() 값 그대로
   };
 }
 
@@ -419,7 +423,7 @@ function renderLiveBadge(root, plan, grid) {
 // 결과 영역 공통 — 지도·근거를 보이거나 숨긴다(바람이 없으면 판정 결과를 그리지 않음)
 // .col-map·.card는 CSS display가 있어 hidden 속성이 덮이므로 style.display로 숨긴다
 function showJudgeParts(show) {
-  for (const node of [$('evidence'), document.querySelector('.col-map')]) node.style.display = show ? '' : 'none';
+  for (const node of [$('evidence'), document.querySelector('.col-map'), $('explain-card')]) node.style.display = show ? '' : 'none';
 }
 
 // F-07 결정 B — 바람이 없으면 "바람 정보를 불러오지 못했어요"만. 창문 문구는 내지 않는다. 측정소 카드는 그대로
@@ -430,6 +434,8 @@ function renderWindError(vm, text) {
   h.className = 'advice-headline';
   h.textContent = '바람 정보를 불러오지 못했어요';
   card.replaceChildren(h);
+  explainGen++; // 진행 중인 해설 요청이 이 화면에 그려지지 않게(검토 S1). 해설 카드는 아래 showJudgeParts로 숨김
+  explainShown = null;
   renderStationCard($('station-card'), vm, text);
   appendStationPlace($('station-card'), vm, text);
   showJudgeParts(false);
@@ -489,6 +495,101 @@ function renderAll(vm, text, isCurrent) {
     $('evidence').prepend(p);
   }
   renderMap($('map'), $('map-legend'), vm, text, isCurrent);
+  // F-15 AI 해설 — 결과가 새로 그려지면 버튼 상태로 되돌린다(버튼을 눌렀을 때만 호출, 무료 한도)
+  resetExplainCard(vm, text);
+}
+
+// ---------- AI 해설 (F-15·F-16, PRD 11장) ----------
+// 같은 입력의 AI 해설은 이 Map(메모리)에서 다시 쓴다 — localStorage·파일에 저장하지 않는다. 새로고침하면 사라진다
+const explainCache = new Map();
+let explainAssetsPromise = null;
+// 해설 카드 세대 번호 — 결과를 새로 그릴 때마다(다른 위치·같은 위치 다시 판정·바람 오류 화면) 올린다.
+// 요청은 누른 때의 번호를 갖고, 번호가 바뀌었으면 카드에 아무것도 그리지 않는다(검토 S1: 늦게 온 해설이 다른 판정 화면을 덮지 않게)
+let explainGen = 0;
+
+let explainShown = null; // 지금 화면 결과의 { vm, text } — 전환을 시작할 때 버튼을 다시 그리는 데 쓴다
+
+function resetExplainCard(vm, text) {
+  const gen = ++explainGen;
+  explainShown = { vm, text };
+  renderExplainCard($('explain-card'), { status: 'idle', onRequest: () => runExplain(vm, text, gen) }, text);
+}
+
+// 다른 위치·시나리오를 고르기 시작하면 진행 중인 해설 요청을 무효로 한다(Codex 재검토 S1).
+// 화면에는 아직 앞 결과가 있으므로 그 결과의 버튼으로 되돌린다(새 결과가 실패해도 다시 누를 수 있게)
+function cancelExplain() {
+  if (explainShown) resetExplainCard(explainShown.vm, explainShown.text);
+  else explainGen++;
+}
+
+// 시스템 프롬프트(정본 data/prompt_explain.v1.txt)·템플릿 — 파일 이름은 config/rules.json explain
+function loadExplainAssets(cfg) {
+  explainAssetsPromise ??= Promise.all([getText(cfg.promptFile), getJSON(cfg.templatesFile)])
+    .then(([prompt, templates]) => ({ prompt, templates }));
+  explainAssetsPromise.catch(() => { explainAssetsPromise = null; });
+  return explainAssetsPromise;
+}
+
+// 버튼 → 입력 만들기 → (메모리에 있으면 그대로) → Gemini → 검사 → AI 해설(실명) / 기본 해설
+// 판정·창문 안내는 vm 그대로다. LLM 출력은 검사를 통과해야만 쓰고, 실명은 그 뒤에 코드가 되돌린다
+// 실패·예외면 버튼으로 되돌려 다시 누를 수 있게 한다(검토 S1)
+async function runExplain(vm, text, gen) {
+  const card = $('explain-card');
+  const live = () => gen === explainGen;
+  const backToButton = () => {
+    if (live()) renderExplainCard(card, { status: 'idle', onRequest: () => runExplain(vm, text, gen) }, text);
+  };
+  renderExplainCard(card, { status: 'loading' }, text);
+  try {
+    const [rulesRes, keyRes, snapRes] = await Promise.allSettled([
+      loadRules(), loadGeminiKey(), vm.source === 'fallback' ? Promise.resolve(null) : loadSnapshot(),
+    ]);
+    if (!live()) return;
+    if (rulesRes.status !== 'fulfilled') throw rulesRes.reason;
+    const cfg = rulesRes.value.explain;
+    const assets = await loadExplainAssets(cfg);
+    if (!live()) return;
+    // 가상 시나리오(fallback)는 실명이 없다. 실제 자료면 facilities.json의 모든 이름이 출력에 나오면 안 된다(PRD 11.4 안전망)
+    // 저장 자료를 못 읽어도 nameMap의 실명은 resolveExplain이 함께 검사한다(검토 S6)
+    const realNames = snapRes.status === 'fulfilled' && snapRes.value ? snapRes.value.facilities.map((f) => f.tms_name) : [];
+    const area = vm.home?.area ?? (vm.source === 'fallback' ? vm.home?.label : null) ?? null;
+    const { input, nameMap } = buildExplainInput(vm, {
+      area, dirNames: text.validation?.dirNames, limits: cfg.limits, limitW1: cfg.limitW1, precisionLabel,
+    });
+    console.info('[AI 해설] 입력(익명 — tools/explain-eval.html에 붙여 넣을 수 있음):', JSON.stringify(input));
+    const vcfg = {
+      forbidden: cfg.forbidden, openWords: cfg.openWords, ignoreTokens: cfg.ignoreTokens, realNames,
+      adviceTexts: [text['높음'].headline, text['보통'].headline, text['낮음'].headline, text.w1, text.w0Low, text.w0LowCalm],
+      templates: assets.templates, itemNames: text.itemNames,
+    };
+    const cacheKey = JSON.stringify([input, nameMap]);
+    let result = explainCache.get(cacheKey);
+    if (!result) {
+      const key = keyRes.status === 'fulfilled' ? keyRes.value : null;
+      let raw = null;
+      let error = null;
+      let meta = {};
+      if (!key) error = 'noKey';
+      else {
+        try {
+          const r = await requestExplain({ key, model: cfg.model, prompt: assets.prompt, input, timeoutMs: cfg.timeoutMs, retries: cfg.retries });
+          raw = r.text;
+          meta = { modelVersion: r.modelVersion, ms: r.ms, attempts: r.attempts };
+        } catch (e) {
+          error = explainErrorCode(e);
+        }
+      }
+      result = { ...resolveExplain({ raw, error, input, nameMap, cfg: vcfg }), ...meta };
+      if (result.source === 'ai') explainCache.set(cacheKey, result); // 실패는 다시 누르면 다시 시도
+      // 사유 코드·모델은 콘솔에만(화면 문구 아님, 저장 안 함)
+      console.info('[AI 해설]', { source: result.source, reason: result.reason, model: cfg.model, modelVersion: result.modelVersion ?? null, ms: result.ms ?? null });
+    }
+    if (!live()) return;
+    renderExplainCard(card, { status: 'done', result }, text);
+  } catch (e) {
+    console.error('AI 해설을 만들지 못함:', e?.message ?? e);
+    backToButton();
+  }
 }
 
 function pressed(button) {
@@ -500,6 +601,7 @@ function pressed(button) {
 async function showPlace(place, button) {
   const seq = ++requestSeq;
   const isCurrent = () => seq === requestSeq;
+  cancelExplain();
   setStatus('데이터를 불러오는 중이에요…');
   pressed(button);
   const [rulesRes, snapRes, cfgRes, stationsRes] = await Promise.allSettled([loadRules(), loadSnapshot(), loadDataGoKrConfig(), loadStations()]);
@@ -558,6 +660,7 @@ function paintPlace(vm, text, isCurrent) {
 async function showDemo(key, button) {
   const seq = ++requestSeq; // 시나리오가 뜨면 lastPlace의 seq가 달라져 구역 다시 판정이 건너뛴다
   const isCurrent = () => seq === requestSeq;
+  cancelExplain();
   setStatus('시나리오 데이터를 불러오는 중이에요…');
   pressed(button);
   const [rulesRes, demoRes] = await Promise.allSettled([loadRules(), getJSON(DEMOS[key])]);
@@ -711,6 +814,7 @@ async function pickCandidate(c) {
     const seq = ++requestSeq;
     const sSeq = searchSeq;
     pressed(null);
+    cancelExplain();
     $('result').hidden = true;
     setStatus('');
     const msg = await addrText('addressUlsanOnly');
@@ -718,7 +822,9 @@ async function pickCandidate(c) {
     return;
   }
   showAddrMsg('');
-  showPlace({ label: c.label, lat: c.lat, lng: c.lng }, null);
+  // AI 해설 입력에는 동 단위만(PRD 11.2) — 도로명·건물번호가 든 label은 화면에만
+  const area = [c.region1, c.region2, c.region3].filter(Boolean).join(' ') || null;
+  showPlace({ label: c.label, area, lat: c.lat, lng: c.lng }, null);
 }
 
 function renderCandidates(candidates) {
