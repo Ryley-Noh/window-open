@@ -31,7 +31,7 @@
 // 측정소 가산은 전/후가 같으므로 넣지 않는다(station null). 출력은 면적·거리·꼭짓점 수·등급 같은 집계 숫자뿐이다.
 import { getJSON } from '../js/util/http.js';
 import { judge } from '../js/core/grade.js';
-import { halfAngle } from '../js/core/rules.js';
+import { halfAngle, SCORE_DEFAULTS } from '../js/core/rules.js';
 import { pgClass } from '../js/core/stability.js';
 import { solarElevation } from '../js/core/solar.js';
 import { parseTms } from '../js/core/tmsParse.js';
@@ -132,7 +132,7 @@ async function run() {
   const judgeAt = (facilities, home, vec, wsd) => {
     const r = judge({ facilities, home, wind: { vec, wsd }, phi: phiAt(home, wsd), stagnation: null, station: null, radiusKm: RADIUS_KM });
     const top = [...r.scored].sort((a, b) => b.total - a.total)[0];
-    return { grade: r.grade, total: r.total, top: top ? `${top.name} ${top.total}` : '—' };
+    return { grade: r.grade, total: r.total, top: top ? `${top.name} ${top.total}` : '—', scored: r.scored };
   };
 
   out('');
@@ -154,6 +154,34 @@ async function run() {
   const newBands = () => ({ '≤1km': 0, '1~2km': 0, '2~3km': 0, '>3km': 0 });
   const dist = { zone: { max: 0, bands: newBands() }, circle: { max: 0, bands: newBands() }, nearer: { max: 0, bands: newBands() } };
   let tested = 0, changed = 0;
+  // 바뀐 사유(12/5 사람 요청, 5차 R4-2): 등급은 T = max(S) + 지역 가산(전/후 같음)이라, 등급이 바뀌면 max(S)가 바뀐 것이다.
+  // 점수가 더 높은 쪽의 최고점 사업장(점수가 전/후 다른 단지 member) 하나만 보고 사유를 고른다 — 다른 사업장의 변화는 섞지 않는다
+  const CAUSES = ['거리 구간만', '각도만', '둘 다', '도형 안 들고남', '반경 10km 들고남', '그 외'];
+  const newCauses = () => Object.fromEntries(CAUSES.map((k) => [k, 0]));
+  const causeRows = { all: newCauses(), zoneFar: newCauses(), circleFar: newCauses(), nearerFar: newCauses() };
+  // 거리 점수 → 구간 이름. 경계는 rules.js SCORE_DEFAULTS.distKm(앱과 같은 값)에서 만들고, 빈 구간(경계가 같으면)은 없다
+  const [dNear, dMid, dFar] = SCORE_DEFAULTS.distKm;
+  const DIST_RANGE = { 3: `${dNear}km 이하`, 2: `${dNear}~${dMid}km`, 1: `${dMid}~${dFar}km`, 0: `${dFar}km 초과` };
+  const distPairs = {}; // 최고점 사업장의 거리 구간 전↔후
+  const causeOf = (bRes, aRes) => {
+    const maxOf = (r) => r.scored.reduce((m, x) => Math.max(m, x.total), 0);
+    const [hi, lo] = maxOf(bRes) >= maxOf(aRes) ? [bRes, aRes] : [aRes, bRes];
+    const hiMax = maxOf(hi);
+    const loMap = new Map(lo.scored.map((x) => [x.id, x]));
+    const f = hi.scored.find((x) => x.total === hiMax && memberNames.has(x.id) && loMap.get(x.id)?.total !== x.total);
+    if (!f) return '그 외';
+    const g = loMap.get(f.id);
+    if (!g) return '반경 10km 들고남';
+    if (f.inside !== g.inside) return '도형 안 들고남';
+    const angle = f.excluded !== g.excluded || f.align !== g.align;
+    const distChanged = !f.excluded && !g.excluded && f.dist !== g.dist;
+    if (distChanged) {
+      const [b, a] = hi === bRes ? [f.dist, g.dist] : [g.dist, f.dist];
+      const k = `${DIST_RANGE[b]} → ${DIST_RANGE[a]}`;
+      distPairs[k] = (distPairs[k] ?? 0) + 1;
+    }
+    return distChanged && angle ? '둘 다' : distChanged ? '거리 구간만' : angle ? '각도만' : '그 외';
+  };
   const n = Math.round(GRID_PAD_KM / GRID_STEP_KM);
   for (const z of zones) {
     const c = def.complexes.find((x) => x.site_id === z.site_id).center;
@@ -166,8 +194,14 @@ async function run() {
         const km = { zone: zoneKm, circle: circleKm, nearer: Math.min(zoneKm, circleKm) };
         for (const v of DIRS) {
           tested++;
-          if (judgeAt(before, home, v, ncst.wsd).grade === judgeAt(after, home, v, ncst.wsd).grade) continue;
+          const bRes = judgeAt(before, home, v, ncst.wsd), aRes = judgeAt(after, home, v, ncst.wsd);
+          if (bRes.grade === aRes.grade) continue;
           changed++;
+          const cause = causeOf(bRes, aRes);
+          causeRows.all[cause]++;
+          if (km.zone > 3) causeRows.zoneFar[cause]++;
+          if (km.circle > 3) causeRows.circleFar[cause]++;
+          if (km.nearer > 3) causeRows.nearerFar[cause]++;
           for (const k of Object.keys(dist)) { dist[k].max = Math.max(dist[k].max, km[k]); dist[k].bands[band(km[k])]++; }
         }
       }
@@ -181,6 +215,17 @@ async function run() {
   out('|---|---|---|---|---|---|');
   const NAMES = { zone: '새 구역 경계까지', circle: '지금 원(r 1km) 경계까지', nearer: '둘 중 가까운 쪽' };
   for (const [k, d] of Object.entries(dist)) out(`| ${NAMES[k]} | ${fmt(d.max)} | ${Object.values(d.bands).join(' | ')} |`);
+
+  out('');
+  out('## 격자 훑기 — 바뀐 사유 (점수가 높은 쪽 최고점 사업장 1곳의 전/후: 거리 구간 = dist 점수, 각도 = 관문 일치·인접·제외, 도형 안 = 집이 구역·원 안으로 들고남)');
+  out(`| 범위 | 바뀐 수 | ${CAUSES.join(' | ')} |`);
+  out(`|---|---|${CAUSES.map(() => '---').join('|')}|`);
+  const ROW_NAMES = { all: '전체', zoneFar: '새 구역 경계 3km 밖', circleFar: '원 경계 3km 밖', nearerFar: '가까운 쪽 3km 밖' };
+  for (const [k, row] of Object.entries(causeRows)) {
+    const total = Object.values(row).reduce((a, b) => a + b, 0);
+    out(`| ${ROW_NAMES[k]} | ${total} | ${CAUSES.map((c) => row[c]).join(' | ')} |`);
+  }
+  out(`거리 구간 전 → 후(최고점 사업장, 경계 ${[...new Set(SCORE_DEFAULTS.distKm)].join('·')}km): ${Object.entries(distPairs).map(([k, v]) => `${k} ${v}`).join(' · ') || '없음'}`);
   finish();
 }
 

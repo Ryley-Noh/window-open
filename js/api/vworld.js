@@ -101,7 +101,9 @@ async function fetchComplex(complex, { key, domain, params, run, count, stop, re
     throw e;
   });
   const tiles = await Promise.allSettled(boxes.map(tile));
-  if (mine.code || stop.code) throw codeError(mine.code ?? stop.code, '단지 조회 실패');
+  // 이 단지의 타일을 모두 받았으면 다른 단지 때문에 전체 중단이 서도 성공으로 둔다(재확인 참고 1, 사람 결정 12/4)
+  // — 중단으로 못 보낸 타일은 위 catch에서 mine.code가 서므로 여기서 실패로 걸린다
+  if (mine.code) throw codeError(mine.code, '단지 조회 실패');
   return tiles.flatMap((t) => t.value);
 }
 

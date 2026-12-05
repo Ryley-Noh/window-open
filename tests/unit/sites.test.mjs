@@ -329,3 +329,25 @@ test('SITE-7 grid가 1 이상 정수가 아니면 오류(받은 범위를 모르
   assert.throws(() => S.buildSite(edgeChain(), { home: HOME_C, cfg: CFG }), TypeError);
   assert.throws(() => S.buildSite(edgeChain(), { home: HOME_C, cfg: CFG, grid: 0 }), TypeError);
 });
+
+// ---------- 재확인 참고 4 (사람 결정 12/4): 일직선(면적 0) 필지 실제 경우 ----------
+// 일직선 필지는 껍질이 2점이지만, 집(대표 좌표)이 면적 0 도형 "안"일 수 없어 too-few-vertices보다 먼저 seed-not-found로 실패한다(→ 원).
+// 정상 필지에 붙은 일직선 필지는 구역을 망가뜨리지 않는다. too-few-vertices는 cfg max_vertices < 3 같은 경우의 안전망으로 남는다
+const lineLot = (x0, x1, y) => ({ type: 'Feature', geometry: { type: 'MultiPolygon', coordinates: [[[P(x0, y), P(x1, y), P((x0 + x1) / 2, y), P(x0, y)]]] }, properties: { pnu: `TEST-LINE-${x0}`, jibun: '999장' } });
+
+test('재확인 4 일직선 필지: 껍질 2점, 대표 좌표가 그 선 위면 seed-not-found(구역 없음 → 원)', need(s, 'buildSite', 'convexHull', 'featureRings'), () => {
+  const f = lineLot(0, 100, 0);
+  assert.equal(S.convexHull(S.featureRings(f)[0]).length, 2);
+  const onLine = { lat: O.lat, lng: O.lng + 50 / M_PER_DEG_LNG };
+  const r = S.buildSite([f], { home: onLine, cfg: CFG, grid: 2 });
+  assert.equal(r.error, 'seed-not-found');
+  assert.equal(r.ring, undefined);
+});
+
+test('재확인 4 정상 필지에 맞닿은 일직선 필지는 묶여도 구역이 다각형(≥ 3점)으로 남음', need(s, 'buildSite'), () => {
+  const fs = [lot(0, 0, 100, 100, '장', 'TEST-N'), lineLot(100, 300, 50)];
+  const r = S.buildSite(fs, { home: HOME, cfg: CFG, grid: 2 });
+  assert.equal(r.error, undefined);
+  assert.equal(r.stats.cluster, 2);
+  assert.ok(r.ring.length >= 3);
+});

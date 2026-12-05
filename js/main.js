@@ -602,8 +602,11 @@ function refreshForSites() {
   const lp = lastPlace;
   if (!lp || lp.seq !== requestSeq || $('result').hidden) return;
   const isCurrent = () => lp.seq === requestSeq;
-  paintPlace(buildRealView(lp.ex, lp.data, lp.phiCfg), lp.text, isCurrent);
+  const vm = buildRealView(lp.ex, lp.data, lp.phiCfg);
+  paintPlace(vm, lp.text, isCurrent);
   // 결과가 몇 초 뒤 바뀌므로 상태 줄로 알린다(PRD 13장 접근성 — 스크린리더). 구역이 하나도 없으면 실패 안내
+  // 바람 자료 없음 화면은 판정을 하지 않으므로 알리지 않는다(재확인 참고 3, 사람 결정 12/4)
+  if (vm.windError) return;
   const msg = siteState.zones.length ? lp.text.siteUpdated : siteFailedLine(siteView(), lp.text);
   if (msg) setStatus(msg);
 }

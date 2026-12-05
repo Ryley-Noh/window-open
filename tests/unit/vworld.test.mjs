@@ -100,3 +100,26 @@ test('B1 max_pages를 넘는 타일 → 그 단지 전체 실패(TOO_MANY_PAGES)
   assert.equal(out.results[0].code, 'TOO_MANY_PAGES');
   assert.equal(out.results[1].ok, true);
 });
+
+test('재확인 1 타일을 모두 받은 단지는 다른 단지의 전체 중단(OVER_REQUEST_LIMIT) 뒤에도 성공으로 남음', need(v, 'fetchComplexParcels'), async () => {
+  // concurrency 1: A의 타일 4개가 먼저 끝나고, B의 첫 요청이 한도 오류 → 전체 중단
+  const seen = { A: 0, B: 0 };
+  const out = await fetchAll(async (url) => {
+    const w = who(url);
+    seen[w.complex]++;
+    return w.complex === 'A' ? ok(1, 1, [feature(seen.A)]) : err('OVER_REQUEST_LIMIT');
+  });
+  assert.equal(out.stopped, 'OVER_REQUEST_LIMIT');
+  assert.deepEqual([seen.A, seen.B], [4, 1]);
+  assert.equal(out.results[0].ok, true);
+  assert.equal(out.results[0].features.length, 4);
+  assert.deepEqual([out.results[1].ok, out.results[1].code], [false, 'OVER_REQUEST_LIMIT']);
+});
+
+test('재확인 1 전체 중단 때문에 타일을 다 못 받은 단지는 실패(부분 결과로 구역을 만들지 않음)', need(v, 'fetchComplexParcels'), async () => {
+  // A의 둘째 타일에서 한도 오류 → A 실패, B는 보내지 않음
+  let n = 0;
+  const out = await fetchAll(async () => { n++; return n === 2 ? err('OVER_REQUEST_LIMIT') : ok(1, 1, [feature(n)]); });
+  assert.equal(n, 2);
+  assert.deepEqual(out.results.map((r) => [r.ok, r.code]), [[false, 'OVER_REQUEST_LIMIT'], [false, 'OVER_REQUEST_LIMIT']]);
+});

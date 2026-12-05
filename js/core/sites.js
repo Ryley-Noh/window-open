@@ -206,6 +206,7 @@ export function simplifyToRange(ring, { minVertices, maxVertices, dpStepM }) {
 // grid = 그 단지의 받은 범위(home 둘레 grid×grid 타일, js/api/vworld.js와 같은 tileBoxes), maxAreaKm2 = 단지별 max_area_km2(null이면 검사 안 함)
 // SITE-7 안전장치(사람 결정 12/4 — 30m 이어 붙임이 도로 건너 이웃 공장까지 묶어 산단 전체가 된 compare 결과):
 //   ① 묶음 외곽(볼록 껍질)이 받은 범위 가장자리에서 link_tol_m 안이면 'edge' — 범위 밖에 이어진 필지가 더 있을 수 있음
+//      BOX는 걸친 필지를 통째로 반환(docs/api-facts.md 11절 ✅, 12/5 — 상자 밖 꼭짓점이 오고 30m 구역이 받은 범위보다 넓었음)라서 범위를 넘는 묶음은 여기서 걸린다
 //   ② 단순화한 구역 면적이 maxAreaKm2를 넘으면 'area' (같으면 통과)
 // 결과에는 외곽·오차·집계만 싣는다(필지 속성·pnu 목록은 들고 다니지 않음). 실패해도 stats에 묶음 수·면적·가장자리·꼭짓점을 남긴다
 export function buildSite(features, { home, cfg, grid, maxAreaKm2 = null }) {

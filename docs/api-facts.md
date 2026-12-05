@@ -208,6 +208,7 @@
 | 응답 구조 | ✅ | `response.status`(OK / NOT_FOUND / ERROR), `record`(total, current), `page`(total, current, size), `result.featureCollection`. 도형 **MultiPolygon**, 좌표 EPSG:4326 [경도, 위도], `featureCollection.crs`는 null. 오류 코드 목록은 📄(`INVALID_KEY`, `INCORRECT_KEY`(도메인 다름), `UNAVAILABLE_KEY`, `OVER_REQUEST_LIMIT`, `PARAM_REQUIRED`, `INVALID_TYPE`, `INVALID_RANGE`, `SYSTEM_ERROR`, `UNKNOWN_ERROR`) |
 | 속성 필드 | ✅ | `gosi_year`, `pnu`, `jibun`, `bonbun`, `bubun`, `addr`, `gosi_month`, `jiga`(실제 응답). 문서의 `ag_geom`은 속성 목록에 없음(도형은 Feature의 `geometry`) |
 | 지목(공장용지) 표기 | ✅ | **지목 전용 필드 없음.** `jibun` 끝 글자 = 지목 부호(예: 가짜 지번 `12-3장` = 공장용지, 문서 예시 `2-1대` = 대). 부호 규칙 출처: 「공간정보의 구축 및 관리 등에 관한 법률 시행규칙」 제64조 — 지목은 첫 글자로 표기하되 공장용지·주차장·하천·유원지는 둘째 글자(장·차·천·원)(사람 확인 12/4) + 1단계 실제 응답. 고려아연 둘레 1km² 66필지의 끝 글자 분포: 장 14 · 도 18 · 철 11 · 천 6 · 잡 6 · 제 4 · 답 4 · 전 2 · 구 1. F-27은 끝 글자 "장"만 쓴다(사람 결정 12/4) |
+| BOX 반환 방식 | ✅ | **BOX는 걸친 필지를 자르지 않고 통째로 반환한다.** 근거(사람 확인 12/5): ① 1단계 probe 상자 조회에서 첫 꼭짓점이 BOX 남쪽 경계보다 약 320m 바깥(상자 밖 꼭짓점이 그대로 옴) ② 이어 붙임 30m 때 SK 구역 19.22km² > 받은 9타일 면적 17.64km². F-27 가장자리 검사(`js/core/sites.js` SITE-7 `edge`)가 이 성질에 기댄다 |
 | 페이지 처리 | ✅ | 1km² 상자 66건 → `size=1000`에서 `page.total` 1. 1.4km 상자(1.96km²)도 1쪽 예상, `page.total > 1`이면 다음 쪽을 받는다 |
 | 도메인 | ✅ | `domain=http://127.0.0.1:5500`(키 발급 URL)으로 정상 |
 | 브라우저 직접 호출(CORS) | ✅ | **`fetch`는 CORS 차단, JSONP(`callback`)는 성공.** JSONP는 앱의 `js/api/vworld.js` 한 파일에서만 쓴다(PRD v0.8.4 10.2.8 — 앱 실행 때 조회, 응답은 저장하지 않음) |

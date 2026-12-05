@@ -352,6 +352,8 @@ check('data/complexes.json 형식·members 존재', ({ fail }) => {
     if (!Array.isArray(c.members) || !c.members.length) fail(`${id} members가 비어 있음`);
     for (const m of c.members || []) if (!names.has(m)) fail(`${id} member "${m}"가 facilities.json tms_name에 없음`);
   });
+  // 단지별 면적 상한(SITE-7)을 하나라도 쓰면 basis.max_area_km2 근거 필요(12/5 참고 반영)
+  if (list.some((c) => c.max_area_km2 != null) && !d.basis?.max_area_km2) fail('complexes.json basis.max_area_km2 근거 없음');
   // 브이월드 원문·좌표가 섞여 들어오지 않았는지 (정의 파일에는 대표 좌표만)
   // 응답 구조(response·result·featureCollection·features·geometry), 필지 속성(api-facts 11절), 구역 좌표(rings·coordinates)
   const RAW_KEYS = /"(response|result|featureCollection|features|geometry|coordinates|rings|ring|pnu|jibun|bonbun|bubun|addr|jiga|gosi_year|gosi_month|ag_geom)"\s*:/i;
