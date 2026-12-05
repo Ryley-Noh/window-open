@@ -11,17 +11,18 @@ const readData = (p) => JSON.parse(readFileSync(new URL(`../../${p}`, import.met
 const L = readData('data/validation-L.json');
 const R = readData('data/validation-R.json');
 
-test('VIEW-1 실제 validation-L → 결론 문장·합산 3행·구분력 5.3·순서 지켜짐', need(vv, 'buildValidationView'), () => {
+test('VIEW-1 실제 validation-L → 결론 문장·합산 3행·구분력 4.8·순서 지켜짐', need(vv, 'buildValidationView'), () => {
   const v = V.buildValidationView(L);
   assert.equal(v.conclusion, L.conclusion.text);
   assert.equal(v.headline, L.batch.headline);
   assert.deepEqual(v.pooled.rows.map((r) => r.grade), ['높음', '보통', '낮음']);
-  assert.deepEqual(v.pooled.rows.map((r) => r.hours), ['151,475', '55,119', '91,990']);
-  assert.deepEqual(v.pooled.rows.map((r) => r.share), ['15.7%', '6.0%', '3.0%']);
-  assert.equal(v.pooled.discrimination, '5.3');
+  // F-28e(12/5): facilities 89곳으로 저장본 다시 저장 → 사본 값 갱신(사람 승인)
+  assert.deepEqual(v.pooled.rows.map((r) => r.hours), ['174,648', '62,077', '61,859']);
+  assert.deepEqual(v.pooled.rows.map((r) => r.share), ['14.0%', '5.7%', '2.9%']);
+  assert.equal(v.pooled.discrimination, '4.8');
   assert.equal(v.pooled.orderHolds, true);
   // v0.4 / v0.6 비교 한 줄
-  assert.deepEqual(v.compare, { v04: '5.2', v06: '5.3' });
+  assert.deepEqual(v.compare, { v04: '4.6', v06: '4.8' });
 });
 
 test('VIEW-2 측정소 덕신리 표·구분력 / 판단 불가 부곡동 이유·빈 칸 "—"', need(vv, 'buildValidationView'), () => {
@@ -114,7 +115,7 @@ test('VIEW-4 roseGeometry: 봉우리가 북쪽을 넘어가면(337.5°~22.5°) �
 test('VIEW-5 연도별 합산 구분력 4개 (0단계: 저장값 그대로, 2026은 상반기)', need(vv, 'buildValidationView'), () => {
   const y = V.buildValidationView(L).yearly;
   assert.deepEqual(y.map((x) => x.year), ['2023', '2024', '2025', '2026']);
-  assert.deepEqual(y.map((x) => x.discrimination), ['5.2', '5.9', '5.1', '5.7']);
+  assert.deepEqual(y.map((x) => x.discrimination), ['4.8', '5.2', '4.4', '5.9']); // F-28e(12/5) 저장본 다시 저장 → 사본 값 갱신(사람 승인)
   assert.deepEqual(y.map((x) => x.partial), [false, false, false, true]);
   assert.ok(y.every((x) => x.orderHolds === true));
 });
@@ -130,7 +131,7 @@ test('VIEW-6 보조 자료(R) 결론 = "비교 불가", 약함 판단 없음', n
 
 test('출처·시각: generatedAt을 KST로, 반경은 method.radiusKm', need(vv, 'buildValidationView'), () => {
   const v = V.buildValidationView(L);
-  assert.equal(v.generatedAtKst, '2026-12-03 20:42');
+  assert.equal(v.generatedAtKst, '2026-12-05 17:33'); // F-28e(12/5) 저장본 다시 저장(사람 승인)
   assert.equal(v.radiusKm, L.method.radiusKm);
 });
 
