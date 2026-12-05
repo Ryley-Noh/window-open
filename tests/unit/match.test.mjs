@@ -73,7 +73,7 @@ test('M-5 정규화: 주식회사·(유) 제거, 공백·괄호·구두점 제�
   assert.equal(N('(주)에너지울산(울산2공장)'), '에너지울산울산2공장');
 });
 
-// M-6 별칭 6건 — PRD 10.2.3 표 (data/aliases.json)
+// M-6 별칭 — PRD 10.2.3 표 6건 + F-02b 2건(사람 결정 2026-12-05, PRD 10.2.3 표 개정은 사람) (data/aliases.json)
 const ALIAS_CASES = [
   ['SK지오센트릭(주)', 'SK종합화학(주)', 'alias', 1],
   ['에스케이온㈜SK엔무브울산CLX', 'SK루브리컨츠(주)', 'alias', 1],
@@ -81,15 +81,21 @@ const ALIAS_CASES = [
   ['울산광역시 설', '울산광역시폐기물소각시설', 'manual', 2],
   ['용산케미칼(주)울산공장', '용산화학(주)', 'manual', 2],
   ['㈜에너지울산', '(주)에너지울산(울산2공장)', 'manual', 4],
+  ['엘에스엠앤엠(주)', '엘에스엠엔엠(주)', 'alias', 1], // F-02b
+];
+// F-02b — 같은 이름 여러 건 중 주소(permit_addr)로 고르는 별칭. 매칭 확인은 facilities.test.mjs FAC-2b
+const ALIAS_ADDR_CASES = [
+  ['에이치디씨현대이피㈜', '에이치디씨현대이피(주)', 'manual'],
 ];
 
-test('M-6 data/aliases.json은 PRD 10.2.3 표 6건 그대로', () => {
-  assert.equal(ALIASES.length, 6);
-  assert.deepEqual(ALIASES.map((a) => [a.tms_name, a.permit_name, a.method]), ALIAS_CASES.map((c) => c.slice(0, 3)));
+test('M-6 data/aliases.json은 PRD 10.2.3 표 6건 + F-02b 2건 그대로', () => {
+  assert.equal(ALIASES.length, 8);
+  assert.deepEqual(ALIASES.map((a) => [a.tms_name, a.permit_name, a.method]), [...ALIAS_CASES.map((c) => c.slice(0, 3)), ...ALIAS_ADDR_CASES]);
+  assert.equal(ALIASES.find((a) => a.tms_name === '에이치디씨현대이피㈜').permit_addr, '울주군 청량읍 사평로 2');
 });
 
 for (const [i, [tms, permit, method, cls]] of ALIAS_CASES.entries()) {
-  test(`M-6${'abcdef'[i]} 별칭: ${tms} → ${permit} (${method})`, need(m, 'matchFacility'), () => {
+  test(`M-6${'abcdefg'[i]} 별칭: ${tms} → ${permit} (${method})`, need(m, 'matchFacility'), () => {
     // 규칙 1~4로 먼저 걸릴 만한 미끼를 같이 넣어 별칭이 먼저 적용되는지 본다
     const bait = P(tms, 1);
     const r = M.matchFacility(tms, [bait, P(permit, cls)], ALIASES);
@@ -210,4 +216,16 @@ test('countStacks: fact_manage_nm + stack_code 기준 배출구 수 (이름 원�
   ]);
   assert.equal(c.get('A '), 2);
   assert.equal(c.get('A'), 1);
+});
+
+// F-02b FAC-1 — 정규화: 앞뒤·중복 공백(TMS 원문 "(주)한림토건 울산공장 ")이 같은 이름으로 맞음 (PRD 10.2.3 규칙 1)
+test('FAC-1 정규화: 앞뒤·중복 공백 제거 → 같은 이름, exact 매칭', need(m, 'normalizeName', 'matchFacility'), () => {
+  const N = M.normalizeName;
+  const want = N('(주)한림토건 울산공장');
+  assert.equal(N('(주)한림토건 울산공장 '), want);
+  assert.equal(N('  (주)한림토건   울산공장\t'), want);
+  assert.equal(N('(주)한림토건 울산공장'), want); // 줄바꿈 없는 공백(NBSP)
+  const r = M.matchFacility('(주)한림토건 울산공장 ', [P('(주)한림토건 울산공장', 3)]);
+  assert.equal(r.status, 'matched');
+  assert.equal(r.method, 'exact');
 });

@@ -512,8 +512,8 @@ test('VAL-29 회귀: 1차 입력 + 공식 좌표(fixture)로 runValidationRows �
     const { generatedAt: _g1, ...got } = r;
     const { generatedAt: _g2, ...want } = expected;
     assert.deepEqual(JSON.parse(JSON.stringify(got)), want);
-    // 결정 T ② 16각형 기준, 공식 좌표: 5/8/0. 보정은 규칙상 0°, 채택 없음(결정 A②)
-    assert.deepEqual(r.stations.map((s) => s.insideCircles), [5, 8, 0]);
+    // 결정 T ② 16각형 기준, 공식 좌표: 6/8/0(F-02b 뒤). 보정은 규칙상 0°, 채택 없음(결정 A②)
+    assert.deepEqual(r.stations.map((s) => s.insideCircles), [6, 8, 0]); // F-02b(12/5): 울산 지피에스 원이 부곡동을 덮어 5 → 6 (저장본 다시 저장, A안)
     assert.equal(r.calibration.chosenOffset, 0);
     assert.equal(r.calibration.adopted, null);
   });

@@ -44,6 +44,8 @@ export const FUZZY_THRESHOLD = 0.75;
 // PRD 10.2.4 B 등급 — 출처 하나뿐: 원 r = 1km (가정)
 export const B_RADIUS_KM = 1;
 export const PERMIT_SOURCE = 'permit:15154973';
+// PRD 10.2.7 source 표기 — 카카오 주소 검색 좌표 (F-02b)
+export const KAKAO_SOURCE = 'kakao:address';
 
 // PRD 10.2.5 대형 단지 기준(가정): ① 대표 좌표 0.5km 이내 공유 2곳 이상 ② 배출구 20개 이상
 export const COMPLEX_RADIUS_KM = 0.5;
@@ -157,6 +159,20 @@ export function summarizeCandidate(r) {
   };
 }
 
+// 카카오 주소 검색어 — 도로명 주소 우선, 없으면 지번 주소 (F-02b)
+export function geocodeQuery(record) {
+  return String(record?.ROAD_NM_ADDR || '').trim() || String(record?.LOTNO_ADDR || '').trim();
+}
+
+// F-02b — 주소(도로명·지번)에 text가 들어 있는지. 공백은 하나로 맞추고, 끝이 숫자면 뒤에 숫자가 이어지지 않아야 함(사평로 2 ≠ 사평로 20)
+export function addrHasText(record, text) {
+  const squash = (v) => String(v ?? '').replace(/\s+/g, ' ').trim();
+  const t = squash(text);
+  if (!t) return false;
+  const re = new RegExp(`${escapeRe(t)}${/\d$/.test(t) ? '(?!\\d)' : ''}`);
+  return [record?.ROAD_NM_ADDR, record?.LOTNO_ADDR].some((a) => re.test(squash(a)));
+}
+
 // ---------- 매칭 ----------
 
 // PRD 10.2.3 규칙 4 — 공장 번호 → 더 길게 일치 → 같은 좌표면 합침 → 그래도 여러 개면 null(확인 필요)
@@ -213,8 +229,10 @@ export function matchFacility(tmsName, records, aliases = []) {
   const alias = aliases.find((a) => normalizeName(a.tms_name) === tmsNorm);
   if (alias) {
     const target = normalizeName(alias.permit_name);
-    const hits = candidatePool(records, ALIAS_MAX_CLASS).filter((r) => normalizeName(r.BPLC_NM) === target);
-    if (!hits.length) return { ...base, method: alias.method, reason: `별칭 대상 "${alias.permit_name}"이(가) 후보(영업 중·1~${ALIAS_MAX_CLASS}종)에 없음` };
+    let hits = candidatePool(records, ALIAS_MAX_CLASS).filter((r) => normalizeName(r.BPLC_NM) === target);
+    // F-02b — 같은 이름이 여러 건이면 사람이 고른 주소(permit_addr)로 하나만 남긴다. 맞는 주소가 없으면 매칭하지 않는다
+    if (alias.permit_addr) hits = hits.filter((r) => addrHasText(r, alias.permit_addr));
+    if (!hits.length) return { ...base, method: alias.method, reason: `별칭 대상 "${alias.permit_name}"${alias.permit_addr ? `(주소 "${alias.permit_addr}")` : ''}이(가) 후보(영업 중·1~${ALIAS_MAX_CLASS}종)에 없음` };
     const { permit, candidates } = resolveCandidates(tmsNorm, hits);
     const widened = permit ? parseBtpClass(permit.BTP_NM) > MAX_CLASS : false;
     return permit
@@ -245,9 +263,31 @@ export function matchAll(tmsNames, records, aliases = []) {
 
 // ---------- 결과 레코드 ----------
 
+// F-02b — 카카오 주소 좌표 계획. locations: data/locations.json의 항목(사람 승인)
+// 인허가 좌표가 있으면 null(인허가 우선). 공개 주소 항목이 있으면 그 주소, 없으면 매칭된 인허가의 주소.
+// 반환: { query, kind: 'manual-address'|'permit-address', entry } 또는 null(조회 안 함)
+export function locationPlan(tmsName, result, locations = []) {
+  if (result.status === 'matched' && permitXY(result.permit)) return null;
+  const entry = findLocation(tmsName, locations);
+  if (entry) {
+    const q = String(entry.address ?? '').trim();
+    return q ? { query: q, kind: 'manual-address', entry } : null;
+  }
+  if (result.status !== 'matched') return null;
+  const q = geocodeQuery(result.permit);
+  return q ? { query: q, kind: 'permit-address', entry: null } : null;
+}
+
+function findLocation(tmsName, locations) {
+  const n = normalizeName(tmsName);
+  return (locations || []).find((l) => normalizeName(l.tms_name) === n) || null;
+}
+
 // PRD 10.2.7 구조 + 10.2.4 간이판: 매칭 + 좌표 → B 원(r 1km), 그 밖은 unknown(shapes 없음, 판정 제외)
 // latlng: build 도구가 EPSG:5174 → WGS84로 바꾼 { lat, lng } 또는 null
-export function toFacilityRecord(tmsName, result, latlng) {
+// geo(F-02b): 인허가 좌표가 없을 때 카카오 주소 좌표 { plan, lat, lng } — "OK + 1건"일 때만 넘긴다. 아니면 null
+// locations(F-02b): 공개 주소가 없어 unknown으로 남는 곳의 사유(note)를 찾는 데 쓴다
+export function toFacilityRecord(tmsName, result, latlng, geo = null, locations = []) {
   const rec = {
     tms_name: tmsName,
     match: null,
@@ -257,21 +297,36 @@ export function toFacilityRecord(tmsName, result, latlng) {
     stack_split: 'unknown',
     note: '',
   };
-  if (result.status === 'matched') {
+  const matched = result.status === 'matched';
+  if (matched) {
     rec.match = { permit_name: result.permit.BPLC_NM, method: result.method };
     if (latlng && Number.isFinite(latlng.lat) && Number.isFinite(latlng.lng)) {
       rec.grade = 'B';
       rec.shapes = [{ type: 'circle', lat: latlng.lat, lng: latlng.lng, r_km: B_RADIUS_KM, origin: 'permit' }];
       if (result.widened) rec.note = '4종 확장 매칭';
-    } else {
-      rec.note = '인허가 좌표 없음(주소만) — 카카오 주소 보완은 F-02b';
+      return rec;
     }
+    rec.note = '인허가 좌표 없음(주소만)';
   } else if (result.status === 'review') {
     const why = result.method === 'fuzzy' ? '유사도 매칭' : '후보 여러 개';
     rec.note = `확인 필요(${why}) — 사람 확인 전 판정 제외(PRD 10.2.4 검토)`;
   } else {
     rec.note = `미매칭 — ${result.reason || '인허가 후보 없음'}`;
   }
+
+  // F-02b — 카카오 주소 좌표로 B(r 1km). 인허가 매칭이 없으면 match는 null, 출처는 카카오 + 사람 확인 근거
+  if (geo?.plan && Number.isFinite(geo.lat) && Number.isFinite(geo.lng)) {
+    const manual = geo.plan.kind === 'manual-address';
+    rec.grade = 'B';
+    rec.shapes = [{ type: 'circle', lat: geo.lat, lng: geo.lng, r_km: B_RADIUS_KM, origin: 'kakao' }];
+    rec.source = [...(matched ? [PERMIT_SOURCE] : []), KAKAO_SOURCE, ...(manual && geo.plan.entry?.manual ? [`manual:${geo.plan.entry.manual}`] : [])];
+    rec.note = manual
+      ? `${geo.plan.entry?.note || '공개 주소'} — 카카오 주소 좌표(${geo.plan.query})`
+      : `인허가 좌표 없음 — 인허가 주소를 카카오 주소 좌표로(${geo.plan.query})`;
+    return rec;
+  }
+  const entry = findLocation(tmsName, locations);
+  if (entry?.note) rec.note = `${rec.note} · ${entry.note}${entry.address ? ' — 카카오 주소 좌표 못 얻음' : ''}`;
   return rec;
 }
 

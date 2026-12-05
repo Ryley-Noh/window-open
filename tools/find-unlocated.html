@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>위치 미확인 사업장 찾기 (F-02b 1단계)</title>
+  <!-- F-02b 1단계 · PRD 10.2.1·10.2.3 — 위치 미확인 사업장의 인허가 후보를 넓게 찾아 표로만 보여 주는 1회성 도구.
+       인허가 원본은 파일 선택으로 이 브라우저 안에서만 읽고, 허용 필드(PRD 10.2.1) 밖의 항목은 읽자마자 버린다.
+       결과는 화면과 "요약 복사"(클립보드)뿐이다. 파일 저장·내려받기·브라우저 저장소·콘솔 출력 없음.
+       proj4는 이 빌드 도구에서만 쓴다(AGENTS.md 3.1). 카카오 키는 index.html과 같은 JavaScript 키(공개 키, 등록 도메인 제한). -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=d0e940cbc32e6544b4530e1780834604&autoload=false&libraries=services"></script>
+  <style>
+    :root { --fg: #1d1d1f; --muted: #666; --line: #ddd; --bg: #fff; --warn: #8a4b00; --warnbg: #fff4e0; --err: #a00; --errbg: #fde8e8; --ok: #0a6b2d; }
+    body { font-family: system-ui, "Malgun Gothic", sans-serif; color: var(--fg); background: var(--bg); margin: 0 auto; padding: 16px; max-width: 1280px; line-height: 1.5; }
+    h1 { font-size: 1.3rem; } h2 { font-size: 1.1rem; margin-top: 2rem; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+    h3 { font-size: 1rem; margin: 1.4rem 0 .3rem; }
+    table { border-collapse: collapse; width: 100%; font-size: .85rem; margin: .4rem 0; }
+    th, td { border: 1px solid var(--line); padding: 3px 6px; text-align: left; vertical-align: top; }
+    th { background: #f5f5f5; }
+    tr.closed td { color: var(--muted); }
+    .muted { color: var(--muted); font-size: .9rem; }
+    .warn { background: var(--warnbg); color: var(--warn); padding: 8px; border-radius: 4px; }
+    .err { background: var(--errbg); color: var(--err); padding: 8px; border-radius: 4px; font-weight: 600; }
+    .ok { color: var(--ok); }
+    button { font-size: 1rem; padding: 6px 14px; margin-right: 8px; }
+    textarea { width: 100%; height: 240px; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; font-size: .8rem; }
+    code { background: #f2f2f2; padding: 0 3px; }
+  </style>
+</head>
+<body>
+  <h1>위치 미확인 사업장 찾기 (F-02b 1단계)</h1>
+  <p class="muted">인허가 원본에서 1~5종·영업 상태 전부를 대상으로 이름 일치·포함·핵심명·변형·주소 일치 후보를 모읍니다.
+    좌표가 없는 후보는 카카오 주소 검색으로 좌표를 찾아 봅니다(결과 1건일 때만 좌표 표시). <b>여기서는 고르지 않습니다 — 사람이 고릅니다.</b>
+    대표자·전화·사업자번호 칸은 읽지도 표시하지도 않습니다.</p>
+
+  <ol>
+    <li>준비 상태: <span id="prep">불러오는 중…</span></li>
+    <li>인허가 원본 선택 (<code>permit_ulsan.json</code>, 저장소 밖 파일): <input type="file" id="permitFile" accept=".json,application/json" disabled></li>
+    <li>후보 표 확인 → 아래 "요약 복사"로 에이전트에게 붙여 넣기</li>
+  </ol>
+
+  <div id="out"></div>
+
+  <script type="module" src="./find-unlocated.js"></script>
+</body>
+</html>

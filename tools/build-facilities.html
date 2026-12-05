@@ -6,6 +6,8 @@
   <title>사업장 위치 데이터셋 빌드 (F-02)</title>
   <!-- proj4는 이 빌드 도구에서만 쓴다(AGENTS.md 3.1). 런타임 페이지에서는 쓰지 않는다 -->
   <script src="https://cdnjs.cloudflare.com/ajax/libs/proj4js/2.11.0/proj4.js"></script>
+  <!-- F-02b: 인허가 좌표가 없는 곳만 카카오 주소 검색. 키는 index.html과 같은 JavaScript 키(공개 키, 등록 도메인 제한) -->
+  <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=d0e940cbc32e6544b4530e1780834604&autoload=false&libraries=services"></script>
   <style>
     :root { --fg: #1d1d1f; --muted: #666; --line: #ddd; --bg: #fff; --warn: #8a4b00; --warnbg: #fff4e0; --err: #a00; --errbg: #fde8e8; --ok: #0a6b2d; }
     body { font-family: system-ui, "Malgun Gothic", sans-serif; color: var(--fg); background: var(--bg); margin: 0 auto; padding: 16px; max-width: 1100px; line-height: 1.5; }
@@ -24,7 +26,7 @@
   </style>
 </head>
 <body>
-  <h1>사업장 위치 데이터셋 빌드 (F-02 · PRD 10.2)</h1>
+  <h1>사업장 위치 데이터셋 빌드 (F-02·F-02b · PRD 10.2)</h1>
   <p class="muted">1회성 빌드 도구. 인허가 원본 파일은 이 브라우저 안에서만 읽고, 사업자등록번호·전화번호 등은 읽자마자 버린다. 결과는 저장소에 직접 쓰지 않고 다운로드만 한다.</p>
 
   <ol class="steps">
