@@ -1,9 +1,9 @@
 // js/ui/map.js — 지도: 집·거리 링·사업장 대략 위치·집 기준 바람 부채꼴 (PRD 9.4·9.4.1·10.8, F-03·F-06)
 // 판정 결과(wind.phi, 사업장 점수)를 받아 그리기만 한다. φ는 halfAngle() 결과(wind.phi)를 그대로 쓴다.
 // 사업장은 핀이 아니라 원·구역으로 그린다. 지도와 같은 정보를 아래 목록 표로도 제공한다.
-import { destination } from '../core/geo.js';
+import { destination, haversineKm } from '../core/geo.js';
 import { ADJACENT_EXTRA_DEG } from '../core/rules.js';
-import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate } from './cards.js';
+import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate, facilityButton } from './cards.js';
 
 const RING_KM = [5, 10];         // PRD 10.8 거리 링 5/10km (v0.8.2, 판정 거리 구간 8.3 (7) ②와 같은 값)
 const ARC_SEGMENTS = 16;         // PRD 10.8 호를 16등분해 꼭짓점 계산
@@ -12,8 +12,19 @@ const ADJ_OPACITY = 0.1;         // PRD 9.4 인접 구간 더 옅은 파랑(불�
 const SECTOR_COLOR = '#2563eb';
 const KAKAO_WAIT_MS = 5000;      // SDK 준비를 기다리는 최대 시간 — 넘으면 표만 보여 준다
 
+const FAC_STROKE = 2;             // 사업장 도형 테두리 굵기(화면 표시용)
+const FAC_STROKE_FOCUS = 5;       // F-UI2 표에서 고른 사업장 테두리 — 색만으로 강조하지 않도록 굵기를 함께 바꾼다
+
+// F-UI2 D-1 이름표 묶는 거리(km) — 화면 배치용 상수, 판정과 무관. 사람 결정 12/6: 같은 좌표(0m)만 묶는다
+// (측정: 예시 위치 이름표 73~80개 중 같은 좌표 2쌍. 거리를 늘려도 겹침이 풀리기 전에 묶음이 수십 곳이 됨 — F-UI2 보고서)
+export const LABEL_MERGE_KM = 0;
+
 let map = null;
 let drawn = [];                  // 다시 그릴 때 지울 지도 객체들
+let labelDrawn = [];             // F-UI2 이름표·대표점 — 고른 사업장이 바뀌면 이것만 다시 그린다
+// F-UI2 사업장 id → { objects: 도형들, label: 이름표 요소, pos: 이름표 위치 }. 표 버튼이 id로 찾는다(이름표 문자열 아님)
+// relabel(id): 고른 사업장에 맞춰 이름표를 다시 그림(지도가 있을 때만 renderMap이 넣음)
+const focusState = { map: null, entries: new Map(), focused: null, relabel: null };
 
 // 카카오 SDK(autoload=false) 준비 — 키가 없거나 막히면 거절한다
 function kakaoReady() {
@@ -41,6 +52,87 @@ function labelPoint(shape) {
   const ring = shape.rings[0];
   const n = ring.length;
   return { lat: ring.reduce((a, p) => a + p.lat, 0) / n, lng: ring.reduce((a, p) => a + p.lng, 0) / n };
+}
+
+// F-UI2 3단계 이름표 배치 (사람 결정 12/6 D-1 A·D-2 A) — 순수 함수, 화면 배치만 정하고 판정과 무관
+// facilities: 뷰 모델 사업장(judge 정렬 그대로), focusedId: 지금 고른 사업장 id(없으면 null)
+// - 이름표 위치(labelPoint)가 LABEL_MERGE_KM 안이면 이름표 하나로 묶는다. 도형은 따로 모두 그린다(여기서 다루지 않음)
+// - 이름 글자는 근거 표 상위 3곳(top)·고른 사업장이 든 이름표만. 나머지는 모양 아이콘만(색 + 모양, 이름은 names로 title·aria-label)
+// - 대표점 ◦(PRD 8.5)는 상위 3곳 + 고른 사업장만, 대표점이 있고 구역 안이 아닐 때
+// 반환: { labels: [{ lat, lng, ids, names, members, leadId, levelKey, levelName, showName, focused, text }], dots: [{ id, label, lat, lng }] }
+//   members: [{ id, name, levelName, precision, focused }] — 화면이 aria-pressed·aria-label·title에 쓴다(C2·reviewer 1·2)
+export function planLabels(facilities, focusedId = null) {
+  const list = (facilities ?? []).filter((f) => f?.shapes?.length);
+  const isFocused = (f) => focusedId != null && f.id === focusedId;
+  const named = (f) => !!f.top || isFocused(f);
+  const groups = [];
+  for (const f of list) {
+    const p = labelPoint(f.shapes[0]);
+    const g = groups.find((x) => haversineKm(x, p) <= LABEL_MERGE_KM);
+    if (g) g.members.push(f);
+    else groups.push({ lat: p.lat, lng: p.lng, members: [f] });
+  }
+  const labels = groups.map(({ lat, lng, members }) => {
+    const lead = members.find(isFocused) ?? members.find((f) => f.top) ?? members[0];
+    const lv = levelStyle(lead.level_pct);
+    const showName = members.some(named);
+    const more = members.length - 1;
+    const text = showName
+      ? (more ? `${lv.glyph} ${lead.label} 외 ${more}곳` : `${lv.glyph} ${lead.label} · ${precisionLabel(lead)}`)
+      : (more ? `${lv.glyph}+${more}` : lv.glyph);
+    return {
+      lat, lng, ids: members.map((f) => f.id), names: members.map((f) => f.label),
+      members: members.map((f) => ({
+        id: f.id, name: f.label, levelName: levelStyle(f.level_pct).name, precision: precisionLabel(f), focused: isFocused(f),
+      })),
+      leadId: lead.id,
+      levelKey: lv.key, levelName: lv.name, showName, focused: members.some(isFocused), text,
+    };
+  });
+  const dots = list.filter((f) => named(f) && f.point && !f.score?.inside)
+    .map((f) => ({ id: f.id, label: f.label, lat: f.point.lat, lng: f.point.lng }));
+  return { labels, dots };
+}
+
+// F-UI2 사업장 강조 — 지도를 그 이름표 위치로 옮기고 도형 테두리를 굵게, 이름표에 is-focused.
+// 앞서 강조한 사업장은 되돌린다. id가 null이면 강조만 해제. 지도가 없거나 id를 모르면 false(오류 없음)
+export function focusFacilityOn(state, id) {
+  if (!state?.map) return false;
+  const prev = state.focused != null ? state.entries.get(state.focused) : null;
+  if (prev) {
+    prev.objects.forEach((o) => o.setOptions({ strokeWeight: FAC_STROKE }));
+    prev.label?.classList.remove('is-focused');
+  }
+  state.focused = null;
+  const e = id == null ? null : state.entries.get(id);
+  // 지도에 없는 사업장(도형 없음)이면 이름 글자·◦도 기본으로 되돌린다(reviewer 3, 사람 결정 12/6)
+  if (id != null && !e) { state.relabel?.(null); return false; }
+  // 이름 글자·◦ 대상이 고른 사업장에 따라 바뀌므로 이름표를 다시 그린다(entries[*].label이 새 요소로 바뀜)
+  state.relabel?.(id);
+  if (id == null) return true;
+  e.objects.forEach((o) => o.setOptions({ strokeWeight: FAC_STROKE_FOCUS }));
+  e.label?.classList.add('is-focused');
+  state.map.panTo(e.pos);
+  state.focused = id;
+  return true;
+}
+
+// 표 버튼이 부르는 입구 — 지금 그린 지도에 대해
+export function focusFacility(id) {
+  return focusFacilityOn(focusState, id);
+}
+
+// R-3 A(사람 결정 12/6): 그 사업장의 지금 이름표 버튼(relabel 뒤 새 요소, 묶음이면 묶음 버튼)에 키보드 포커스.
+// 지도가 없거나 그 사업장 이름표가 없으면 false
+export function focusLabelOn(state, id) {
+  const label = state?.map ? state.entries.get(id)?.label : null;
+  if (!label?.focus) return false;
+  label.focus();
+  return true;
+}
+
+export function focusLabel(id) {
+  return focusLabelOn(focusState, id);
 }
 
 // 범례 (지도 밖 HTML — 스크린리더도 읽는다)
@@ -84,7 +176,10 @@ function renderList(listEl, vm) {
   for (const f of vm.facilities) {
     const lv = levelStyle(f.level_pct);
     const row = body.insertRow();
-    const th = document.createElement('th'); th.scope = 'row'; th.textContent = f.label; row.append(th);
+    const th = document.createElement('th'); th.scope = 'row';
+    // F-UI2 사업장 이름 버튼 → 지도에서 그 사업장 강조(main.js가 받음)
+    if (f.id) th.append(facilityButton(f)); else th.textContent = f.label;
+    row.append(th);
     row.insertCell().textContent = precisionLabel(f);
     row.insertCell().textContent = `${lv.glyph} ${f.level_pct == null ? '자료 없음' : `${f.level_pct}%`} · ${lv.name}`;
     row.insertCell().textContent = `${f.score.distance_km}km`;
@@ -103,10 +198,95 @@ function overlay(maps, pos, cls, textContent, title) {
   drawn.push(o);
 }
 
+let listCounter = 0;
+
+// F-UI2 이름표 하나(planLabels 결과) — 버튼(Tab·Enter). 한 곳이면 누르면 onLabel(id)(aria-pressed = 고름 상태),
+// 묶음이면 눌러서 묶인 사업장 목록을 펼치고(aria-expanded) 각 사업장 버튼(aria-pressed)이 onLabel(id)(2단계 연결)
+// 스크린리더·title에는 이름 + 배출 수준 + 위치 정확도(대략 ±r km / 구역)를 함께(C2·reviewer 1·2, 사람 결정 12/6)
+const memberText = (m) => `${m.name} · ${m.levelName} · ${m.precision}`;
+
+function labelNode(l, onLabel) {
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = `map-fac lv-${l.levelKey}${l.showName ? '' : ' map-fac-icon'}`;
+  btn.textContent = l.text;
+  btn.title = l.members.map(memberText).join(' / ');
+  if (l.members.length === 1) {
+    const m = l.members[0];
+    btn.setAttribute('aria-label', `${memberText(m)} — 표에서 보기`);
+    btn.setAttribute('aria-pressed', String(m.focused));
+    btn.dataset.facId = m.id;
+    if (onLabel) btn.addEventListener('click', () => onLabel(m.id));
+    return { content: btn, label: btn };
+  }
+  const wrap = document.createElement('span');
+  wrap.className = 'map-fac-wrap';
+  const ul = document.createElement('ul');
+  ul.className = 'map-fac-list';
+  ul.id = `map-fac-list-${++listCounter}`;
+  ul.hidden = true;
+  btn.setAttribute('aria-label', `같은 위치 ${l.members.length}곳: ${l.members.map(memberText).join(', ')} — 목록 보기`);
+  btn.setAttribute('aria-expanded', 'false');
+  btn.setAttribute('aria-controls', ul.id);
+  btn.addEventListener('click', () => {
+    const open = btn.getAttribute('aria-expanded') !== 'true';
+    btn.setAttribute('aria-expanded', String(open));
+    ul.hidden = !open;
+  });
+  for (const m of l.members) {
+    const li = document.createElement('li');
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'map-fac-item';
+    b.dataset.facId = m.id;
+    b.textContent = m.name;
+    b.title = memberText(m);
+    b.setAttribute('aria-label', `${memberText(m)} — 표에서 보기`);
+    b.setAttribute('aria-pressed', String(m.focused));
+    if (onLabel) b.addEventListener('click', () => onLabel(m.id));
+    li.append(b);
+    ul.append(li);
+  }
+  wrap.append(btn, ul);
+  return { content: wrap, label: btn };
+}
+
+// F-UI2 이름표·대표점 그리기 — 고른 사업장(focusedId)에 따라 이름 글자·◦ 대상이 바뀐다
+function drawLabels(maps, facilities, focusedId, onLabel) {
+  labelDrawn.forEach((o) => o.setMap(null));
+  labelDrawn = [];
+  const L = (p) => new maps.LatLng(p.lat, p.lng);
+  const { labels, dots } = planLabels(facilities, focusedId);
+  // 이름 없는 아이콘을 먼저, 이름표를 나중에 올려 이름이 위에 보이게
+  for (const l of [...labels].sort((a, b) => a.showName - b.showName)) {
+    const { content, label } = labelNode(l, onLabel);
+    // 버튼은 눌러야 하므로 지도 끌기·클릭이 가로채지 않게 clickable
+    const o = new maps.CustomOverlay({ position: L(l), content, yAnchor: 0.5, xAnchor: 0.5, clickable: true, zIndex: l.showName ? 3 : 2 });
+    o.setMap(map);
+    labelDrawn.push(o);
+    for (const id of l.ids) { const e = focusState.entries.get(id); if (e) e.label = label; }
+  }
+  // 점수가 가장 높게 나온 대표점 (PRD 8.5) — 상위 3곳 + 고른 사업장만(D-2 A)
+  for (const d of dots) {
+    const span = document.createElement('span');
+    span.className = 'map-point';
+    span.textContent = '◦';
+    span.title = `${d.label} 대표점`;
+    const o = new maps.CustomOverlay({ position: L(d), content: span, yAnchor: 0.5, xAnchor: 0.5, zIndex: 1 });
+    o.setMap(map);
+    labelDrawn.push(o);
+  }
+}
+
 // isCurrent: 이 그리기가 아직 마지막 요청인지 (SDK를 기다리는 사이 다른 예시를 누르면 그리지 않음)
-export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => true) {
+// onLabel(id): F-UI2 사업장 이름표를 눌렀을 때(main.js가 표 줄 강조·스크롤)
+export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => true, { onLabel } = {}) {
   renderLegend(legendEl, vm, text);
   renderList(document.getElementById('map-list'), vm);
+  // 이전 그림의 강조는 버린다(지도 객체를 새로 그리므로)
+  focusState.entries = new Map();
+  focusState.focused = null;
+  focusState.relabel = null;
 
   let maps;
   try {
@@ -117,6 +297,7 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
     // 대체 문구가 지도 DOM을 지우므로 다음에 SDK가 준비되면 지도를 새로 만든다
     drawn = [];
     map = null;
+    focusState.map = null;
     mapEl.replaceChildren();
     const p = document.createElement('p');
     p.className = 'map-fallback';
@@ -132,8 +313,11 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
     mapEl.replaceChildren(); // 이전 실패 때 넣은 대체 문구를 지운다
     map = new maps.Map(mapEl, { center: L(home), level: 8 });
   }
+  focusState.map = map;
   drawn.forEach((o) => o.setMap(null));
   drawn = [];
+  labelDrawn.forEach((o) => o.setMap(null));
+  labelDrawn = [];
   const keep = (o) => { o.setMap(map); drawn.push(o); return o; };
 
   // 거리 링 (선택 반경 이하만)
@@ -152,19 +336,20 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
       strokeWeight: 1, strokeColor: SECTOR_COLOR, strokeOpacity: 0.5, fillColor: SECTOR_COLOR, fillOpacity: SECTOR_OPACITY }));
   }
 
-  // 사업장 대략 위치 — 원·구역(핀 금지) + 모양 아이콘 + 이름·정확도
+  // 사업장 대략 위치 — 원·구역(핀 금지). 도형은 모두 그린다. 이름표·대표점은 아래 drawLabels(F-UI2 3단계)
   for (const f of vm.facilities) {
     const lv = levelStyle(f.level_pct);
+    const objects = [];
     for (const s of f.shapes) {
-      const style = { strokeWeight: 2, strokeColor: lv.color, strokeOpacity: 0.9, fillColor: lv.color, fillOpacity: 0.2 };
-      if (s.type === 'circle') keep(new maps.Circle({ center: L(s), radius: s.r_km * 1000, ...style }));
-      else keep(new maps.Polygon({ path: s.rings.map((r) => r.map(L)), ...style }));
+      const style = { strokeWeight: FAC_STROKE, strokeColor: lv.color, strokeOpacity: 0.9, fillColor: lv.color, fillOpacity: 0.2 };
+      if (s.type === 'circle') objects.push(keep(new maps.Circle({ center: L(s), radius: s.r_km * 1000, ...style })));
+      else objects.push(keep(new maps.Polygon({ path: s.rings.map((r) => r.map(L)), ...style })));
     }
-    const pos = L(labelPoint(f.shapes[0]));
-    overlay(maps, pos, `map-fac lv-${lv.key}`, `${lv.glyph} ${f.label} · ${precisionLabel(f)}`, lv.name);
-    // 점수가 가장 높게 나온 대표점 (PRD 8.5 — 그 점을 지도에 표시)
-    if (f.point && !f.score.inside) overlay(maps, L(f.point), 'map-point', '◦', `${f.label} 대표점`);
+    if (f.id && f.shapes.length) focusState.entries.set(f.id, { objects, label: null, pos: L(labelPoint(f.shapes[0])) });
   }
+  const facilities = vm.facilities;
+  focusState.relabel = (id) => drawLabels(maps, facilities, id, onLabel);
+  drawLabels(maps, facilities, null, onLabel);
 
   // 우리 집 (사업장이 아니므로 표시 마커를 쓴다)
   overlay(maps, L(home), 'map-home', '⌂ 우리 집');

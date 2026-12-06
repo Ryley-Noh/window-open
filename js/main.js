@@ -29,10 +29,10 @@ import { fetchStagnationItem } from './api/kmaLifeIndex.js';
 import { stagIssueTimes, pickStagnation } from './core/stagnation.js';
 import { alertState, kstYear } from './core/alert.js';
 import { fetchTms } from './api/tms.js';
-import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard } from './ui/cards.js';
+import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows } from './ui/cards.js';
 import { buildExplainInput, resolveExplain } from './core/explain.js';
 import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
-import { renderMap } from './ui/map.js';
+import { renderMap, focusFacility, focusLabel } from './ui/map.js';
 import { buildSite, toZone } from './core/sites.js';
 import { fetchComplexParcels, loadVworldKey } from './api/vworld.js';
 
@@ -235,6 +235,7 @@ function stationView(name, stations) {
 // judge() 결과의 사업장 1곳 → 화면용(F-UI 뷰 모델 모양)
 function facilityView(s, isTop, src, levelByName) {
   return {
+    id: s.id, // F-UI2 표 ↔ 지도 연결 식별값(judge 입력 id = tms_name). 화면 연결에만 쓴다
     label: s.name,
     level_pct: displayPct(levelByName.get(s.id) ?? null),
     precision: src?.grade ?? 'unknown',
@@ -388,6 +389,9 @@ function buildRealView(ex, data, phiCfg) {
     },
     grade: r.grade,
     total: r.total,
+    // F-UI2 계산식 줄 — judge()의 maxS·bonus 그대로(화면이 다시 더하지 않음, Q-22 출력 추가)
+    max_s: r.maxS,
+    bonus: r.bonus,
     reasonKey: r.reasonKey,
     // 지도에는 반경 안 전체(scored), 근거 표는 그중 앞 3곳(top) — judge() 정렬 그대로
     facilities: r.scored.map((s, i) => facilityView(s, i < r.top.length, srcByName.get(s.id), levelByName)),
@@ -525,8 +529,17 @@ function placeLine(vm) {
   return parts.join(' · ');
 }
 
+// F-UI2 근거 표 ↔ 지도 연결 — 누른 사업장 id 하나. 지도를 못 불러왔으면 focusFacility가 false로 지나간다
+const facilityLink = createFacilityLink({ focusMap: focusFacility, markRows: markFacilityRows, refocusLabel: focusLabel });
+// 표 두 곳(근거 표·지도에 표시한 사업장 표)의 이름 버튼 — 다시 그려져도 받도록 document에서 한 번만
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest?.('button.fac-link[data-fac-id]');
+  if (btn) facilityLink.toggle(btn.dataset.facId);
+});
+
 function renderAll(vm, text, isCurrent) {
   showJudgeParts(true);
+  facilityLink.reset();
   renderAlertBanner($('alert-banner'), vm, text); // F-12 안내 카드 위 경보 배너(PRD 8.4.1)
   renderAdviceCard($('advice-card'), vm, text);
   renderStationCard($('station-card'), vm, text);
@@ -553,7 +566,7 @@ function renderAll(vm, text, isCurrent) {
     p.textContent = failedNote;
     $('evidence').prepend(p);
   }
-  renderMap($('map'), $('map-legend'), vm, text, isCurrent);
+  renderMap($('map'), $('map-legend'), vm, text, isCurrent, { onLabel: (id) => facilityLink.fromMap(id) });
   // F-15 AI 해설 — 결과가 새로 그려지면 버튼 상태로 되돌린다(버튼을 눌렀을 때만 호출, 무료 한도)
   resetExplainCard(vm, text);
 }
@@ -735,7 +748,8 @@ async function showDemo(key, button) {
   const text = rulesRes.value.text;
   const { $comment, ...demo0 } = demoRes.value;
   // F-19b 모의 경보도 실제 경로와 같이 이름을 붙인다(배너·W-1 이유·AI 해설 입력이 같은 이름). 대기정체는 파일의 stagnation·stagnation_text 그대로
-  const demo = withAlertName(demo0, text);
+  // F-UI2 시나리오 사업장은 id가 없어 label을 식별값으로(DEMO-J가 judge에 넣는 id와 같음)
+  const demo = withAlertName({ ...demo0, facilities: (demo0.facilities ?? []).map((f) => ({ id: f.label, ...f })) }, text);
   const vm = { ...demo, advice: buildAdvice(demo, text) };
 
   $('result').hidden = false;

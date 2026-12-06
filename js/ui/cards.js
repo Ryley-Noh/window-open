@@ -2,7 +2,7 @@
 // 판정 결과를 받아 그리기만 한다. 점수·등급·φ·창문 안내 조건을 다시 계산하지 않는다.
 // 안내 문구·배지·footer·[왜?]는 config/rules.json의 text에서 받는다.
 import { levelScore, ALIGN_MATCH, ALIGN_ADJACENT } from '../core/rules.js';
-import { stationConfirmed } from '../core/grade.js';
+import { stationConfirmed, GRADE_DEFAULTS } from '../core/grade.js';
 
 // ---------- 공통 ----------
 
@@ -239,6 +239,128 @@ export function renderStationCard(root, vm, text) {
   }
 }
 
+// ---------- 계산식·등급 구간 (F-UI2, PRD 9장 "계산식 펼치기", 8.3 (8)(9), 8.4) ----------
+// judge()가 돌려준 max_s·bonus·total·grade·reasonKey를 문장으로만 바꾼다. 점수를 더하거나 빼서 새 값을 만들지 않는다.
+// total ≠ max_s + 가산이면 어긋남을 숨기지 않도록 문장을 만들지 않고 콘솔에 경고한다(null).
+// 문구는 text.formula(config/rules.json), 등급 경계는 bounds(GRADE_DEFAULTS)에서 받는다.
+// 반환: { line, band } — band는 합계 경로(default·calm)에만, 규칙 이름 경로(calmStagnant·noFacility)는 null
+export function formulaText(vm, text, bounds) {
+  const t = text?.formula;
+  const b = vm?.bonus;
+  if (!t || typeof vm?.max_s !== 'number' || !b || typeof b.stagnation !== 'number' || typeof b.station !== 'number') {
+    console.warn('계산식: 판정 결과에 max_s·bonus가 없어 계산식을 표시하지 않음');
+    return null;
+  }
+  // 확인만 한다 — 이 합은 화면에 쓰지 않고, 화면에는 받은 total을 쓴다
+  if (vm.max_s + b.stagnation + b.station !== vm.total) {
+    console.warn(`계산식: total(${vm.total}) ≠ max_s(${vm.max_s}) + 가산(${b.stagnation}·${b.station}) — 표시하지 않음`);
+    return null;
+  }
+  const level = vm.stagnation?.level ?? vm.stagnation_text ?? '';
+  const tidy = (s) => s.replace(/\s+/g, ' ').replace(/\(\s/g, '(').trim();
+  let line;
+  let band = null;
+  if (vm.reasonKey === 'noFacility') {
+    line = fillTemplate(t.noFacility, { grade: vm.grade });
+  } else if (vm.reasonKey === 'calmStagnant') {
+    line = tidy(fillTemplate(t.calmStagnant, { level, grade: vm.grade }));
+  } else {
+    const calm = vm.reasonKey === 'calm';
+    const terms = [fillTemplate(calm ? t.calmMaxS : t.maxS, { maxS: vm.max_s })];
+    // 정온이면 가산만 있으므로 대기정체 항을 0이어도 보인다(확인 불가면 뺌). 그 밖에는 가산이 있을 때만
+    if (b.stagnation > 0 || (calm && level)) terms.push(tidy(fillTemplate(t.stagnation, { level, bonus: b.stagnation })));
+    if (b.station > 0) {
+      const items = (b.stationItems ?? []).map((k) => tidy(fillTemplate(t.stationItem, {
+        item: text.itemNames?.[k] ?? k, level: vm.station?.grades?.[k] ?? '',
+      }))).join('·');
+      terms.push(tidy(fillTemplate(t.station, { items, bonus: b.station })));
+    }
+    line = fillTemplate(t.sum, { terms: terms.join(' + '), total: vm.total, grade: vm.grade });
+    band = bandText(t, bounds);
+  }
+  // W-1·W-0이면 창문 안내 규칙을 잇는다(PRD 9장 예시). 판정 등급·점수는 그대로
+  const rule = vm.advice?.rule;
+  if (rule === 'W-1' && t['W-1']) {
+    // 적을 근거가 없으면(경보 이름 없음 등) 앞의 "· "까지 빼고 규칙만 잇는다
+    const w1 = fillTemplate(t['W-1'], { reasons: w1Reasons(vm, text, tidy), headline: vm.advice.headline });
+    line += ` ${w1.replace(/^·\s+→/, '→')}`;
+  } else if (rule === 'W-0' && t['W-0']) {
+    line += ` ${fillTemplate(t['W-0'], { headline: vm.advice.headline })}`;
+  }
+  return { line, band };
+}
+
+// W-1 이음의 근거(PRD 9장 "측정소 PM2.5 나쁨 → W-1") — W-1인지는 decideWindowAdvice가 정했고(advice.rule),
+// 여기서는 측정소 카드에 보이는 '나쁨' 이상 항목과 발령 중 경보 이름을 그대로 적기만 한다(사람 결정 12/6, reviewer 4)
+const BAD_LEVELS = ['나쁨', '매우나쁨']; // 측정소 등급 이름(에어코리아) — 판정 경계 아님
+function w1Reasons(vm, text, tidy) {
+  const t = text.formula;
+  const parts = [];
+  const items = ITEM_ORDER.filter((k) => BAD_LEVELS.includes(vm.station?.grades?.[k]))
+    .map((k) => tidy(fillTemplate(t.stationItem, { item: text.itemNames?.[k] ?? k, level: vm.station.grades[k] })));
+  if (items.length && t['W-1item']) parts.push(fillTemplate(t['W-1item'], { items: items.join('·') }));
+  if (vm.alert?.active && vm.alert.name && t['W-1alert']) parts.push(fillTemplate(t['W-1alert'], { alertName: vm.alert.name }));
+  return parts.join(' · ');
+}
+
+// 등급 구간 줄 — 경계 숫자는 bounds(GRADE_DEFAULTS)에서. 점수는 정수라 "보통 mid~high−1 · 낮음 mid−1 이하"
+function bandText(t, bounds) {
+  if (!t.band || !bounds) return null;
+  return fillTemplate(t.band, { high: bounds.high, mid: bounds.mid, midMax: bounds.high - 1, lowMax: bounds.mid - 1 });
+}
+
+// ---------- 근거 표 ↔ 지도 연결 (F-UI2 2단계) ----------
+// 누른 사업장 id 하나만 기억한다. focusMap(id|null)은 지도(map.js focusFacility), markRows(id|null, { scroll })는 표 줄 강조.
+// 지도 쪽이 실패해도(카카오맵 없음 등) 표 동작은 계속한다
+// refocusLabel(id)(선택): 지도 이름표로 해제했을 때 다시 그린 그 이름표에 키보드 포커스(R-3 A, 사람 결정 12/6)
+export function createFacilityLink({ focusMap, markRows, refocusLabel }) {
+  let current = null;
+  const apply = (scroll) => {
+    try { focusMap(current); } catch (e) { console.warn('지도 강조 실패:', e?.message); }
+    markRows(current, { scroll });
+    return current;
+  };
+  return {
+    get current() { return current; },
+    // 표 버튼: 같은 사업장을 다시 누르면 해제, 다른 사업장이면 옮김
+    toggle(id) { current = current === id ? null : id; return apply(false); },
+    // 지도 이름표: 그 사업장으로 옮기고 표의 그 줄로 스크롤. 같은 사업장을 다시 누르면 해제(R-2 A, 사람 결정 12/6 — 표 버튼과 같은 동작)
+    fromMap(id) {
+      current = current === id ? null : id;
+      apply(true);
+      // 해제하면 이름표가 다시 그려져 방금 누른 버튼이 사라진다 → 새로 그린 그 사업장 이름표로 포커스(묶음이면 묶음 버튼)
+      if (current == null && refocusLabel) {
+        try { refocusLabel(id); } catch (e) { console.warn('이름표 포커스 실패:', e?.message); }
+      }
+      return current;
+    },
+    // 새 결과를 그릴 때 — 이전 강조를 버린다(지도·표는 새로 그려지므로 호출하지 않음)
+    reset() { current = null; },
+  };
+}
+
+// 사업장 이름 버튼(표 두 곳 공통) — 누르면 main.js가 document에서 받아 link.toggle(id)
+export function facilityButton(f) {
+  return el('button', { type: 'button', class: 'fac-link', 'data-fac-id': f.id, 'aria-pressed': 'false', text: f.label });
+}
+
+// 표 줄 강조 — 버튼 aria-pressed + 줄 class(굵기·테두리). scroll이면 근거 표(있으면) 또는 사업장 표의 그 줄로 스크롤
+export function markFacilityRows(id, { scroll = false } = {}) {
+  for (const btn of document.querySelectorAll('button.fac-link[data-fac-id]')) {
+    const on = id != null && btn.dataset.facId === id;
+    btn.setAttribute('aria-pressed', String(on));
+    btn.closest('tr')?.classList.toggle('row-focused', on);
+  }
+  if (!scroll || id == null) return;
+  const rows = [...document.querySelectorAll('tr.row-focused')];
+  const target = rows.find((r) => r.closest('#evidence')) ?? rows[0];
+  if (!target) return;
+  const details = target.closest('details');
+  if (details && !details.open) details.open = true;
+  target.scrollIntoView({ block: 'center' });
+  target.querySelector('button.fac-link')?.focus({ preventScroll: true });
+}
+
 // ---------- 판정 근거 표 (F-09, PRD 8.5) ----------
 
 // 허용각 머리글 — 판정에 쓴 φ와 분해 값을 그대로 보여 준다(다시 계산하지 않음, 표시용 반올림만)
@@ -264,11 +386,19 @@ function deltaCell(s, calm) {
   return s.delta_deg == null ? name : `${s.delta_deg}° (${name})`;
 }
 
-export function renderEvidence(root, vm, text) {
+// bounds: 등급 경계(GRADE_DEFAULTS) — 구간 줄 표시용(F-UI2)
+export function renderEvidence(root, vm, text, bounds = GRADE_DEFAULTS) {
   root.replaceChildren();
   root.append(el('h2', { class: 'card-title', text: '판정 근거 (바람으로 추정 · 상위 3곳)' }));
   root.append(el('p', { class: 'phi-header', text: phiHeader(vm.wind, text) }));
-  root.append(el('p', { class: 'muted', text: `종합 점수 ${vm.total} → 판정 ${vm.grade} · 반경 ${vm.radius_km}km` }));
+  // F-UI2 계산식 + 등급 구간(PRD 9장). 만들 수 없으면(어긋남·옛 데이터) 예전 한 줄로
+  const fx = formulaText(vm, text, bounds);
+  if (fx) {
+    root.append(el('p', { class: 'formula-line', text: `${fx.line} · 반경 ${vm.radius_km}km` }));
+    if (fx.band) root.append(el('p', { class: 'muted formula-band', text: fx.band }));
+  } else {
+    root.append(el('p', { class: 'muted', text: `종합 점수 ${vm.total} → 판정 ${vm.grade} · 반경 ${vm.radius_km}km` }));
+  }
   if (vm.advice.rule === 'W-1') root.append(el('p', { class: 'advice-note', text: text.w1TableNote }));
 
   const top = vm.facilities.filter((f) => f.top);
@@ -279,7 +409,7 @@ export function renderEvidence(root, vm, text) {
     const s = f.score;
     const lv = levelStyle(f.level_pct);
     return el('tr', { class: s.excluded ? 'row-excluded' : null },
-      el('th', { scope: 'row', text: f.label }),
+      el('th', { scope: 'row' }, f.id ? facilityButton(f) : f.label),
       el('td', { text: precisionLabel(f) }),
       el('td', { text: `${s.distance_km}km` }),
       el('td', { text: deltaCell(s, vm.wind.calm) }),

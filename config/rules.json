@@ -48,8 +48,22 @@
     },
     "stagnation": {
       "line": "대기정체: {level}",
-      "unknown": "대기정체지수 확인 불가",
-      "formula": "대기정체 {level} +{bonus}"
+      "unknown": "대기정체지수 확인 불가"
+    },
+    "formula": {
+      "maxS": "사업장 최고 {maxS}",
+      "calmMaxS": "바람이 거의 없어 사업장 점수 {maxS}",
+      "stagnation": "대기정체 {level} {bonus}",
+      "station": "측정소 {items} {bonus}",
+      "stationItem": "{item} {level}",
+      "sum": "{terms} = {total} → {grade}",
+      "calmStagnant": "정온 규칙(바람 거의 없음 · 3km 안 사업장 · 대기정체 {level}) → {grade}",
+      "noFacility": "반경 안 사업장 없음 → {grade}",
+      "band": "높음 {high} 이상 · 보통 {mid}~{midMax} · 낮음 {lowMax} 이하",
+      "W-1": "· {reasons} → W-1 측정값 기준으로 \"{headline}\"",
+      "W-1item": "측정소 {items}",
+      "W-1alert": "{alertName} 발령 중",
+      "W-0": "→ W-0 측정소 값 확인 불가로 \"{headline}\""
     },
     "w1LowNote": "굴뚝 쪽 바람은 아니지만, 측정소 공기 상태가 좋지 않아요",
     "w1TableNote": "창문 안내는 측정소 실측값(W-1)에 따라 정해졌습니다",
@@ -159,7 +173,7 @@
     "limitW1": "굴뚝·바람 판정 + 측정소 나쁨 우선(W-1)"
   },
   "basis": {
-    "text": "PRD 8.4·8.4.1·8.5·6장 예외 흐름 문구 (Q-3 결정, v0.8.1) · text.validation = S6 검증 결과 화면 문구(F-28UI, 사람 승인 12/4, limits는 검토 G2 반영 — PRD 8.6 한계 14·15 포함) · text.explain = AI 해설 카드 문구(F-15, 사람 승인 12/5) — 판정 임계값 아님",
+    "text": "PRD 8.4·8.4.1·8.5·6장 예외 흐름 문구 (Q-3 결정, v0.8.1) · text.validation = S6 검증 결과 화면 문구(F-28UI, 사람 승인 12/4, limits는 검토 G2 반영 — PRD 8.6 한계 14·15 포함) · text.explain = AI 해설 카드 문구(F-15, 사람 승인 12/5) — 판정 임계값 아님 · text.formula = 근거 표 계산식(F-UI2, PRD 9장) — 정온 기준(CALM_NEAR_KM) 바꾸면 text.formula.calmStagnant의 \"3km\"도 같이",
     "sigmaYRatio": "문헌: Briggs(1973) 시골 계수, Turner 워크북 [S27] — 원문 확인 필요 (PRD 8.3절 (6))",
     "windUncertDeg": "가정: D등급에서 v0.4 φ(30/45/60°)와 비슷해지도록 정한 초기값, 8.9절 실측 보정 예정 (Q-19)",
     "phiMin": "가정: 16방위 1칸(22.5°), 8.8절 위치 오차 예산의 전제 유지",

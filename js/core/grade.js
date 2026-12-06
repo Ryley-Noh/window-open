@@ -50,6 +50,13 @@ function stationBonus(station) {
   return BAD.has(g.no2) || BAD.has(g.so2) ? STATION_BONUS : 0;
 }
 
+// F-UI2 측정소 가산의 이유 — '나쁨' 이상인 항목(no2·so2 순서). 가산 계산(stationBonus)은 그대로, 화면 계산식용 이유만
+function stationBadItems(station) {
+  if (!station?.ok) return [];
+  const g = station.grades ?? {};
+  return ['no2', 'so2'].filter((k) => BAD.has(g[k]));
+}
+
 // PRD 8.4 등급 기준 (default·calm 경로)
 // bounds(선택, F-28c 검증 도구의 숫자 시험용): { high, mid }. 없으면 지금 상수(앱은 넘기지 않는다)
 export function gradeOf(total, bounds = GRADE_DEFAULTS) {
@@ -106,7 +113,8 @@ export function judge({ facilities, home, wind, phi, stagnation, station, radius
   });
 
   // 5. 지역 가산 (PRD 8.3 (8)). Q-13 몰림 가산은 미결이라 넣지 않는다
-  const bonus = { stagnation: stagnationBonus(stagnation), station: stationBonus(station) };
+  // stationItems(F-UI2): 측정소 가산이 어느 항목 때문인지 — 계산에는 쓰지 않는다
+  const bonus = { stagnation: stagnationBonus(stagnation), station: stationBonus(station), stationItems: stationBadItems(station) };
 
   // 6. 종합 점수 T = max(S) + 지역 가산 (PRD 8.3 (9) — 합산 아님)
   const maxS = scored.reduce((m, s) => Math.max(m, s.total), 0);
@@ -135,7 +143,8 @@ export function judge({ facilities, home, wind, phi, stagnation, station, radius
     .map(({ shapeKm, ...rest }) => rest);
   const top = ranked.slice(0, TOP_N);
 
-  return { total, grade, reasonKey, calm, bonus, top, scored: ranked, alignedCount, inRadius: scored.length, unlocated };
+  // maxS(F-UI2, Q-22 출력 추가 — 사람 승인 12/6): 위 6단계 값 그대로. 화면 계산식이 다시 더하지 않고 받아 쓴다
+  return { total, maxS, grade, reasonKey, calm, bonus, top, scored: ranked, alignedCount, inRadius: scored.length, unlocated };
 }
 
 // ---------- 창문 안내 결정 (F-08, PRD 8.4, 8.4.1) ----------

@@ -20,6 +20,8 @@
   },
   "grade": "낮음",
   "total": 0,
+  "max_s": 0,
+  "bonus": {"stagnation": 0, "station": 0, "stationItems": []},
   "reasonKey": "default",
   "alert": null,
   "station": {

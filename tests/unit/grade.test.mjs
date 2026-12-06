@@ -251,3 +251,36 @@ test('judge scored: top은 scored 앞 3곳과 같다(정렬 규칙 그대로)', 
   assert.deepEqual(r.top, r.scored.slice(0, 3));
   assert.deepEqual(r.scored.map((f) => f.id), ['B', 'A', 'D', 'C']);
 });
+
+// ---------- F-UI2 judge 출력 추가: maxS · bonus.stationItems (Q-22 출력 1개 추가, 사람 승인 12/6) ----------
+// 계산·등급·reasonKey는 그대로 — 내부 값(maxS)과 측정소 가산 이유(stationItems)만 돌려준다
+const STN = (no2, so2) => ({ ok: true, grades: { ...OK.grades, no2, so2 } });
+
+test('GRADE-MAXS maxS = 사업장 점수 최댓값, total = maxS + bonus.stagnation + bonus.station', J, () => {
+  const wind = { vec: 0, wsd: 3 }, phi = RL.legacyHalfAngle(3);
+  const r = judge({ facilities: FIVE(), wind, phi, stagnation: 75, station: STN('나쁨', '좋음') });
+  assert.equal(r.maxS, Math.max(...r.scored.map((s) => s.total)));
+  assert.equal(r.maxS, r.top[0].total, '정렬 첫 사업장 점수');
+  assert.equal(r.total, r.maxS + r.bonus.stagnation + r.bonus.station);
+  assert.equal(r.total, r.maxS + 2, '대기정체 높음 +1 + 측정소 NO₂ 나쁨 +1');
+  // 사업장 0곳 → maxS 0 / 정온 → maxS 0(가산만)
+  const none = judge({ facilities: [], wind, phi, stagnation: 100 });
+  assert.equal(none.maxS, 0);
+  assert.equal(none.total, none.bonus.stagnation);
+  const calm = judge({ facilities: [pointFac('A', 2, 10, 20)], wind: { vec: 0, wsd: 0.3 }, phi: null, stagnation: 75 });
+  assert.equal(calm.maxS, 0);
+  assert.equal(calm.total, calm.maxS + calm.bonus.stagnation + calm.bonus.station);
+});
+
+test('GRADE-MAXS bonus.stationItems — NO₂만 / SO₂만 / 둘 다 / 없음 / 측정소 실패', J, () => {
+  const wind = { vec: 0, wsd: 3 }, phi = RL.legacyHalfAngle(3);
+  const run = (station) => judge({ facilities: [pointFac('A', 2, 10, 20)], wind, phi, station }).bonus;
+  assert.deepEqual(run(STN('나쁨', '좋음')), { stagnation: 0, station: 1, stationItems: ['no2'] });
+  assert.deepEqual(run(STN('보통', '매우나쁨')), { stagnation: 0, station: 1, stationItems: ['so2'] });
+  assert.deepEqual(run(STN('매우나쁨', '나쁨')), { stagnation: 0, station: 1, stationItems: ['no2', 'so2'] }, '둘 다여도 +1');
+  assert.deepEqual(run(STN('좋음', '보통')), { stagnation: 0, station: 0, stationItems: [] });
+  assert.deepEqual(run({ ok: false, grades: { no2: '나쁨' } }), { stagnation: 0, station: 0, stationItems: [] }, '응답 실패면 가산·이유 없음');
+  assert.deepEqual(run(null), { stagnation: 0, station: 0, stationItems: [] });
+  // PM2.5 나쁨은 W-1 판단용이지 판정 가산이 아니다
+  assert.deepEqual(run({ ok: true, grades: { ...OK.grades, pm25: '나쁨' } }).stationItems, []);
+});

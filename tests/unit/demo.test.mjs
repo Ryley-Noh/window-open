@@ -70,6 +70,17 @@ for (const k of [...OLD, ...NEW]) {
   });
 }
 
+// F-UI2 DEMO-J 확장 — 계산식 줄(formulaText)이 쓰는 max_s·bonus도 judge() 값 그대로(파일과 코드가 어긋나면 실패, 고치지 말고 보고)
+for (const k of [...OLD, ...NEW]) {
+  test(`DEMO-J ${k} — max_s·bonus가 judge() maxS·bonus와 같다 (F-UI2)`, has(k) ? NJ : { skip: `${demoPath(k)} 없음` }, () => {
+    const d = demo(k);
+    const { out } = rejudge(d);
+    assert.equal(d.max_s, out.maxS, 'max_s');
+    assert.deepEqual(d.bonus, out.bonus, 'bonus');
+    assert.equal(d.total, d.max_s + d.bonus.stagnation + d.bonus.station, 'total = max_s + 가산');
+  });
+}
+
 // 새 시나리오는 사업장 목록(순서·점수·top)까지 judge() 그대로
 for (const k of NEW) {
   test(`DEMO-J ${k} — 사업장 순서·점수·top이 judge() scored 그대로`, has(k) ? NJ : { skip: `${demoPath(k)} 없음` }, () => {
