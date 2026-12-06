@@ -26,13 +26,13 @@
   </style>
 </head>
 <body>
-  <h1>사업장 위치 데이터셋 빌드 (F-02·F-02b · PRD 10.2)</h1>
+  <h1>사업장 위치 데이터셋 빌드 (F-02·F-02b·F-02c · PRD 10.2)</h1>
   <p class="muted">1회성 빌드 도구. 인허가 원본 파일은 이 브라우저 안에서만 읽고, 사업자등록번호·전화번호 등은 읽자마자 버린다. 결과는 저장소에 직접 쓰지 않고 다운로드만 한다.</p>
 
   <ol class="steps">
     <li>준비 상태: <span id="prep">불러오는 중…</span></li>
     <li>인허가 원본 선택 (<code>permit_ulsan.json</code>, 저장소 밖 파일): <input type="file" id="permitFile" accept=".json,application/json" disabled></li>
-    <li>보고서 확인 → 다운로드 버튼으로 <code>facilities.json</code>을 받아 사람이 <code>data/</code>에 넣는다</li>
+    <li>보고서 확인(3c 위치 신뢰 등급 포함) → <code>facilities.F-02c.json</code>을 내려받아 <code>tools/data/out/</code>에 둔다 → 판정 전/후 비교·사람 확인 뒤 <code>data/</code>에 넣는다</li>
   </ol>
 
   <div id="out"></div>

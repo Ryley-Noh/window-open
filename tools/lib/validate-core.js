@@ -583,7 +583,7 @@ export const LIMIT_TEXT = {
   noLevel: 'TMS 이력이 없어 배출 수준 점수와 지역 가산을 뺐다(PRD 8.9.3 가정).',
   peakSeason: '남남동(157.5°) CPF 봉우리는 상관관계이며, 계절 영향(계절마다 다른 바람 방향·농도)이 섞였을 수 있다.',
   pointApprox: '(나)는 사업장을 인허가 주소 대표점 1개로 본다. 실제 굴뚝과 수백 m~1km 어긋날 수 있다(PRD 8.8).',
-  insideA: '(가)에서 측정소가 사업장 원(반경 1km) 안이면 풍향과 무관하게 높음이 된다(Q-14).',
+  insideA: '(가)에서 측정소가 사업장 원(facilities.json 반경 — A 0.5km(대형 단지 1km)·B 1km) 안이면 풍향과 무관하게 높음이 된다(Q-14).',
   wdCode: 'ASOS 풍향은 16방위 코드(10° 반올림 값)를 16방위 중심각으로 되돌려 썼다.',
   pooledP90Mix: '합산 표의 비율은 측정소마다 다른 P90으로 정한 고농도 여부를 섞은 것이다. 등급별 시간이 측정소마다 크게 달라 한 측정소가 합산을 좌우할 수 있다(F-28 결정 B).',
   p90Basis: 'P90은 바람 조건으로 빼기 전 유효 SO₂ 전체로 정했고, 등급표 비율은 정온·결측·QC 등을 뺀 시간으로 셌다. 그래서 등급표 전체의 고농도 비율이 정확히 10%가 아니다.',
@@ -810,7 +810,7 @@ export async function runValidationRows({
       binDeg: BIN_DEG_16, gradeMinHours: MIN_GRADE_HOURS,
       p90: '측정소별 유효 SO₂ 전체, 오름차순 v[floor(0.9n)], ≥ 처리',
       radiusKm, home: '측정소 좌표 = 집', levelPct: null, regionalBonus: 'none',
-      shapes: { a: '원 r 1km(facilities.json 그대로)', b: '같은 중심, r 0(점) — 주 지표' },
+      shapes: { a: '원(facilities.json 반경 — A 0.5km(대형 단지 1km)·B 1km)', b: '같은 중심, r 0(점) — 주 지표' },
       split: sp === 'day'
         ? '짝수 날로 선택, 홀수 날로 확인 (날 = 측정 구간 시작 시각 기준)'
         : '짝수 달로 선택, 홀수 달로 확인 (달 = 측정 구간 시작 시각 기준)',
@@ -908,7 +908,7 @@ export function reportMarkdown(r) {
     return `| ${name} | ${label} | ${g('높음')} | ${g('보통')} | ${g('낮음')} | ${fx(t.discrimination)} | ${orderLabel(holds)} |`;
   };
   const gradeHead = (first) => [`| ${first} | 허용각 | 높음 시간 | 높음 비율 | 보통 시간 | 보통 비율 | 낮음 시간 | 낮음 비율 | 구분력 | 순서 |`, '|---|---|---|---|---|---|---|---|---|---|'];
-  const blocks = [['(나) 점 — 주 지표', ['b-v0.4', 'b-v0.6']], ['(가) 원 r 1km — 앱과 같은 입력', ['a-v0.4', 'a-v0.6']]];
+  const blocks = [['(나) 점 — 주 지표', ['b-v0.4', 'b-v0.6']], ['(가) 원(facilities.json 반경 — A 0.5km(대형 단지 1km)·B 1km) — 앱과 같은 입력', ['a-v0.4', 'a-v0.6']]];
   for (const [label, ids] of blocks) {
     L.push('', `## 규칙 재현 ${label}`, '', ...gradeHead('측정소'));
     const list = [...r.stations.map((s) => [s.name, s.tables]), [`${nSt}곳 합산`, r.pooled]];

@@ -13,7 +13,8 @@
 //   node tools/run-validation.mjs --batch L --grid --api tools/data/api-20261202
 //                                                                          F-28c 판정 숫자 조합 시험(E·D·G 80개, L만). 결과 tools/data/out/grid-L.*
 //                                                                          확인 후 같은 명령에 --write → docs/F-28c.grid-L.md
-// 옵션: --out <폴더>  --write  --stations 이름,이름  --period YYYY-MM:YYYY-MM  --ak csv|final-years|api  --asos csv|api
+// F-02c: --facilities <파일> — data/facilities.json 대신 후보(tools/data/out/facilities.F-02c.json 등)로 계산. 시험 옵션이라 --write와 함께 못 씀
+// 옵션: --out <폴더>  --write  --facilities <파일>  --stations 이름,이름  --period YYYY-MM:YYYY-MM  --ak csv|final-years|api  --asos csv|api
 //       --ak-csv <파일> --asos-csv <파일> --final <폴더> --coords-from <validation.json>  --compare <validation.json>
 
 import { readFileSync, writeFileSync, readdirSync, existsSync, mkdirSync, statSync } from 'node:fs';
@@ -189,11 +190,17 @@ if (o.grid && o.batch !== 'L') fail('--grid는 --batch L에서만 쓸 수 있음
 if (o.grid && o.compare) fail('--grid와 --compare는 함께 쓸 수 없음');
 if (o.grid2 && !o.grid) fail('--grid2는 --grid와 함께 써야 함');
 // 결정 W(12/2): 재현·시험용 옵션과 --write를 함께 쓰면 거부 — 저장본(data/·docs/)이 옛 좌표·잘린 기간 결과로 덮어써지는 것 방지
-const TRIAL_OPTS = ['coords-from', 'period', 'stations', 'ak', 'asos', 'ak-csv', 'asos-csv', 'final'];
+const TRIAL_OPTS = ['coords-from', 'period', 'stations', 'ak', 'asos', 'ak-csv', 'asos-csv', 'final', 'facilities'];
 if (o.write) {
   const used = TRIAL_OPTS.filter((k) => k in o);
   if (used.length) fail(`--write는 묶음 기본 입력으로만 쓸 수 있음 — 함께 준 옵션: ${used.map((k) => `--${k}`).join(' ')}. 재현·시험 결과는 --out 폴더에서 확인`);
 }
+// F-02c — 판정에 쓸 사업장 파일(기본 data/facilities.json)
+// 검토 R6(12/6): 값 없이 --facilities만 주면 멈춘다(TypeError 대신)
+if ('facilities' in o && typeof o.facilities !== 'string') fail('--facilities 뒤에 사업장 파일 경로가 필요');
+const FACILITIES_PATH = o.facilities ? resolve(o.facilities) : P('data', 'facilities.json');
+if (!existsSync(FACILITIES_PATH)) fail(`사업장 파일이 없음: ${FACILITIES_PATH}`);
+console.log(`사업장: ${o.facilities ? FACILITIES_PATH : 'data/facilities.json'}`);
 const akKind = o.ak ?? B.ak;
 const asosKind = o.asos ?? B.asos;
 if (akKind === 'api' || asosKind === 'api') {
@@ -226,7 +233,7 @@ if (o.grid) {
   const second = Boolean(o.grid2);
   const g = await runGridRows({
     asosRows: asos.rows, akRows: ak.rows,
-    facilitiesJson: readJson(P('data', 'facilities.json')), rulesCfg: readJson(P('config', 'rules.json')),
+    facilitiesJson: readJson(FACILITIES_PATH), rulesCfg: readJson(P('config', 'rules.json')),
     stations, radiusKm: RADIUS_KM, generatedAt: new Date().toISOString(), batch: B.core, period,
     onProgress: ({ station, fraction }) => {
       if (station && station !== last) {
@@ -264,7 +271,7 @@ if (o.grid) {
 let lastStation = null;
 const result = await runValidationRows({
   asosRows: asos.rows, akRows: ak.rows,
-  facilitiesJson: readJson(P('data', 'facilities.json')), rulesCfg: readJson(P('config', 'rules.json')),
+  facilitiesJson: readJson(FACILITIES_PATH), rulesCfg: readJson(P('config', 'rules.json')),
   stations, radiusKm: RADIUS_KM, offsets: OFFSETS, generatedAt: new Date().toISOString(),
   batch: B.core, period, akFlagged: ak.flagged,
   onProgress: ({ station, fraction }) => {

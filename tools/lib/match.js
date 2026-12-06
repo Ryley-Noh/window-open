@@ -330,6 +330,68 @@ export function toFacilityRecord(tmsName, result, latlng, geo = null, locations 
   return rec;
 }
 
+// ---------- 위치 신뢰 등급 후보 (F-02c 1단계) ----------
+
+// PRD 10.2.4 (가정 값) — A: 두 출처 1km 이내, r = √(용지면적/π) 없으면 0.5km, 상한 1.5km / 검토: 2km 이상(사람 확인 12/5)
+export const A_AGREE_KM = 1;
+export const REVIEW_KM = 2;
+export const A_DEFAULT_RADIUS_KM = 0.5;
+export const MAX_RADIUS_KM = 1.5;
+
+// PRD 10.2.4 — 두 출처 거리(km) → { grade: 'A'|'B'|'review', r_km, reason }. areaM2: 용지면적(m², 없으면 null)
+export function gradeByDistance(distKm, { areaM2 = null } = {}) {
+  if (distKm <= A_AGREE_KM) {
+    const hasArea = Number.isFinite(areaM2) && areaM2 > 0;
+    const r = hasArea ? Math.min(Math.sqrt(areaM2 / Math.PI) / 1000, MAX_RADIUS_KM) : A_DEFAULT_RADIUS_KM;
+    return { grade: 'A', r_km: r, reason: hasArea ? '두 출처 1km 이내 · 용지면적 반경' : '두 출처 1km 이내 · 용지면적 없음' };
+  }
+  if (distKm < REVIEW_KM) return { grade: 'B', r_km: B_RADIUS_KM, reason: '두 출처 1~2km 차이' };
+  return { grade: 'review', r_km: null, reason: '두 출처 2km 이상 차이 — 사람 확인(빌드 멈춤)' };
+}
+
+// PRD 10.2.4 — 인허가 좌표 ↔ 카카오 주소 좌표로 등급 후보
+// permitLatLng: 인허가 좌표(WGS84) 또는 null(카카오로만 위치를 얻은 곳 — 출처 하나)
+// geo: find.js pickGeocode 반환값({ state, count, lat, lng, ulsan }) 또는 null(조회 못 함). "OK + 1건 + 울산"만 쓴다
+// complex: 대형 단지(PRD 10.2.5) — 등급만 기록하고 도형은 F-27 규칙 그대로(keepShape, 원 대체 r 1km)
+// 반환: { grade, r_km, dist_m(없으면 null), reason, keepShape }
+export function gradeCandidate({ permitLatLng = null, geo = null, areaM2 = null, complex = false } = {}) {
+  const keep = (g) => ({ ...g, keepShape: complex, r_km: complex && g.r_km != null ? B_RADIUS_KM : g.r_km });
+  const stayB = (reason) => keep({ grade: 'B', r_km: B_RADIUS_KM, dist_m: null, reason });
+  if (!permitLatLng) return stayB('출처 하나(인허가 좌표 없음) — B 그대로');
+  if (!geo) return stayB('카카오 조회 못 함 — B 그대로');
+  // 검토 R2(12/6): pickGeocode가 ok면 1건을 보장하지만, 단독 호출에서도 count가 1이 아니면 거리로 쓰지 않는다
+  if (geo.state === 'multi' || (geo.state === 'ok' && geo.count != null && geo.count !== 1)) return stayB(`카카오 여러 건(${geo.count}) — B 그대로`);
+  if (geo.state !== 'ok' || !Number.isFinite(geo.lat) || !Number.isFinite(geo.lng)) {
+    return stayB(`카카오 0건${geo.error ? `(${geo.error})` : ''} — B 그대로`);
+  }
+  if (!geo.ulsan) return stayB('카카오 결과 울산 밖 — B 그대로');
+  const distKm = haversineKm(permitLatLng, geo);
+  const g = gradeByDistance(distKm, { areaM2 });
+  return keep({ ...g, dist_m: distKm * 1000 });
+}
+
+// F-02c 2단계 — 등급 후보를 facilities 레코드에 반영(새 객체, 입력은 그대로)
+// 인허가 원(origin permit)만 바꾼다: A → r 후보(0.5km, 대형 단지는 1km 그대로) / 거리 비교가 됐으면 source에 kakao:address
+// 검토(2km 이상)는 사람 확인 전이라 B·r 1km 그대로 두고 note만 남긴다. 카카오로만 위치를 얻은 곳·unknown은 그대로
+export function applyGrade(rec, cand) {
+  const circle = rec?.shapes?.[0];
+  if (!cand || rec.grade === 'unknown' || circle?.type !== 'circle' || circle.origin !== 'permit') return rec;
+  const out = { ...rec, shapes: rec.shapes.map((s) => ({ ...s })), source: [...rec.source] };
+  const d = cand.dist_m != null ? `${Math.round(cand.dist_m)}m` : null;
+  if (d && !out.source.includes(KAKAO_SOURCE)) out.source.push(KAKAO_SOURCE);
+  let note;
+  if (cand.grade === 'A' || cand.grade === 'B') {
+    out.grade = cand.grade;
+    out.shapes[0].r_km = cand.r_km;
+    note = d ? `${cand.grade} — 인허가·카카오 주소 좌표 ${d} 차이(PRD 10.2.4)` : `B — ${cand.reason}`;
+  } else {
+    note = `검토 — 인허가·카카오 주소 좌표 ${d} 차이, 사람 확인 전 B 유지`;
+  }
+  if (cand.keepShape) note += ' · 대형 단지(도형은 F-27, 원 대체 r 1km)';
+  out.note = rec.note ? `${rec.note} · ${note}` : note;
+  return out;
+}
+
 // ---------- TMS·대형 단지 ----------
 
 // TMS 배출구 수: fact_manage_nm(원문 그대로) + stack_code 기준

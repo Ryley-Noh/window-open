@@ -1,6 +1,6 @@
 {
   "version": 2,
-  "generatedAt": "2026-12-05T08:09:55.188Z",
+  "generatedAt": "2026-12-06T09:58:10.921Z",
   "batch": {
     "id": "final-7m",
     "confirmed": true,
@@ -27,7 +27,7 @@
     "levelPct": null,
     "regionalBonus": "none",
     "shapes": {
-      "a": "원 r 1km(facilities.json 그대로)",
+      "a": "원(facilities.json 반경 — A 0.5km(대형 단지 1km)·B 1km)",
       "b": "같은 중심, r 0(점) — 주 지표"
     },
     "split": "짝수 달로 선택, 홀수 달로 확인 (달 = 측정 구간 시작 시각 기준)",
@@ -38,7 +38,7 @@
       "name": "부곡동(울산)",
       "lat": 35.497129,
       "lng": 129.338806,
-      "insideCircles": 6,
+      "insideCircles": 2,
       "so2": {
         "p90Ppm": 0.0062,
         "shareAtOrAbove": 0.101,
@@ -1241,7 +1241,7 @@
       "name": "여천동(울산)",
       "lat": 35.515703,
       "lng": 129.35892,
-      "insideCircles": 8,
+      "insideCircles": 0,
       "so2": {
         "p90Ppm": 0.0065,
         "shareAtOrAbove": 0.1042,
@@ -2804,65 +2804,65 @@
         "a-v0.4": {
           "all": {
             "n": 4717,
-            "discrimination": 3.467,
+            "discrimination": 1.781,
             "rows": {
               "높음": {
-                "n": 4160,
-                "high": 437,
-                "share": 0.105
+                "n": 4031,
+                "high": 436,
+                "share": 0.1082
               },
               "보통": {
-                "n": 458,
-                "high": 44,
-                "share": 0.0961
+                "n": 406,
+                "high": 31,
+                "share": 0.0764
               },
               "낮음": {
-                "n": 99,
-                "high": 3,
-                "share": 0.0303
+                "n": 280,
+                "high": 17,
+                "share": 0.0607
               }
             }
           },
           "orderHolds": true,
           "even": {
             "n": 2653,
-            "discrimination": 7.212,
+            "discrimination": 2.177,
             "rows": {
               "높음": {
-                "n": 2316,
-                "high": 261,
-                "share": 0.1127
+                "n": 2256,
+                "high": 260,
+                "share": 0.1152
               },
               "보통": {
-                "n": 273,
-                "high": 21,
-                "share": 0.0769
+                "n": 227,
+                "high": 14,
+                "share": 0.0617
               },
               "낮음": {
-                "n": 64,
-                "high": 1,
-                "share": 0.0156
+                "n": 170,
+                "high": 9,
+                "share": 0.0529
               }
             }
           },
           "odd": {
             "n": 2064,
-            "discrimination": 1.67,
+            "discrimination": 1.363,
             "rows": {
               "높음": {
-                "n": 1844,
+                "n": 1775,
                 "high": 176,
-                "share": 0.0954
+                "share": 0.0992
               },
               "보통": {
-                "n": 185,
-                "high": 23,
-                "share": 0.1243
+                "n": 179,
+                "high": 17,
+                "share": 0.095
               },
               "낮음": {
-                "n": 35,
-                "high": 2,
-                "share": 0.0571
+                "n": 110,
+                "high": 8,
+                "share": 0.0727
               }
             }
           }
@@ -2870,65 +2870,65 @@
         "a-v0.6": {
           "all": {
             "n": 4717,
-            "discrimination": 3.46,
+            "discrimination": 1.943,
             "rows": {
               "높음": {
-                "n": 4187,
-                "high": 439,
-                "share": 0.1048
+                "n": 4024,
+                "high": 436,
+                "share": 0.1083
               },
               "보통": {
-                "n": 431,
-                "high": 42,
-                "share": 0.0974
+                "n": 424,
+                "high": 33,
+                "share": 0.0778
               },
               "낮음": {
-                "n": 99,
-                "high": 3,
-                "share": 0.0303
+                "n": 269,
+                "high": 15,
+                "share": 0.0558
               }
             }
           },
           "orderHolds": true,
           "even": {
             "n": 2653,
-            "discrimination": 7.181,
+            "discrimination": 2.141,
             "rows": {
               "높음": {
-                "n": 2326,
-                "high": 261,
-                "share": 0.1122
+                "n": 2253,
+                "high": 260,
+                "share": 0.1154
               },
               "보통": {
-                "n": 263,
-                "high": 21,
-                "share": 0.0798
+                "n": 233,
+                "high": 14,
+                "share": 0.0601
               },
               "낮음": {
-                "n": 64,
-                "high": 1,
-                "share": 0.0156
+                "n": 167,
+                "high": 9,
+                "share": 0.0539
               }
             }
           },
           "odd": {
             "n": 2064,
-            "discrimination": 1.674,
+            "discrimination": 1.689,
             "rows": {
               "높음": {
-                "n": 1861,
-                "high": 178,
-                "share": 0.0956
+                "n": 1771,
+                "high": 176,
+                "share": 0.0994
               },
               "보통": {
-                "n": 168,
-                "high": 21,
-                "share": 0.125
+                "n": 191,
+                "high": 19,
+                "share": 0.0995
               },
               "낮음": {
-                "n": 35,
-                "high": 2,
-                "share": 0.0571
+                "n": 102,
+                "high": 6,
+                "share": 0.0588
               }
             }
           }
@@ -3536,65 +3536,65 @@
     "a-v0.4": {
       "all": {
         "n": 14096,
-        "discrimination": 3.371,
+        "discrimination": 1.697,
         "rows": {
           "높음": {
-            "n": 13539,
-            "high": 1383,
-            "share": 0.1021
+            "n": 13410,
+            "high": 1382,
+            "share": 0.1031
           },
           "보통": {
-            "n": 458,
-            "high": 44,
-            "share": 0.0961
+            "n": 406,
+            "high": 31,
+            "share": 0.0764
           },
           "낮음": {
-            "n": 99,
-            "high": 3,
-            "share": 0.0303
+            "n": 280,
+            "high": 17,
+            "share": 0.0607
           }
         }
       },
       "orderHolds": true,
       "even": {
         "n": 7942,
-        "discrimination": 6.615,
+        "discrimination": 1.965,
         "rows": {
           "높음": {
-            "n": 7605,
-            "high": 786,
-            "share": 0.1034
+            "n": 7545,
+            "high": 785,
+            "share": 0.104
           },
           "보통": {
-            "n": 273,
-            "high": 21,
-            "share": 0.0769
+            "n": 227,
+            "high": 14,
+            "share": 0.0617
           },
           "낮음": {
-            "n": 64,
-            "high": 1,
-            "share": 0.0156
+            "n": 170,
+            "high": 9,
+            "share": 0.0529
           }
         }
       },
       "odd": {
         "n": 6154,
-        "discrimination": 1.761,
+        "discrimination": 1.4,
         "rows": {
           "높음": {
-            "n": 5934,
+            "n": 5865,
             "high": 597,
-            "share": 0.1006
+            "share": 0.1018
           },
           "보통": {
-            "n": 185,
-            "high": 23,
-            "share": 0.1243
+            "n": 179,
+            "high": 17,
+            "share": 0.095
           },
           "낮음": {
-            "n": 35,
-            "high": 2,
-            "share": 0.0571
+            "n": 110,
+            "high": 8,
+            "share": 0.0727
           }
         }
       }
@@ -3602,65 +3602,65 @@
     "a-v0.6": {
       "all": {
         "n": 14096,
-        "discrimination": 3.369,
+        "discrimination": 1.849,
         "rows": {
           "높음": {
-            "n": 13566,
-            "high": 1385,
-            "share": 0.1021
+            "n": 13403,
+            "high": 1382,
+            "share": 0.1031
           },
           "보통": {
-            "n": 431,
-            "high": 42,
-            "share": 0.0974
+            "n": 424,
+            "high": 33,
+            "share": 0.0778
           },
           "낮음": {
-            "n": 99,
-            "high": 3,
-            "share": 0.0303
+            "n": 269,
+            "high": 15,
+            "share": 0.0558
           }
         }
       },
       "orderHolds": true,
       "even": {
         "n": 7942,
-        "discrimination": 6.606,
+        "discrimination": 1.931,
         "rows": {
           "높음": {
-            "n": 7615,
-            "high": 786,
-            "share": 0.1032
+            "n": 7542,
+            "high": 785,
+            "share": 0.1041
           },
           "보통": {
-            "n": 263,
-            "high": 21,
-            "share": 0.0798
+            "n": 233,
+            "high": 14,
+            "share": 0.0601
           },
           "낮음": {
-            "n": 64,
-            "high": 1,
-            "share": 0.0156
+            "n": 167,
+            "high": 9,
+            "share": 0.0539
           }
         }
       },
       "odd": {
         "n": 6154,
-        "discrimination": 1.761,
+        "discrimination": 1.732,
         "rows": {
           "높음": {
-            "n": 5951,
-            "high": 599,
-            "share": 0.1007
+            "n": 5861,
+            "high": 597,
+            "share": 0.1019
           },
           "보통": {
-            "n": 168,
-            "high": 21,
-            "share": 0.125
+            "n": 191,
+            "high": 19,
+            "share": 0.0995
           },
           "낮음": {
-            "n": 35,
-            "high": 2,
-            "share": 0.0571
+            "n": 102,
+            "high": 6,
+            "share": 0.0588
           }
         }
       }
@@ -4220,7 +4220,7 @@
     "측정소 SO₂에는 선박·도로 등 다른 배출원이 섞인다.",
     "TMS 이력이 없어 배출 수준 점수와 지역 가산을 뺐다(PRD 8.9.3 가정).",
     "(나)는 사업장을 인허가 주소 대표점 1개로 본다. 실제 굴뚝과 수백 m~1km 어긋날 수 있다(PRD 8.8).",
-    "(가)에서 측정소가 사업장 원(반경 1km) 안이면 풍향과 무관하게 높음이 된다(Q-14). 해당: 부곡동(울산)·여천동(울산).",
+    "(가)에서 측정소가 사업장 원(facilities.json 반경 — A 0.5km(대형 단지 1km)·B 1km) 안이면 풍향과 무관하게 높음이 된다(Q-14). 해당: 부곡동(울산).",
     "ASOS 풍향은 16방위 코드(10° 반올림 값)를 16방위 중심각으로 되돌려 썼다.",
     "합산 표의 비율은 측정소마다 다른 P90으로 정한 고농도 여부를 섞은 것이다. 등급별 시간이 측정소마다 크게 달라 한 측정소가 합산을 좌우할 수 있다(F-28 결정 B).",
     "P90은 바람 조건으로 빼기 전 유효 SO₂ 전체로 정했고, 등급표 비율은 정온·결측·QC 등을 뺀 시간으로 셌다. 그래서 등급표 전체의 고농도 비율이 정확히 10%가 아니다."

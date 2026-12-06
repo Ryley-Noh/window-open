@@ -1,13 +1,16 @@
 // tools/build-facilities.js — 사업장 위치 데이터셋 빌드 (F-02, PRD 10.2)
 // 흐름: TMS fixture·별칭표 불러오기 → 인허가 원본 파일 선택 → 필드 확인 → 허용 필드만 남김 → 매칭(tools/lib/match.js)
 //       → EPSG:5174 → WGS84(proj4, PRD 10.2.1 정의 그대로)
-//       → (F-02b) 인허가 좌표가 없으면 카카오 주소 검색(인허가 주소 또는 data/locations.json 공개 주소, OK + 1건만) → 등급·도형 → 보고서 + 다운로드
+//       → (F-02b) 인허가 좌표가 없으면 카카오 주소 검색(인허가 주소 또는 data/locations.json 공개 주소, OK + 1건만) → 등급·도형
+//       → (F-02c) 인허가 좌표가 있으면 인허가 주소를 카카오 주소 좌표와 비교 → 위치 신뢰 등급(PRD 10.2.4: A r 0.5km / B 1km, 대형 단지는 도형 그대로)
+//       → 보고서 + 다운로드
 // 민감 항목(BRNO·TELNO 등)은 pickPermit에서 버린다. 화면·콘솔·결과 파일 어디에도 남기지 않는다(PRD 13장).
 // Live Server로 저장소 루트(web/)를 열고 /tools/build-facilities.html에서 실행한다.
 import {
   PERMIT_FIELDS, MAX_CLASS, WIDENED_MAX_CLASS, OPERATING_CODE,
   pickPermit, parseBtpClass, permitXY, candidatePool, matchFacility,
   toFacilityRecord, summarizeCandidate, countStacks, detectComplexes, locationPlan,
+  geocodeQuery, gradeCandidate, applyGrade,
 } from './lib/match.js';
 import { pickGeocode } from './lib/find.js';
 
@@ -61,6 +64,7 @@ let TMS_NAMES = [];
 let STACKS = new Map();
 let ALIASES = [];
 let LOCATIONS = [];
+let COMPLEX_MEMBERS = new Map(); // F-02c — tms_name → 대형 단지 label (data/complexes.json)
 let geocoder = null;
 
 // F-02b — 카카오 SDK(autoload=false) 준비. 못 쓰면 null(인허가 좌표만으로 빌드)
@@ -92,11 +96,13 @@ function addressSearch(query) {
 
 async function prepare() {
   try {
-    const [tms, alias, loc] = await Promise.all([
+    const [tms, alias, loc, cxDef] = await Promise.all([
       fetch('../tests/fixtures/tms_ulsan.sample.json').then((r) => { if (!r.ok) throw new Error(`TMS fixture ${r.status}`); return r.json(); }),
       fetch('../data/aliases.json').then((r) => { if (!r.ok) throw new Error(`aliases.json ${r.status}`); return r.json(); }),
       fetch('../data/locations.json').then((r) => { if (!r.ok) throw new Error(`locations.json ${r.status}`); return r.json(); }),
+      fetch('../data/complexes.json').then((r) => { if (!r.ok) throw new Error(`complexes.json ${r.status}`); return r.json(); }),
     ]);
+    COMPLEX_MEMBERS = new Map((cxDef.complexes || []).flatMap((c) => c.members.map((n) => [n, c.label])));
     const items = tms.response.body.items;
     STACKS = countStacks(items);
     TMS_NAMES = [...STACKS.keys()]; // fact_manage_nm 원문 그대로(공백 포함), 처음 나온 순서
@@ -214,6 +220,23 @@ async function run(records) {
     r.kakao = ok;
     r.record = toFacilityRecord(r.name, r.result, r.latlng, ok, LOCATIONS);
   }
+  // F-02c — 인허가 좌표가 있는 곳: 인허가 주소를 카카오 주소 좌표로 → 두 출처 거리 → 등급(PRD 10.2.4). 같은 주소는 한 번
+  for (const r of rows.filter((x) => x.latlng && x.record.grade !== 'unknown')) {
+    r.gradeQuery = geocodeQuery(r.result.permit);
+    let geo = null;
+    if (geocoder && r.gradeQuery) {
+      if (!geoByQuery.has(r.gradeQuery)) {
+        progress.textContent = `등급 확인 — 카카오 주소 검색: ${r.gradeQuery}`;
+        geoByQuery.set(r.gradeQuery, await addressSearch(r.gradeQuery));
+      }
+      geo = geoByQuery.get(r.gradeQuery);
+    }
+    r.gradeGeo = geo;
+    r.complex = COMPLEX_MEMBERS.get(r.name) || '';
+    r.cand = gradeCandidate({ permitLatLng: r.latlng, geo, complex: !!r.complex });
+    r.record = applyGrade(r.record, r.cand);
+  }
+  progress.textContent = `카카오 주소 검색 ${geoByQuery.size}건(같은 주소는 한 번)`;
   const facilities = rows.map((r) => r.record);
   const builtAt = new Date().toISOString().slice(0, 10);
   const facilitiesJson = JSON.stringify({ built_at: builtAt, facilities }, null, 2) + '\n';
@@ -239,7 +262,7 @@ async function run(records) {
   const goalLine = `위치 확보율: 사업장 ${located.length}/${totalF} (${pct(located.length, totalF)}, 목표 ${GOAL_FACILITY * 100}%) · 배출구 ${locS}/${totalS} (${pct(locS, totalS)}, 목표 ${GOAL_STACK * 100}%)`;
   out.append(
     el('h2', {}, '3. 매칭 결과 (방법별)'),
-    table(['방법', '사업장', '배출구', '위치 확보(B) 사업장', '위치 확보(B) 배출구'], methodRows, [1, 2, 3, 4]),
+    table(['방법', '사업장', '배출구', '위치 확보 사업장', '위치 확보 배출구'], methodRows, [1, 2, 3, 4]),
     el('p', { class: located.length / totalF >= GOAL_FACILITY && locS / totalS >= GOAL_STACK ? 'ok' : 'warn' }, goalLine),
     el('p', { class: 'muted' }, 'fuzzy와 "후보 여러 개"는 확인 필요로 unknown 처리(사용자 결정 2026-11-29). 매칭됐지만 좌표가 없는 곳도 unknown(카카오 보완은 F-02b).'),
   );
@@ -258,6 +281,23 @@ async function run(records) {
     ]), [1]),
   );
   if (geoBad.length) out.append(el('p', { class: 'err' }, `멈춤(보고): 카카오 결과가 "OK + 1건 + 울산"이 아닌 곳 ${geoBad.length}곳 — ${geoBad.map((r) => JSON.stringify(r.name)).join(', ')}. 이 곳은 unknown으로 남습니다. facilities.json을 넣기 전에 사람에게 알리세요.`));
+
+  // 3c) F-02c 위치 신뢰 등급 — 인허가 좌표 ↔ 카카오 주소 좌표
+  const graded = rows.filter((r) => r.cand);
+  const gradeCount = (g) => graded.filter((r) => r.cand.grade === g);
+  const reviewRows = gradeCount('review');
+  const gradeRows = [...graded].sort((a, b) => (b.cand.dist_m ?? -1) - (a.cand.dist_m ?? -1)).map((r) => [
+    JSON.stringify(r.name), r.stacks, r.gradeQuery || '—', geoText(r.gradeGeo),
+    r.cand.dist_m == null ? '—' : Math.round(r.cand.dist_m), { A: 'A', B: 'B', review: '검토' }[r.cand.grade],
+    r.record.grade, r.record.shapes[0]?.r_km ?? '—', r.complex ? `${r.complex}(도형 그대로)` : '', r.cand.reason,
+  ]);
+  const gradeSummary = `등급(인허가 좌표 ${graded.length}곳): A ${gradeCount('A').length} · B ${gradeCount('B').length} · 검토 ${reviewRows.length} — 최종 facilities 등급: A ${rows.filter((r) => r.record.grade === 'A').length} · B ${rows.filter((r) => r.record.grade === 'B').length} · unknown ${rows.filter((r) => r.record.grade === 'unknown').length}`;
+  out.append(
+    el('h2', {}, `3c. 위치 신뢰 등급 (F-02c — PRD 10.2.4, 인허가 좌표 ${graded.length}곳)`),
+    el('p', { class: geocoder ? '' : 'err' }, geocoder ? gradeSummary : '멈춤(보고): 카카오를 쓰지 못해 등급 비교를 못 했습니다(모두 B 그대로). facilities.json을 넣지 마세요.'),
+    table(['TMS 이름', '배출구', '조회 주소(인허가)', '카카오 결과', '거리(m)', '등급 후보', '최종 등급', 'r(km)', '대형 단지', '사유'], gradeRows, [1, 4, 7]),
+  );
+  if (reviewRows.length) out.append(el('p', { class: 'err' }, `멈춤(보고): 두 출처가 2km 이상 차이 나는 곳 ${reviewRows.length}곳 — ${reviewRows.map((r) => JSON.stringify(r.name)).join(', ')}. B로 두었고, 사람이 지도로 보고 정합니다.`));
 
   // 4) 미매칭 — F-02b: 위치를 어떻게 확보했는지 칸 추가(공개 주소 + 카카오 / 미확보)
   out.append(
@@ -311,12 +351,12 @@ async function run(records) {
   );
 
   // 10) 다운로드
-  const reportMd = buildReportMd({ builtAt, records, operating, noXY, pool3, methodRows, goalLine, unmatched, review, noCoord, cx, pilots, planned, geoText });
+  const reportMd = buildReportMd({ builtAt, records, operating, noXY, pool3, methodRows, goalLine, unmatched, review, noCoord, cx, pilots, planned, geoText, gradeSummary, gradeRows });
   out.append(
     el('h2', {}, '10. 내려받기'),
-    el('p', {}, el('button', { onclick: () => download('facilities.json', facilitiesJson) }, 'facilities.json 내려받기'),
-      el('button', { onclick: () => download('F-02.build-report.md', reportMd, 'text/markdown') }, '보고서(.md) 내려받기')),
-    el('p', { class: 'muted' }, 'facilities.json은 보고서를 확인한 뒤 사람이 data/facilities.json으로 넣는다. 보고서 .md는 tasks/F-02.report.md에 요약을 옮길 때 쓴다.'),
+    el('p', {}, el('button', { onclick: () => download('facilities.F-02c.json', facilitiesJson) }, 'facilities.F-02c.json 내려받기'),
+      el('button', { onclick: () => download('F-02c.build-report.md', reportMd, 'text/markdown') }, '보고서(.md) 내려받기')),
+    el('p', { class: 'muted' }, '내려받은 파일은 tools/data/out/(git 제외)에 둔다. 판정 전/후 비교(tools/compare-facilities.mjs)와 사람 확인 뒤에만 data/facilities.json으로 넣는다.'),
   );
 }
 
@@ -352,6 +392,11 @@ function buildReportMd(d) {
     '',
     `## 카카오 주소 좌표 (${d.planned.length})`,
     mdTable(['TMS 이름', '배출구', '조회 주소', '종류', '카카오 결과', 'WGS84', '등급'], d.planned.map((r) => [JSON.stringify(r.name), r.stacks, r.plan.query, r.plan.kind, d.geoText(r.geo), r.kakao ? `${r.kakao.lat}, ${r.kakao.lng}` : '—', r.record.grade])),
+    '',
+    '## 위치 신뢰 등급 (F-02c)',
+    d.gradeSummary,
+    '',
+    mdTable(['TMS 이름', '배출구', '조회 주소', '카카오 결과', '거리(m)', '등급 후보', '최종 등급', 'r(km)', '대형 단지', '사유'], d.gradeRows),
     '',
     '## 대형 단지 후보',
     mdTable(['구분', '사업장', '배출구'], [

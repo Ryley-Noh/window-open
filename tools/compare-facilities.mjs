@@ -1,4 +1,5 @@
-// tools/compare-facilities.mjs — F-02b 판정 영향 확인 (1회성, 런타임 아님)
+// tools/compare-facilities.mjs — F-02b·F-02c 판정 영향 확인 (1회성, 런타임 아님)
+// F-02c: ③ 예시 위치마다 "집이 도형 안"(judge의 inside) 사업장 전/후 — 원 반경이 바뀌면 원 안 판정이 바뀔 수 있다
 // facilities.json 전/후 두 파일로 ① 바뀐 레코드 표 ② 예시 3곳 × 16방위 등급 전/후를 Node에서 출력한다.
 // 판정은 js/core를 그대로 쓴다(재구현 없음). 입력·φ 순서는 tools/compare-sites.html과 같다:
 //   저장 자료(data/fallback/snapshot)의 풍속·하늘상태·TMS 배출 수준, 태양고도 → 안정도 → halfAngle.
@@ -74,7 +75,7 @@ const phiAt = (home, wsd) => halfAngle(wsd, pgClass({ wsd, solarElevDeg: solarEl
 const judgeAt = (facilities, home, vec) => {
   const r = judge({ facilities, home, wind: { vec, wsd: ncst.wsd }, phi: phiAt(home, ncst.wsd), stagnation: null, station: null, radiusKm: RADIUS_KM });
   const top = r.scored[0];
-  return { grade: r.grade, total: r.total, top: top ? `${top.name} ${top.total}` : '—', inRadius: r.inRadius, unlocated: r.unlocated };
+  return { grade: r.grade, total: r.total, top: top ? `${top.name} ${top.total}` : '—', inRadius: r.inRadius, unlocated: r.unlocated, inside: r.scored.filter((x) => x.inside).map((x) => x.name) };
 };
 
 console.log(`## 예시 3곳 — 저장 자료 바람 VEC ${ncst.vec}° · WSD ${ncst.wsd}m/s · 기준 ${refIso} · SKY ${sky} (측정소·정체 가산 없음, 원만)`);
@@ -95,4 +96,14 @@ for (const { ex, rows } of detail) {
   for (const r of rows) {
     console.log(`| ${r.dir} | ${r.b.grade} ${r.b.total} | ${r.a.grade} ${r.a.total} | ${r.b.top} | ${r.a.top} | ${r.b.grade !== r.a.grade ? '등급' : r.b.total !== r.a.total ? '점수' : ''} |`);
   }
+}
+
+// ③ F-02c — 원 안(집이 도형 안) 판정 전/후. inside는 바람 방향과 무관(PRD 8.3 (10))이라 저장 자료 바람 한 번으로 본다
+console.log('\n## 원 안(집이 도형 안) 사업장 전/후 — 예시 3곳');
+console.log('| 위치 | 전 | 후 | 빠짐 | 새로 들어옴 |');
+console.log('|---|---|---|---|---|');
+for (const ex of EXAMPLES) {
+  const b = judgeAt(B, ex, ncst.vec).inside, a = judgeAt(A, ex, ncst.vec).inside;
+  const gone = b.filter((n) => !a.includes(n)), added = a.filter((n) => !b.includes(n));
+  console.log(`| ${ex.label} | ${b.length ? b.join(', ') : '없음'} | ${a.length ? a.join(', ') : '없음'} | ${gone.join(', ') || '—'} | ${added.join(', ') || '—'} |`);
 }

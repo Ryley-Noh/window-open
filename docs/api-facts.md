@@ -168,7 +168,12 @@
 | 요청 파라미터 | `serviceKey`, `cmpnyNm`(필수), `pageNo`, `numOfRows`, `type` | ✅ |
 | 응답 | `header.resultCode`="00", `body.items.item`: `fctryLndpclAr`, `spfcSeCodeNm`, `irsttNm` 등 | ✅ |
 | 지번·필지 목록 | 없음 → 부지 경계 불가 | ✅ |
-| 저장 금지 | `rprsntvNm`, `cmpnyTelno` | ✅ |
+| 저장 금지 | `rprsntvNm`, `cmpnyTelno` — **응답에 요소로 들어 있음**(F-02c probe는 글자를 읽지 않음) | ✅ 2026-12-05 |
+| 브라우저 직접 호출(CORS) | **허용** — HTTP 200 | ✅ 2026-12-05 `tools/fctry-probe.html`, Live Server, 사람 실행(F-02c 1b) |
+| 응답 형식 | **항상 XML.** `type=json`·`_type=json`·`returnType=json`·형식 파라미터 없음 4가지 모두 XML, `resultCode "00"`/`NORMAL_SERVICE` | ✅ 2026-12-05 (같은 probe, "카프로") |
+| 행 단위 | **1행 = 공장 1곳**(필지별 행 아님) | ✅ 2026-12-05 (같은 probe, 대한유화·카프로·한융금속) |
+| `cmpnyNm` 검색 | **부분 일치** — 다른 지역 공장이 섞여 옴(예: "카프로" → 카프로코리아 순천). 쓰려면 주소로 울산을 골라야 함 | ✅ 2026-12-05 (같은 probe) |
+| `fctryLndpclAr` (용지면적) | 울산 시험 4곳 중 **3곳 빈 값 또는 0**. 값이 있는 1곳(대한유화 온산)은 r = √(면적/π) ≈ 0.24km | ✅ 2026-12-05 (같은 probe). **F-02c에서 쓰지 않기로 함**(사람 결정 12/5 — A는 PRD 10.2.4 r 0.5km 일괄) |
 
 ## 9. 카카오맵 JS SDK — PRD 10.8
 
