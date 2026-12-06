@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>대기정체지수·경보 응답 확인 (F-12·F-13 1단계)</title>
+  <style>
+    :root { --fg: #1d1d1f; --muted: #666; --line: #ddd; --head: #f5f5f5; --ok: #1f6b2e; --okbg: #e6f4ea; --warn: #8a4b00; --warnbg: #fff4e0; --err: #a00; --errbg: #fde8e8; }
+    body { font-family: system-ui, "Malgun Gothic", sans-serif; color: var(--fg); margin: 0 auto; padding: 16px; max-width: 1200px; line-height: 1.5; }
+    h1 { font-size: 1.3rem; } h2 { font-size: 1.05rem; margin-top: 1.6rem; } h3 { font-size: .98rem; margin: 1.2rem 0 .3rem; }
+    table { border-collapse: collapse; width: 100%; font-size: .82rem; margin: .4rem 0; }
+    th, td { border: 1px solid var(--line); padding: 3px 5px; text-align: left; vertical-align: top; }
+    th { background: var(--head); }
+    .wrap { overflow-x: auto; }
+    .muted { color: var(--muted); font-size: .9rem; }
+    .warn { background: var(--warnbg); color: var(--warn); padding: 8px; border-radius: 4px; }
+    .ok { background: var(--okbg); color: var(--ok); font-weight: 600; }
+    .bad { background: var(--errbg); color: var(--err); font-weight: 600; }
+    .mid { background: var(--warnbg); color: var(--warn); font-weight: 600; }
+    input[type=text] { font-family: ui-monospace, Consolas, monospace; font-size: .82rem; width: 100%; box-sizing: border-box; padding: 3px; }
+    button { font-size: .95rem; padding: 5px 12px; margin: 4px 6px 4px 0; }
+    code, pre { background: #f2f2f2; padding: 0 3px; }
+    pre { padding: 8px; white-space: pre-wrap; word-break: break-all; font-size: .8rem; }
+    .mono { font-family: ui-monospace, Consolas, monospace; font-size: .78rem; word-break: break-all; }
+  </style>
+</head>
+<body>
+  <h1>대기정체지수 · 미세먼지 경보 · 오존 응답 확인 (F-12·F-13 1단계)</h1>
+  <p class="muted">
+    1회성 도구 — 앱 런타임에서 쓰지 않는다. 키는 <code>js/config.js</code>의 <code>DATA_GO_KR_KEY</code>를 쓰고,
+    화면·보고서 텍스트·내려받는 파일에서 모두 가린다. 브라우저 저장소·콘솔에 남기지 않는다.
+  </p>
+  <div class="warn">
+    <b>Live Server(<code>http://127.0.0.1:5500/tools/air-probe.html</code>)로 연다.</b> <code>file://</code>로 열면 CORS 결과가 실제와 달라진다.
+    일일 한도: 생활기상지수 10,000 · 경보 500 · 오존황사 500(사람 12/6). 이 도구는 한 번 실행에 최대 약 10회 부른다.
+  </div>
+
+  <h2>1. 준비</h2>
+  <p id="prep" class="muted">키 확인 중…</p>
+
+  <h2>2. 호출 목록 (고칠 수 있음)</h2>
+  <p class="muted">
+    서비스 주소·오퍼레이션은 활용신청 화면 값(사람 12/6). <b>파라미터 이름·값은 아직 ❓</b> — 기술문서(참고문서)와 다르면 고친 뒤 실행.
+    <code>serviceKey</code>는 자동으로 붙인다(적지 않는다). 체크를 끈 줄은 부르지 않는다.
+  </p>
+  <div class="wrap"><table>
+    <thead><tr><th>부름</th><th>이름</th><th style="width:34%">주소 + 오퍼레이션</th><th style="width:34%">파라미터 (serviceKey 빼고)</th><th>내려받을 파일 이름</th></tr></thead>
+    <tbody id="calls"></tbody>
+  </table></div>
+  <button id="run" type="button" disabled>체크한 줄 호출</button>
+  <span id="status" class="muted"></span>
+
+  <h2>3. 결과 요약</h2>
+  <div class="wrap"><table>
+    <thead><tr><th>이름</th><th>판정</th><th>HTTP</th><th>형식</th><th>resultCode / Msg</th><th>totalCount · 받은 행</th><th>행 경로</th><th>시간</th><th>fixture</th></tr></thead>
+    <tbody id="summary"><tr><td colspan="9" class="muted">아직 실행하지 않음</td></tr></tbody>
+  </table></div>
+  <p class="muted">
+    판정 뜻은 <code>tools/cors-test.html</code>과 같다. <b>CORS 차단 추정</b>이면 F12 콘솔의 빨간 메시지 문구(키 부분 지우고)를 함께 적는다.
+    fixture 버튼은 받은 본문을 그대로(키 모양만 가려) 내려받는다 → <code>tests/fixtures/</code>로 옮긴다.
+  </p>
+
+  <h2>4. 응답 자세히</h2>
+  <div id="detail" class="muted">실행 후 호출마다 항목 이름 · 값 분포 · 앞 행 · 울산 행이 나온다.</div>
+
+  <h2>5. 보고서용 텍스트 (키 없음)</h2>
+  <button id="copy" type="button" disabled>복사</button>
+  <pre id="report" class="muted">실행 후 만들어진다.</pre>
+
+  <script type="module" src="./air-probe.js"></script>
+</body>
+</html>

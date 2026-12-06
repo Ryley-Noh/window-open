@@ -411,3 +411,28 @@ test('EXPL-8c 검사 통과 → AI 해설(실명), 검사 실패·오류 → 템
   assert.equal(r3.source, 'template');
   assert.equal(r3.reason, 'realName');
 });
+
+// ---------- F-12·F-13 대기정체·경보가 채워진 경우 (tasks/F-12-13.md) ----------
+
+// 템플릿은 PRD 11장 규칙 8대로 정온일 때 대기정체 문장을 넣는다(바람이 있으면 입력에만)
+test('EXPL-STAG 대기정체 단계가 있으면 입력 stagnation_index에 그대로, 정온 템플릿에 대기정체 문장', needTpl('buildExplainInput', 'fillTemplate'), () => {
+  const windy = build(baseView({ station: STATION_OK, stagnation_text: '보통' })).input;
+  assert.equal(windy.stagnation_index, '보통');
+  const calm = { vec: null, wsd: 0.3, calm: true, phi: null, phi_source: 'legacy', phi_plume: null, phi_wind: null, cls: null };
+  const v = baseView({ station: STATION_OK, wind: calm, reasonKey: 'calmStagnant', grade: '보통', stagnation: { level: '높음', value: 75 }, stagnation_text: '높음' });
+  const { input } = build(v);
+  assert.equal(input.stagnation_index, '높음');
+  const out = E.fillTemplate(input, TEMPLATES, { itemNames: TEXT.itemNames });
+  assert.match([out.summary, out.measured_vs_estimated, ...out.things_to_check].join(' '), /대기정체지수는 '높음'/);
+});
+
+test('EXPL-ALERT 경보 발령 중이면 입력 alert.name, W-1, 템플릿 w1Alert 경로(경보 이름 문장)', needTpl('buildExplainInput', 'fillTemplate'), () => {
+  const alert = { active: true, item: 'PM10', level: '경보', district: '울산', area: '울산권역', issuedAt: '2026-02-22T22:00+09:00', name: '미세먼지(PM10) 경보' };
+  const v = baseView({ station: STATION_OK, alert });
+  const { input } = build(v);
+  assert.deepEqual(input.alert, { name: '미세먼지(PM10) 경보' });
+  assert.equal(input.window_rule, 'W-1');
+  const out = E.fillTemplate(input, TEMPLATES, { itemNames: TEXT.itemNames });
+  assert.match(out.summary, /미세먼지\(PM10\) 경보 발령 중이에요/);
+  assert.match(out.summary, /닫아 두는 걸 권해요/);
+});

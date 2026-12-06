@@ -91,6 +91,13 @@ main { padding: 8px 12px 16px; max-width: 1440px; margin: 0 auto; }
 .advice-sub p { margin: 2px 0; font-size: 14px; }
 .advice-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--muted); }
 .advice-note { font-size: 12px; color: var(--warn-ink); margin: 6px 0 0; }
+.stag-line { margin: 6px 0 0; font-size: 13px; }
+/* F-12 경보 배너 — 색 + ⚠ 아이콘 + 문구 */
+.alert-banner { margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--close); border-radius: 8px; background: #fff7ed; }
+.alert-banner[hidden] { display: none; }
+.alert-banner-main { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 15px; }
+.alert-glyph { color: var(--close); font-weight: 700; }
+.alert-banner-detail { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
 .advice-judge { margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--line); font-size: 13px; }
 .advice-judge p { margin: 2px 0; }
 .why-btn {

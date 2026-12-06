@@ -72,13 +72,25 @@
 | 브라우저 직접 호출 | **허용**(2026-12-03, 127.0.0.1) | ✅ | 2026-12-03 21:10 `tools/cors-test.html`, Live Server 127.0.0.1:5500, 사람 실행(F-LIVE 1단계). `base_time 2030`(21:10 호출, 1시간 전 `HH30`), HTTP 200, `"00"`/`NORMAL_SERVICE` |
 | `numOfRows=100` | `totalCount` 66 = 받은 행 66 — 한 쪽에 모두 들어옴 | ✅ | 2026-12-03 21:10 `tools/cors-test.html`, Live Server 127.0.0.1:5500, 사람 실행(F-LIVE 1단계). 앱은 `numOfRows=100`으로 요청(사람 결정 2026-12-03). 2쪽 6행의 category는 아직 ❓(행 목록 미저장) |
 
-## 4. 기상청 생활기상지수 4.0 — 대기정체지수 — PRD 10.4
+## 4. 기상청 생활기상지수 (실제 V5) — 대기정체지수 — PRD 10.4
+
+> **버전**: 활용신청 화면의 실제 서비스는 **V5**(`LivingWthrIdxServiceV5`). PRD 10.4는 사람이 V5로 고침(12/6). 포털 이름 "3.0"·옛 PRD "4.0"과 다르다.
+> **숫자 방향(사람 결정 12/6)**: 25 낮음 / 50 보통 / 75 높음 / 100 매우높음 — **클수록 정체**. 오퍼레이션 이름은 옛 `AirDiffusion` 그대로지만, 옛 대기확산지수(V2, 100 = 확산 잘됨)와 섞지 않는다.
 
 | 항목 | 값 | 상태 | 근거·비고 |
 |---|---|---|---|
-| 단계값 | 25 낮음 / 50 보통 / 75 높음 / 100 매우높음 | 📄 | S9 |
-| 오퍼레이션명·요청 파라미터 | 지점코드(행정구역 코드), 발표시각 | ❓ | 기술문서 |
-| 응답 필드(오늘·내일 값) | — | ❓ | 호출 |
+| 요청 URL | `https://apis.data.go.kr/1360000/LivingWthrIdxServiceV5/getAirDiffusionIdxV5` | ✅ | 활용신청 화면 + 2026-12-06 `tools/air-probe.html` 호출(사람 실행) |
+| 일일 트래픽 | 10,000 | 📄 | 활용신청 화면(사람 12/6, V-7) |
+| 요청 파라미터 | `serviceKey`, `pageNo`, `numOfRows`, `dataType=JSON`, `areaNo`, `time`(발표 시각 `YYYYMMDDHH`) | ✅ | 2026-12-06 호출 |
+| 발표 시각 | 06·18시 기준 가장 최근. 늦게 올라오는 경우 한 번 앞 발표로 다시 부른다(kmaTime과 같은 방식). 응답 `date`의 시가 06·18이 아니거나 없는 날짜면 확인 불가 | 📄 | 사람 결정 12/6(R2 반영). 올라오는 지연 시간은 ❓ |
+| `areaNo` | 10자리 행정구역 코드. 울산 남구 `3114000000`, 울주군 `3171000000` | ✅ | 2026-12-06 호출 |
+| `areaNo` (나머지) | 중구 `3111000000`, 동구 `3117000000`, 북구 `3120000000` | ✅ | 2026-12-06 `tools/air-probe.html` 호출 `00`, fixture 저장. 울주군 fixture도 사람 12/6 추가 → 5곳 모두 `data/stagnation_areas.json` |
+| 없는 코드 | `resultCode "01"` / `APPLICATION_ERROR` → 앱은 실패·확인 불가로 처리 | ✅ | 2026-12-06 호출(`9999999999`) |
+| 응답 경로·모양 | `response.body.items.item[]` 1행: `areaNo`, `date`(발표 시각 `YYYYMMDDHH`), `h3`·`h6`…`h78`(발표 뒤 3시간 간격 예측값, 문자열 `"25"`/`"50"`/`"75"`/`"100"`) | ✅ | 2026-12-06 호출. 지금 시각 칸 고르기 규칙은 2단계 테스트로 고정 |
+| 단계값 | 25 낮음 / 50 보통 / 75 높음 / 100 매우높음 | 📄 | S9(기상자료개방포털) + 2023-02-20 명칭 변경. 사람 결정 12/6 |
+| 결측 표기 | — | ❓ | 2026-12-06 응답에는 빈 칸 없음. 빈 칸·그 밖의 값은 null(가산 0) |
+| CORS | — | ❓ | 결과 텍스트 받으면 기록 |
+| fixture | `kma_life_stag_namgu.sample.json`(+ `junggu`·`donggu`·`bukgu`·`ulju`), `kma_life_stag_empty.sample.json`(01) | ✅ | 2026-12-06 사람 저장, 키 없음 확인. 모두 18시 발표 `code "A09"` |
 
 ## 5. 기상청 ASOS 시간자료 (15057210) — PRD 10.5 (F-20, 검증 8.9)
 
@@ -106,7 +118,8 @@
 | `getMsrstnList` (`MsrstnInfoInqireSvc`) | `serviceKey`, `returnType=json`, `numOfRows`, `pageNo`, `addr`(예: `울산`) | `response.body.items[]`: `stationName`, `addr`, `mangName`, `item`, `year`, **`dmX` = 위도, `dmY` = 경도**(문자열, WGS84 십진수 — 울산 값 35.x / 129.x로 확인) | ✅ 2026-12-01 22:22 (`save-fixtures.ps1 -Only airkorea_stations`, fixture `airkorea_stations.sample.json`, 울산 24곳). 이름 `X`가 위도인 점 주의 |
 | `getMsrstnAcctoRltmMesureDnsty` (측정소별 실시간, ver 1.3) | `serviceKey`, `returnType`, `numOfRows`, `pageNo`, `stationName`, `dataTerm=3MONTH`, `ver` | 아래 6.2 | ✅ 2026-12-01 (`scripts/fetch-validation-data.ps1 -Probe`, fixture `airkorea_rltm_3month.sample.json`) — F-28b R 묶음. V-11(앱의 W-1 입력)은 시도별 실시간을 씀(6.1) |
 | `getCtprvnRltmMesureDnsty` (시도별 실시간, ver 1.3) | `sidoName`, `returnType`, `numOfRows`, `pageNo`, `ver` | 아래 6.1 | ✅ 2026-11-29 (`scripts/save-fixtures.ps1`, fixture `airkorea_sido.sample.json`) |
-| 미세먼지 경보 / 오존 발생정보 | ❓ | 발령·해제 표시 ❓ | ❓ |
+| `getUlfptcaAlarmInfo` (`UlfptcaAlarmInqireSvc`, 미세먼지 경보 발령 현황) | `serviceKey`, `returnType=json`, `numOfRows`, `pageNo`, `year`, `itemCode`(`PM10`·`PM25`) | 아래 6.4 | ✅ 2026-12-06 `tools/air-probe.html`(사람 실행), fixture `airkorea_alarm_2026_pm10.sample.json`·`airkorea_alarm_empty.sample.json`. 일일 500 📄 활용신청 화면 |
+| `getOzAdvsryOccrrncInfo` (`OzYlwsndOccrrncInforInqireSvc`, 오존 주의보 발생정보) | `serviceKey`, `returnType=json`, `numOfRows`, `pageNo`, `year` | 아래 6.5 | ✅ 2026-12-06 `tools/air-probe.html`(사람 실행), fixture `airkorea_ozone_2026.sample.json`. 일일 500 📄. 황사(`getYlwsndAdvsryOccrrncInfo`)는 연결 안 함 |
 | 장기 SO₂ 시간값 (검증용, API 아님) | — | 아래 6.3 | 📄 V-18 — 최종확정 내려받기 파일(사람 변환본) |
 
 ### 6.1 시도별 실시간 응답 (2026-11-29 fixture, 울산 24곳)
@@ -148,6 +161,31 @@
 | `측정일시` | `YYYYMMDDHH`, **01~24시**(24 → 다음 날 00시) | 📄 | 1차 CSV `날짜`와 같은 규칙(`:00`·구분자만 다름) |
 | 값·결측 | 농도(SO2 ppm, 소수 넷째 자리), 결측 = **빈 칸** | 📄 | 1차 파일과 겹치는 15,264행 값 일치(사람 확인) |
 | 측정소 변경 | 측정소코드 **238124**: 2023년 `야음동` → 2024-01부터 `선암동`(이전, 주소 다름) | 📄 | 측정소는 **이름으로** 고르므로 선암동은 2024-01 이후만 들어감(F-28b 결정) |
+
+### 6.4 미세먼지 경보 발령 현황 응답 (2026-12-06 fixture)
+
+| 항목 | 값 | 상태 | 근거·비고 |
+|---|---|---|---|
+| 결과 코드·경로 | `response.header.resultCode "00"`(`resultMsg "NORMAL_CODE"`), 행 `response.body.items[]`, `response.body.totalCount`(숫자) | ✅ | 2026-12-06. 기상청(`items.item[]`)과 다름 |
+| 쪽 | `numOfRows=100` → 2026 PM10 `totalCount 156`, 받은 행 100 → **2쪽 필요**. 최신 발령이 앞(4월 → 2월 순) | ✅ | 2026-12-06. 앱은 totalCount 보고 남은 쪽을 받음(사람 결정 12/6, 상한 10쪽) |
+| 0건 | `{"totalCount":0,"items":[]}` + `"00"` — 오류 아님 | ✅ | 2026-12-06 `year=2027`(`airkorea_alarm_empty.sample.json`) |
+| 행 필드 | `sn`, `districtName`(시도 짧은 이름, 울산 = `"울산"`), `moveName`(권역, 울산 = `"울산권역"`), `itemCode`(`"PM10"`), `issueGbn`(`"주의보"`/`"경보"`), `issueDate`(`YYYY-MM-DD`), `issueTime`(`HH:00`), `issueVal`, `clearDate`, `clearTime`, `clearVal`, `dataDate` | ✅ | 2026-12-06 PM10 100행. 모든 값 문자열. `dataDate`는 `issueDate`와 다를 때가 있음 → 발령은 `issueDate`+`issueTime` |
+| 해제 | `clearDate`+`clearTime`. 다음 날 해제는 날짜가 바뀜(울산 2026-02-22 22:00 경보 → 02-23 00:00) | ✅ | 2026-12-06. **해제 전 행의 표기는 못 봄**(fixture에 없음) → 빈칸·null·없음이면 해제 안 됨으로 봄(사람 결정 12/6) |
+| `itemCode=PM25` 응답 | 같은 모양으로 봄 | ❓ | 2026-12-06 호출은 했으나 fixture 미저장 → 코드에 `TODO(V-11)`. `tools/air-probe.html` "경보 — 2026 PM2.5" 줄로 받으면 ✅. 앱은 행의 `itemCode` 대신 요청한 값을 씀 |
+| 날짜·시각 검사 | 없는 날짜(예: `2026-02-30`)·시각 `00`~`23` 밖(`24:00` 포함)인 발령·해제 값이 있는 행은 버림 | 📄 | 사람 결정 12/6(R2). `24:00` 표기는 응답에서 못 봄 |
+| 쪽 상한 | 10쪽(1,000행). 넘으면 전체 실패 → "경보 정보 확인 불가" | 📄 | 사람 결정 12/6(R1) |
+| 연도 경계 | `year` 하나만 조회 → 12/31 발령·1/1 해제 전 경보는 1/1에 안 보일 수 있음 | — | 한계(보고서 "미룬 것") |
+
+### 6.5 오존 주의보 발생정보 응답 (2026-12-06 fixture)
+
+| 항목 | 값 | 상태 | 근거·비고 |
+|---|---|---|---|
+| 결과 코드·경로·쪽 | 6.4와 같음(`items[]`, `"00"`/`NORMAL_CODE`). 2026 `totalCount 309`, 100행 → 4쪽 | ✅ | 2026-12-06 |
+| 행 필드 | `sn`, `districtName`, `moveName`(권역·시군, 울산 = `"연안권"`·`"중북부권"`·`"서부권"`), `dataDate`(`YYYY-MM-DD`), `issueTime`·`clearTime`(**시만, 앞 0 없음** `"1"`~`"21"`), `issueLvl`, `issueVal`, `maxVal`, `clearVal` | ✅ | 2026-12-06 100행. **`clearDate`·항목 코드 없음** |
+| 해제가 다음 날 | `clearTime < issueTime`인 행 3개(17→1, 21→2, 19→6) → 다음 날 해제로 봄 | 📄 | fixture 행 추정, 사람 승인 12/6 |
+| `issueLvl` | 100행 모두 `"1"`, 발령 농도 .12~.17ppm(주의보 기준대) → `"1"` = 주의보만 인정, 그 밖은 단계 미상 | 📄 | fixture 추정, 사람 승인 12/6. 경보 이상 코드는 ❓ |
+| 울산 권역 ↔ 구·군 | 대응표 없음 → 울산 어느 권역이든 발령 중이면 배너 + W-1, 배너에 권역 이름 | — | 사람 결정 12/6(한계) |
+| 해제 전 행 표기 | — | ❓ | fixture에 없음 → 빈칸·없음이면 해제 안 됨 |
 
 ## 7. 행정안전부 대기배출시설 인허가 (15154973) — PRD 10.2.1 (빌드 전용)
 

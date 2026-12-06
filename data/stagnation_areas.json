@@ -1,0 +1,11 @@
+{
+  "$comment": "F-13 대기정체지수(생활기상지수 V5) 요청 areaNo — 카카오 주소 region_2depth_name(구·군) → 10자리 행정구역 코드. 사람 승인(12/6). fixture로 resultCode 00이 확인된 곳만 넣는다(사람 규칙). 없는 구·군은 '대기정체지수 확인 불가'(가산 0, PRD 10.4)",
+  "basis": "docs/api-facts.md 4절 ✅ 2026-12-06 — tests/fixtures/kma_life_stag_{namgu,junggu,donggu,bukgu,ulju}.sample.json 모두 resultCode 00(울주군 fixture는 사람 12/6 추가)",
+  "areas": {
+    "중구": "3111000000",
+    "남구": "3114000000",
+    "동구": "3117000000",
+    "북구": "3120000000",
+    "울주군": "3171000000"
+  }
+}

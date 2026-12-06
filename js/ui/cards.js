@@ -131,6 +131,14 @@ export function renderAdviceCard(root, vm, text) {
   // 경보 조회만 실패하고 측정소는 확인됨 → "경보 정보 확인 불가" (PRD 8.4.1 '확인됨' 정의)
   if (vm.alert?.unknown) root.append(el('p', { class: 'advice-note', text: text.alertUnknown }));
 
+  // F-13 대기정체 한 줄(PRD 9장 S3 그림 "대기정체: 보통") — 예보값이라 판정(추정) 카드에 둔다. 없으면 "확인 불가"(PRD 10.4)
+  // 가상 시나리오처럼 stagnation 필드 자체가 없는 뷰는 그리지 않는다
+  if ('stagnation' in vm && text.stagnation) {
+    root.append(vm.stagnation
+      ? el('p', { class: 'stag-line', text: fillTemplate(text.stagnation.line, { level: vm.stagnation.level }) })
+      : el('p', { class: 'advice-note', text: text.stagnation.unknown }));
+  }
+
   // ④ 기준 시각 · 참고용 + W-0이면 [왜?]
   const foot = el('div', { class: 'advice-foot' },
     el('span', { text: fillTemplate(text.footer, { time: dayHourLabel(vm.base_time) }) }));
@@ -159,6 +167,36 @@ export function renderAdviceCard(root, vm, text) {
   if (vm.unlocated > 0) {
     root.append(el('p', { class: 'advice-note', text: fillTemplate(text.unlocatedNote, { n: vm.unlocated }) }));
   }
+}
+
+// ---------- 경보 배너 (F-12, PRD 8.4.1 "W-1과 별개로 안내 카드 위") ----------
+// 발령 중이면 아이콘·문구를 함께 보인다(색만으로 구분하지 않음). 문구는 config/rules.json text.alert
+// 배너 문구(DOM 없음 — 테스트용). 권역 이름이 지역 이름으로 시작하면("울산권역") 지역 이름을 빼서 겹치지 않게(사람 결정 12/6)
+export function alertBannerText(a, t) {
+  const area = a?.area ?? '';
+  const district = a?.district && !area.startsWith(a.district) ? a.district : '';
+  return {
+    main: fillTemplate(t.banner, { district, area, name: a?.name ?? '' }).replace(/\s+/g, ' ').trim(),
+    detail: fillTemplate(t.bannerDetail, { time: dayHourLabel(a?.issuedAt) }),
+  };
+}
+
+export function renderAlertBanner(root, vm, text) {
+  if (!root) return;
+  const a = vm.alert;
+  const t = text.alert;
+  if (!a?.active || !t) {
+    root.hidden = true;
+    root.replaceChildren();
+    return;
+  }
+  const { main, detail } = alertBannerText(a, t);
+  root.hidden = false;
+  root.replaceChildren(
+    el('p', { class: 'alert-banner-main' },
+      el('span', { class: 'alert-glyph', 'aria-hidden': 'true', text: '⚠' }),
+      el('strong', { text: main })),
+    el('p', { class: 'alert-banner-detail', text: detail }));
 }
 
 // ---------- 측정소 카드 (F-11 — "측정된 값", 판정 카드와 분리) ----------
