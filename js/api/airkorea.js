@@ -97,8 +97,7 @@ async function fetchAllPages(path, params, label, parse) {
 }
 
 // PRD 10.6 미세먼지 경보 발령 현황(조회 연도·항목) → 공통 모양 행 목록
-// TODO(V-11): itemCode=PM25 응답 모양 확인 필요(api-facts 6.4 ❓) — 확인 방법: tools/air-probe.html "경보 — 2026 PM2.5" 줄을
-// tests/fixtures/airkorea_alarm_2026_pm25.sample.json으로 저장. 그 전까지 PM10(✅)과 같은 모양으로 보고 같은 파서를 쓴다(사람 결정 12/6)
+// itemCode=PM25도 PM10과 같은 모양(api-facts 6.4 ✅ 2026-12-06, fixture airkorea_alarm_2026_pm25.sample.json) → 같은 파서
 export function fetchAlarms({ year, itemCode }) {
   return fetchAllPages(ALARM_PATH, { year, itemCode }, '미세먼지 경보', (j) => parseAlarmPage(j, itemCode));
 }

@@ -23,6 +23,21 @@ test('AKA-1 경보 fixture(PM10 2026) → totalCount 156, 이 쪽 100행, 울산
   assert.equal(ul.level, '경보');
   assert.equal(ul.area, '울산권역');
 });
+test('AKA-PM25 경보 fixture(PM2.5 2026) → totalCount 127, 100행, 울산 1행(주의보·울산권역·PM25), 해제됨이라 지금(12/6) 발령 중 아님', np, async () => {
+  const raw = fx('airkorea_alarm_2026_pm25.sample.json');
+  const r = AK.parseAlarmPage(raw, 'PM25');
+  assert.equal(r.total, 127);
+  assert.equal(r.rows.length, 100);
+  assert.ok(r.rows.every((x) => x.item === 'PM25'));
+  const ul = r.rows.filter((x) => x.district === '울산');
+  assert.equal(ul.length, 1);
+  assert.equal(ul[0].level, '주의보');
+  assert.equal(ul[0].area, '울산권역');
+  assert.equal(raw.response.body.items.find((x) => x.districtName === '울산').itemCode, 'PM25', '응답 행 itemCode도 PM25');
+  const { alertState } = await import(new URL('../../js/core/alert.js', import.meta.url).href);
+  assert.deepEqual(alertState([{ ok: true, rows: r.rows }], new Date('2026-12-06T12:00+09:00'), '울산'), { active: false });
+  assert.equal(alertState([{ ok: true, rows: r.rows }], new Date('2026-03-24T09:00+09:00'), '울산').active, true, '발령 중이던 시각');
+});
 test('AKA-2 경보 0건(2027) → total 0, rows [] (오류 아님)', np, () => {
   assert.deepEqual(AK.parseAlarmPage(fx('airkorea_alarm_empty.sample.json'), 'PM10'), { total: 0, rows: [] });
 });

@@ -118,7 +118,7 @@
 | `getMsrstnList` (`MsrstnInfoInqireSvc`) | `serviceKey`, `returnType=json`, `numOfRows`, `pageNo`, `addr`(예: `울산`) | `response.body.items[]`: `stationName`, `addr`, `mangName`, `item`, `year`, **`dmX` = 위도, `dmY` = 경도**(문자열, WGS84 십진수 — 울산 값 35.x / 129.x로 확인) | ✅ 2026-12-01 22:22 (`save-fixtures.ps1 -Only airkorea_stations`, fixture `airkorea_stations.sample.json`, 울산 24곳). 이름 `X`가 위도인 점 주의 |
 | `getMsrstnAcctoRltmMesureDnsty` (측정소별 실시간, ver 1.3) | `serviceKey`, `returnType`, `numOfRows`, `pageNo`, `stationName`, `dataTerm=3MONTH`, `ver` | 아래 6.2 | ✅ 2026-12-01 (`scripts/fetch-validation-data.ps1 -Probe`, fixture `airkorea_rltm_3month.sample.json`) — F-28b R 묶음. V-11(앱의 W-1 입력)은 시도별 실시간을 씀(6.1) |
 | `getCtprvnRltmMesureDnsty` (시도별 실시간, ver 1.3) | `sidoName`, `returnType`, `numOfRows`, `pageNo`, `ver` | 아래 6.1 | ✅ 2026-11-29 (`scripts/save-fixtures.ps1`, fixture `airkorea_sido.sample.json`) |
-| `getUlfptcaAlarmInfo` (`UlfptcaAlarmInqireSvc`, 미세먼지 경보 발령 현황) | `serviceKey`, `returnType=json`, `numOfRows`, `pageNo`, `year`, `itemCode`(`PM10`·`PM25`) | 아래 6.4 | ✅ 2026-12-06 `tools/air-probe.html`(사람 실행), fixture `airkorea_alarm_2026_pm10.sample.json`·`airkorea_alarm_empty.sample.json`. 일일 500 📄 활용신청 화면 |
+| `getUlfptcaAlarmInfo` (`UlfptcaAlarmInqireSvc`, 미세먼지 경보 발령 현황) | `serviceKey`, `returnType=json`, `numOfRows`, `pageNo`, `year`, `itemCode`(`PM10`·`PM25`) | 아래 6.4 | ✅ 2026-12-06 `tools/air-probe.html`(사람 실행), fixture `airkorea_alarm_2026_pm10.sample.json`·`airkorea_alarm_2026_pm25.sample.json`·`airkorea_alarm_empty.sample.json`. 일일 500 📄 활용신청 화면 |
 | `getOzAdvsryOccrrncInfo` (`OzYlwsndOccrrncInforInqireSvc`, 오존 주의보 발생정보) | `serviceKey`, `returnType=json`, `numOfRows`, `pageNo`, `year` | 아래 6.5 | ✅ 2026-12-06 `tools/air-probe.html`(사람 실행), fixture `airkorea_ozone_2026.sample.json`. 일일 500 📄. 황사(`getYlwsndAdvsryOccrrncInfo`)는 연결 안 함 |
 | 장기 SO₂ 시간값 (검증용, API 아님) | — | 아래 6.3 | 📄 V-18 — 최종확정 내려받기 파일(사람 변환본) |
 
@@ -171,7 +171,7 @@
 | 0건 | `{"totalCount":0,"items":[]}` + `"00"` — 오류 아님 | ✅ | 2026-12-06 `year=2027`(`airkorea_alarm_empty.sample.json`) |
 | 행 필드 | `sn`, `districtName`(시도 짧은 이름, 울산 = `"울산"`), `moveName`(권역, 울산 = `"울산권역"`), `itemCode`(`"PM10"`), `issueGbn`(`"주의보"`/`"경보"`), `issueDate`(`YYYY-MM-DD`), `issueTime`(`HH:00`), `issueVal`, `clearDate`, `clearTime`, `clearVal`, `dataDate` | ✅ | 2026-12-06 PM10 100행. 모든 값 문자열. `dataDate`는 `issueDate`와 다를 때가 있음 → 발령은 `issueDate`+`issueTime` |
 | 해제 | `clearDate`+`clearTime`. 다음 날 해제는 날짜가 바뀜(울산 2026-02-22 22:00 경보 → 02-23 00:00) | ✅ | 2026-12-06. **해제 전 행의 표기는 못 봄**(fixture에 없음) → 빈칸·null·없음이면 해제 안 됨으로 봄(사람 결정 12/6) |
-| `itemCode=PM25` 응답 | 같은 모양으로 봄 | ❓ | 2026-12-06 호출은 했으나 fixture 미저장 → 코드에 `TODO(V-11)`. `tools/air-probe.html` "경보 — 2026 PM2.5" 줄로 받으면 ✅. 앱은 행의 `itemCode` 대신 요청한 값을 씀 |
+| `itemCode=PM25` 응답 | PM10과 같은 모양(행 필드·경로·결과 코드 같음, 행 `itemCode "PM25"`). 2026 `totalCount 127`, 받은 행 100 → 2쪽. 울산 1행: 2026-03-24 08:00 주의보 → 03-25 14:00 해제, `moveName "울산권역"` | ✅ | 2026-12-06 `tools/air-probe.html`(사람 실행), fixture `airkorea_alarm_2026_pm25.sample.json`(키 없음). 앱은 행의 `itemCode` 대신 요청한 값을 씀(테스트 AKA-PM25) |
 | 날짜·시각 검사 | 없는 날짜(예: `2026-02-30`)·시각 `00`~`23` 밖(`24:00` 포함)인 발령·해제 값이 있는 행은 버림 | 📄 | 사람 결정 12/6(R2). `24:00` 표기는 응답에서 못 봄 |
 | 쪽 상한 | 10쪽(1,000행). 넘으면 전체 실패 → "경보 정보 확인 불가" | 📄 | 사람 결정 12/6(R1) |
 | 연도 경계 | `year` 하나만 조회 → 12/31 발령·1/1 해제 전 경보는 1/1에 안 보일 수 있음 | — | 한계(보고서 "미룬 것") |

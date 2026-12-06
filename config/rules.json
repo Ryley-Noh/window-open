@@ -43,7 +43,8 @@
       "levelUnknown": "주의보·경보",
       "name": "{item} {level}",
       "banner": "{district} {area}에 {name} 발령 중이에요",
-      "bannerDetail": "{time} 발령 · 에어코리아 권역 단위 발령이라 우리 동네와 다를 수 있어요"
+      "bannerDetail": "{time} 발령 · 에어코리아 권역 단위 발령이라 우리 동네와 다를 수 있어요",
+      "demoTag": "모의 경보 · 시연용"
     },
     "stagnation": {
       "line": "대기정체: {level}",

@@ -349,12 +349,18 @@ test('EXPL-6b 템플릿 내용 — 상황별 문장', needTpl('buildExplainInput
 
 // ---------- EXPL-7 데모 시나리오 ----------
 
-for (const key of ['w4', 'w0', 'high']) {
+// F-19b w1·alert·calm 추가. 모의 경보는 main.js withAlertName처럼 이름을 붙여 넘긴다
+const alertNamed = (a) => (a?.active ? { ...a, name: fillText(TEXT.alert.name, { item: TEXT.alert.itemNames[a.item] ?? a.item, level: a.level ?? TEXT.alert.levelUnknown }) } : a);
+for (const key of ['w4', 'w0', 'high', 'w1', 'alert', 'calm']) {
   test(`EXPL-7 데모 ${key} — 키 없이 템플릿 해설이 나오고 검증 통과`, needTpl('buildExplainInput', 'fillTemplate', 'validateExplain', 'resolveExplain'), () => {
-    const { $comment, ...demo } = JSON.parse(readFileSync(root(`data/fallback/demo-${key}.json`), 'utf8'));
+    const { $comment, ...demo0 } = JSON.parse(readFileSync(root(`data/fallback/demo-${key}.json`), 'utf8'));
+    const demo = { ...demo0, alert: alertNamed(demo0.alert) };
     const v = { ...demo, advice: advise(demo) };
     const { input, nameMap } = build(v, { area: demo.home.label });
     assert.equal(input.aligned_facility_count, demo.aligned_count, '데모 aligned_count(judge 값) 그대로');
+    if (key === 'alert') assert.deepEqual(input.alert, { name: '초미세먼지(PM2.5) 주의보' }, '모의 경보가 해설 입력에');
+    if (key === 'calm') { assert.equal(input.stagnation_index, '높음'); assert.equal(input.wind.calm, true); }
+    if (key === 'w1') assert.equal(input.window_rule, 'W-1');
     const cfg = { ...VCFG, realNames: [], templates: TEMPLATES, itemNames: TEXT.itemNames };
     const r = E.resolveExplain({ raw: null, error: 'noKey', input, nameMap, cfg });
     assert.equal(r.source, 'template');

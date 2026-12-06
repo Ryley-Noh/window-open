@@ -14,6 +14,7 @@
 - gemini_explain.sample.json — Gemini generateContent 응답 1건(models/gemini-3.5-flash-lite, 생각 설정 없음, responseMimeType JSON + responseSchema, 입력 = PRD 11.2 예시 JSON — 실명·주소 없음). tools/gemini-probe.html ③ 원문 응답 복사, 키 없음. modelVersion gemini-3.5-flash-lite, finishReason STOP (2026-12-05 13:25 KST)
 - kma_life_stag_namgu.sample.json · kma_life_stag_junggu.sample.json · kma_life_stag_donggu.sample.json · kma_life_stag_bukgu.sample.json · kma_life_stag_ulju.sample.json · kma_life_stag_empty.sample.json — 기상청 생활기상지수 V5 대기정체지수(getAirDiffusionIdxV5) 울산 남구·중구·동구·북구·울주군(areaNo 10자리) 2026120618 발표 · 없는 코드 9999999999(resultCode 01). tools/air-probe.html 내려받기(사람), 키 없음 (2026-12-06 22:04~22:06 KST)
 - airkorea_alarm_2026_pm10.sample.json · airkorea_alarm_empty.sample.json — 에어코리아 미세먼지 경보 발령 현황(getUlfptcaAlarmInfo) year=2026 itemCode=PM10 1쪽 100행(totalCount 156) · year=2027 0건. tools/air-probe.html 내려받기(사람), 키 없음 (2026-12-06 22:04 KST)
+- airkorea_alarm_2026_pm25.sample.json — 에어코리아 미세먼지 경보 발령 현황(getUlfptcaAlarmInfo) year=2026 itemCode=PM25 1쪽 100행(totalCount 127, 울산 1행 — 2026-03-24 08:00 주의보 → 03-25 14:00 해제). tools/air-probe.html 내려받기(사람), 키 없음 — 비밀값 검사(serviceKey·BRNO·TELNO·대표자명) 0건 (2026-12-06, F-19b 0단계)
 - airkorea_ozone_2026.sample.json — 에어코리아 오존 주의보 발생정보(getOzAdvsryOccrrncInfo) year=2026 1쪽 100행(totalCount 309, 울산 9행). tools/air-probe.html 내려받기(사람), 키 없음 (2026-12-06 22:05 KST)
 
 요청 파라미터는 scripts/save-fixtures.ps1 · scripts/fetch-validation-data.ps1 참고. serviceKey는 저장하지 않음.

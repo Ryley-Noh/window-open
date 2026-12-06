@@ -181,6 +181,12 @@ export function alertBannerText(a, t) {
   };
 }
 
+// F-19b 모의 경보 표시(PRD 18.1 준비 규칙 "모의 데이터임을 화면에 표시") — 시연 파일이 simulated:true(불리언)로 표시한
+// 발령 중 경보에만 text.alert.demoTag. 실제 alertState() 결과에는 simulated가 없어 붙지 않는다
+export function alertDemoTag(a, t) {
+  return a?.active && a.simulated === true && t?.demoTag ? t.demoTag : null;
+}
+
 export function renderAlertBanner(root, vm, text) {
   if (!root) return;
   const a = vm.alert;
@@ -191,11 +197,13 @@ export function renderAlertBanner(root, vm, text) {
     return;
   }
   const { main, detail } = alertBannerText(a, t);
+  const tag = alertDemoTag(a, t);
   root.hidden = false;
   root.replaceChildren(
     el('p', { class: 'alert-banner-main' },
       el('span', { class: 'alert-glyph', 'aria-hidden': 'true', text: '⚠' }),
-      el('strong', { text: main })),
+      el('strong', { text: main }),
+      tag ? el('span', { class: 'badge badge-demo', text: tag }) : null),
     el('p', { class: 'alert-banner-detail', text: detail }));
 }
 

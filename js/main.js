@@ -41,6 +41,10 @@ const DEMOS = {
   w4: 'data/fallback/demo-w4.json',
   w0: 'data/fallback/demo-w0.json',
   high: 'data/fallback/demo-high.json',
+  // F-19b 시연 보강(PRD 18.1 D2-1) — 측정소 '나쁨'·경보·대기정체는 가상·모의 값. 실제 예시·실시간 결과에는 넣지 않는다
+  w1: 'data/fallback/demo-w1.json',
+  alert: 'data/fallback/demo-alert.json',
+  calm: 'data/fallback/demo-calm.json',
 };
 
 // F-REAL 예시 위치 3곳 — 동 단위 대표 좌표. 사람이 정함(2026-11-29)
@@ -729,12 +733,14 @@ async function showDemo(key, button) {
     return;
   }
   const text = rulesRes.value.text;
-  const { $comment, ...demo } = demoRes.value;
+  const { $comment, ...demo0 } = demoRes.value;
+  // F-19b 모의 경보도 실제 경로와 같이 이름을 붙인다(배너·W-1 이유·AI 해설 입력이 같은 이름). 대기정체는 파일의 stagnation·stagnation_text 그대로
+  const demo = withAlertName(demo0, text);
   const vm = { ...demo, advice: buildAdvice(demo, text) };
 
   $('result').hidden = false;
   renderSourceBadge($('source-badge'), vm);
-  $('source-badge').prepend(badge('가상 시나리오 — 실제 사업장 아님', 'badge badge-warn'));
+  $('source-badge').prepend(badge('가상 시나리오 — 사업장·측정값·경보는 시연용 가상 값', 'badge badge-warn'));
   renderAll(vm, text, isCurrent);
   setStatus(`시나리오(${vm.home.label}) 결과를 표시했어요.`);
   $('result').scrollIntoView({ block: 'start' });
