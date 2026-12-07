@@ -24,6 +24,9 @@ export function dayHourLabel(iso) {
   return m ? `${Number(m[1])}/${Number(m[2])} ${hourLabel(iso)}` : hourLabel(iso);
 }
 
+// 측정소 항목 순서(측정소 카드·W-1 이음·답 카드 한 줄 공통)
+const ITEM_ORDER = ['pm10', 'pm25', 'o3', 'no2', 'so2', 'co'];
+
 // 저장된 응답(실제 저장본·가상 시나리오)인지 — 실시간 연결 전까지는 모두 저장 데이터
 const isStored = (vm) => vm.source === 'snapshot' || vm.source === 'fallback';
 
@@ -84,16 +87,106 @@ export function renderSourceBadge(root, vm) {
 
 // ---------- 창문 안내 카드 (F-08, PRD 8.4·8.4.1·9.2) ----------
 
-// 큰 글씨 앞 아이콘 — 색만으로 구분하지 않도록 모양도 바꾼다(○ 열기 / △ 짧게 / ✕ 닫기)
-const TONE = {
-  open:  { cls: 'tone-open',  glyph: '○' },
-  short: { cls: 'tone-short', glyph: '△' },
-  close: { cls: 'tone-close', glyph: '✕' },
-};
-// rule·grade로 아이콘만 고른다(문구는 decideWindowAdvice 결과 그대로)
-function adviceTone(advice, grade) {
-  if (advice.rule === 'W-1') return TONE.close;
-  return { '높음': TONE.close, '보통': TONE.short, '낮음': TONE.open }[grade] ?? TONE.short;
+// UI-1 창문 그림 상태(data-advice) — decideWindowAdvice가 정한 rule과 판정 grade에서만 고른다(새 판단 없음).
+// W-0 + 낮음은 열림·닫힘 어느 쪽도 아닌 check(PRD 8.4.1: W-0은 "열어도 좋아요"라 안내하지 않음).
+// W-0 + 보통·높음은 큰 글씨가 등급 headline(짧게·닫아 두기)이라 그 행동 그림 short·close(사람 결정 12/7 B).
+// 그 밖은 예전 adviceTone과 같은 결과: W-1·W-2(높음) → close, W-3(보통) → short, W-4(낮음) → open.
+// rule이 없으면 grade로 고르되 open은 내지 않는다 — 열림 그림은 "창문 열어도 좋아요"(W-4 = 판정 낮음)에서만(AGENTS 3.4).
+// W-4인데 판정이 낮음이 아니면(깨진 vm, 검토 Codex 고칠 것 1) open 대신 short
+const RULE_STATE = { 'W-1': 'close', 'W-2': 'close', 'W-3': 'short', 'W-4': 'open' };
+export function adviceState(vm) {
+  const rule = vm?.advice?.rule;
+  if (rule === 'W-0' && vm?.grade === '낮음') return 'check';
+  const st = RULE_STATE[rule] ?? (vm?.grade === '높음' ? 'close' : 'short');
+  return st === 'open' && vm?.grade !== '낮음' ? 'short' : st;
+}
+
+// UI-1 측정소 등급 이름 → data-grade 키(색 토큰 --grade-*). 모르는 값·없음은 none
+const GRADE_KEY = { '좋음': 'good', '보통': 'normal', '나쁨': 'bad', '매우나쁨': 'verybad' };
+export function gradeKey(name) {
+  return GRADE_KEY[name] ?? 'none';
+}
+
+// UI-1 답 카드 측정소 한 줄 — 측정소 카드와 decideWindowAdvice가 받은 등급을 그대로 고르기만 한다.
+// 항목은 W-1 판단과 같은 6개(사람 결정 12/7 A — 큰 글씨와 어긋나지 않게).
+// 순서도 W-1 → W-0과 같다: '나쁨' 이상 항목이 있으면 확인 여부와 무관하게 그 등급(큰 글씨와 어긋나지 않게),
+// 없고 측정소를 확인하지 못했으면(stationConfirmed) none + 배지 문구 badges.noStation("측정소 값 확인 불가"),
+// 아니면 가장 나쁜 등급. (W-0 작은 글씨에 이미 text.noStation 문장이 있어 같은 문장을 두 번 쓰지 않는다)
+// 반환 { grade: data-grade 키, label: 앞 문구, value: 등급(나쁨 이상이면 "등급 (항목)") }
+const STATION_LINE_ITEMS = ITEM_ORDER;
+const GRADE_RANK = ['좋음', '보통', '나쁨', '매우나쁨']; // 에어코리아 등급 순서(좋음 → 매우나쁨)
+
+export function stationLineParts(station, text) {
+  const t = text.stationLine;
+  const grades = station?.grades ?? {};
+  let worst = null;
+  for (const k of STATION_LINE_ITEMS) {
+    const r = GRADE_RANK.indexOf(grades[k]);
+    if (r >= 0 && (worst == null || r > worst.r)) worst = { k, r, level: grades[k] };
+  }
+  const bad = worst != null && BAD_GRADES.includes(worst.level);
+  // 고를 수 있는 등급이 하나도 없으면(예상 밖 문자열만 — 검토 Codex 막음 1) 확인 불가와 같이 none
+  if (worst == null || (!bad && !stationConfirmed(station))) return { grade: 'none', label: t.label, value: text.badges.noStation };
+  const value = bad ? fillTemplate(t.levelItem, { level: worst.level, item: text.itemNames?.[worst.k] ?? worst.k }) : worst.level;
+  return { grade: gradeKey(worst.level), label: t.label, value };
+}
+
+// ---------- UI-1 그림 (인라인 SVG, 모두 aria-hidden — 뜻은 옆 글자가 전달) ----------
+const SVG_NS = 'http://www.w3.org/2000/svg';
+function svg(tag, attrs = {}, ...children) {
+  const node = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, String(v));
+  for (const c of children) if (c) node.append(c);
+  return node;
+}
+
+// 측정소 등급 칩 — 색(--grade-*, CSS가 data-grade로 고름) + 채움 모양(좋음 빈 원 · 보통 반 · 나쁨 ¾ · 매우나쁨 꽉 참 · 없음 점선)
+const CHIP_FILL = { good: 0, normal: 0.5, bad: 0.75, verybad: 1 };
+export function gradeChip(key) {
+  const k = key in CHIP_FILL || key === 'none' ? key : 'none';
+  const root = svg('svg', { class: 'grade-chip', 'data-grade': k, viewBox: '0 0 16 16', width: 16, height: 16, 'aria-hidden': 'true', focusable: 'false' });
+  if (k === 'none') {
+    root.append(svg('circle', { cx: 8, cy: 8, r: 6.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5, 'stroke-dasharray': '2 2' }));
+    return root;
+  }
+  const f = CHIP_FILL[k];
+  if (f >= 1) root.append(svg('circle', { cx: 8, cy: 8, r: 6.5, fill: 'currentColor' }));
+  else if (f > 0) {
+    // 12시에서 시계 방향으로 f만큼 채운 부채꼴
+    const a = 2 * Math.PI * f;
+    const x = 8 + 6.5 * Math.sin(a);
+    const y = 8 - 6.5 * Math.cos(a);
+    root.append(svg('path', { d: `M8 8 L8 1.5 A6.5 6.5 0 ${f > 0.5 ? 1 : 0} 1 ${x.toFixed(2)} ${y.toFixed(2)} Z`, fill: 'currentColor' }));
+  }
+  root.append(svg('circle', { cx: 8, cy: 8, r: 6.5, fill: 'none', stroke: 'currentColor', 'stroke-width': 1.5 }));
+  // 바깥 얇은 진한 테두리 — 밝은 등급 색(나쁨 주황)도 흰 바탕에서 모양이 보이게
+  root.append(svg('circle', { cx: 8, cy: 8, r: 7.5, fill: 'none', class: 'chip-edge', 'stroke-width': 0.75 }));
+  return root;
+}
+
+// 창문 그림 — 상태마다 모양이 다르다(열림: 양쪽 창이 밖으로 · 짧게: 오른쪽 창이 반쯤 · 닫힘: 걸쇠 · 확인: 물음표)
+function windowArt(state) {
+  const g = svg('svg', { class: 'window-art', viewBox: '0 0 120 96', width: 96, height: 77, 'aria-hidden': 'true', focusable: 'false' });
+  const frame = svg('rect', { class: 'wa-frame', x: 14, y: 8, width: 92, height: 78, rx: 3 });
+  const sill = svg('line', { class: 'wa-frame', x1: 8, y1: 90, x2: 112, y2: 90 });
+  const pane = (x, w, cls = 'wa-pane') => svg('rect', { class: cls, x, y: 12, width: w, height: 70 });
+  const air = (y) => svg('path', { class: 'wa-air', d: `M40 ${y} q10 -6 20 0 t20 0` });
+  if (state === 'open') {
+    g.append(frame,
+      svg('polygon', { class: 'wa-pane', points: '18,12 4,20 4,74 18,82' }),
+      svg('polygon', { class: 'wa-pane', points: '102,12 116,20 116,74 102,82' }),
+      air(32), air(47), air(62), sill);
+  } else if (state === 'short') {
+    g.append(frame, pane(18, 42), pane(40, 42, 'wa-pane wa-slide'), air(47), sill);
+  } else if (state === 'close') {
+    g.append(frame, pane(18, 42), pane(60, 42), svg('rect', { class: 'wa-latch', x: 56, y: 42, width: 8, height: 10, rx: 1 }), sill);
+  } else {
+    g.append(frame, pane(18, 42, 'wa-pane wa-unknown'), pane(60, 42, 'wa-pane wa-unknown'),
+      svg('circle', { class: 'wa-q-bg', cx: 60, cy: 47, r: 15 }),
+      svg('text', { class: 'wa-q', x: 60, y: 54, 'text-anchor': 'middle' }), sill);
+    g.querySelector('.wa-q').textContent = '?';
+  }
+  return g;
 }
 
 // 배지 키 → 문구. "stackWind+noStation"은 배지 2개(F-08 report: '+'로 나눔)
@@ -113,20 +206,34 @@ let whyCounter = 0;
 
 export function renderAdviceCard(root, vm, text) {
   const { advice } = vm;
-  const tone = adviceTone(advice, vm.grade);
-  root.className = `card advice-card ${tone.cls}`;
+  const state = adviceState(vm);
+  // UI-1 상태는 data 속성으로만(생김새는 CSS). 문구·배지·순서는 PRD 9.2·.claude/rules/ui.md 그대로
+  root.className = 'card advice-card';
+  root.dataset.advice = state;
+  root.dataset.rule = advice.rule ?? '';
   root.replaceChildren();
 
-  // ① 큰 글씨(행동)
-  root.append(el('h2', { class: 'advice-headline' },
-    el('span', { class: 'advice-glyph', 'aria-hidden': 'true', text: tone.glyph }),
-    el('span', { text: advice.headline })));
+  // UI-1 위치 이름(지금 기준 위치) — 카드 맨 위
+  if (vm.home?.label) {
+    root.append(el('p', { class: 'advice-place' },
+      el('span', { 'aria-hidden': 'true', text: '⌂ ' }), vm.home.label));
+  }
+  // UI-1 창문 그림(aria-hidden, 뜻은 옆 큰 글씨가 전달) + ① 큰 글씨(행동) → ② 근거 배지(항상) → ③ 작은 글씨(이유)
+  root.append(el('div', { class: 'advice-top' },
+    el('div', { class: 'advice-art' }, windowArt(state)),
+    el('div', { class: 'advice-main' },
+      el('h2', { class: 'advice-headline', text: advice.headline }),
+      el('div', { class: 'badges' }, badgeNodes(advice.badge, text)),
+      el('div', { class: 'advice-sub' }, advice.sub.map((s) => el('p', { text: s }))))));
 
-  // ② 근거 배지 (항상)
-  root.append(el('div', { class: 'badges' }, badgeNodes(advice.badge, text)));
-
-  // ③ 작은 글씨(이유)
-  root.append(el('div', { class: 'advice-sub' }, advice.sub.map((s) => el('p', { text: s }))));
+  // UI-1 근처 측정소 공기 한 줄 — 칩(색·채움 모양) + 등급 글자(진한 색). 측정된 값이라 점선 위 칸으로 나눈다
+  if (text.stationLine) {
+    const sl = stationLineParts(vm.station, text);
+    root.append(el('p', { class: 'station-line', 'data-grade': sl.grade },
+      el('span', { class: 'station-line-label', text: `${sl.label} ` }),
+      gradeChip(sl.grade),
+      el('strong', { class: 'station-line-value', text: sl.value })));
+  }
 
   // 경보 조회만 실패하고 측정소는 확인됨 → "경보 정보 확인 불가" (PRD 8.4.1 '확인됨' 정의)
   if (vm.alert?.unknown) root.append(el('p', { class: 'advice-note', text: text.alertUnknown }));
@@ -221,8 +328,6 @@ export function renderAlertBanner(root, vm, text) {
 
 // ---------- 측정소 카드 (F-11 — "측정된 값", 판정 카드와 분리) ----------
 
-const GRADE_CLASS = { '좋음': 'g-good', '보통': 'g-normal', '나쁨': 'g-bad', '매우나쁨': 'g-verybad' };
-const ITEM_ORDER = ['pm10', 'pm25', 'o3', 'no2', 'so2', 'co'];
 
 export function renderStationCard(root, vm, text) {
   const st = vm.station;
@@ -240,9 +345,11 @@ export function renderStationCard(root, vm, text) {
   const list = el('dl', { class: 'grades' });
   for (const k of ITEM_ORDER) {
     const g = st.grades?.[k];
+    // UI-1 색은 칩(data-grade → --grade-*)에만, 등급 글자는 진한 기본 글자색
+    const key = gradeKey(g);
     list.append(el('div', { class: 'grade-item' },
       el('dt', { text: text.itemNames[k] ?? k }),
-      el('dd', { class: g ? GRADE_CLASS[g] ?? '' : 'g-none', text: g ?? '—' })));
+      el('dd', { 'data-grade': key }, gradeChip(key), ` ${g ?? '—'}`)));
   }
   root.append(list);
   if (st.time) {

@@ -20,6 +20,7 @@ const FAC_STROKE_FOCUS = 5;       // F-UI2 표에서 고른 사업장 테두리 
 export const LABEL_MERGE_KM = 0;
 
 let map = null;
+let resizeObs = null; // UI-1 지도 컨테이너 크기 감시(relayout) — 지도 하나에 하나
 let drawn = [];                  // 다시 그릴 때 지울 지도 객체들
 let labelDrawn = [];             // F-UI2 이름표·대표점 — 고른 사업장이 바뀌면 이것만 다시 그린다
 // F-UI2 사업장 id → { objects: 도형들, label: 이름표 요소, pos: 이름표 위치 }. 표 버튼이 id로 찾는다(이름표 문자열 아님)
@@ -312,6 +313,14 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
   if (!map) {
     mapEl.replaceChildren(); // 이전 실패 때 넣은 대체 문구를 지운다
     map = new maps.Map(mapEl, { center: L(home), level: 8 });
+    // UI-1 컨테이너 크기가 바뀌면(한 줄 흐름 폭·창 크기·숨김 → 보임) 다시 맞춘다 — 지도가 잘리거나 회색으로 남지 않게
+    // 지도를 다시 만들면(SDK 실패 뒤 재시도) 앞 옵저버는 끊는다(검토: 누적 방지)
+    if (typeof ResizeObserver === 'function') {
+      resizeObs?.disconnect();
+      const m = map;
+      resizeObs = new ResizeObserver(() => { if (map === m && mapEl.clientWidth > 0) m.relayout(); });
+      resizeObs.observe(mapEl);
+    }
   }
   focusState.map = map;
   drawn.forEach((o) => o.setMap(null));

@@ -44,43 +44,45 @@
           <button type="button" data-demo="calm" aria-pressed="false">정온·대기정체(판정 보통)</button>
         </div>
       </details>
-      <p class="note">ⓘ 실시간 굴뚝 자료는 확정 전 참고용 자료입니다.</p>
       <!-- F-28UI S6 검증 결과로 가는 링크(문구 = rules.json text.validation.link) -->
       <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
     </section>
 
     <p id="status" class="sr-only" role="status" aria-live="polite"></p>
 
-    <!-- S3 결과 (PRD 9.2 — 모바일: 안내 카드 → 측정소 카드 → 지도 → 근거) -->
+    <!-- S3 결과 (UI-1 한 줄 흐름: 경보 배너 → 답 카드 → 지도 → 측정소 카드 → AI 해설 → 근거 표).
+         면책 짧은 줄은 화면 아래 고정 안내 바로 옮김(F-10) -->
     <section id="result" class="result" hidden aria-label="결과">
       <div class="result-top">
-        <p class="disclaimer-short">ⓘ 참고용 · 굴뚝 배출농도는 우리 집 공기 농도가 아닙니다 · 사업장 위치는 대략적인 위치예요</p>
         <div id="source-badge"></div>
       </div>
       <div class="layout">
-        <div class="col-info">
-          <!-- F-12 경보 배너 — 미세먼지·오존 경보·주의보 발령 중일 때만 (PRD 8.4.1, 안내 카드 위) -->
-          <div id="alert-banner" class="alert-banner" role="alert" hidden></div>
-          <article id="advice-card" class="card advice-card"></article>
-          <article id="station-card" class="card station-card"></article>
-          <!-- F-15 AI 해설 (버튼을 눌렀을 때만 호출, 실패하면 기본 해설) -->
-          <article id="explain-card" class="card explain-card" aria-live="polite"></article>
-        </div>
+        <!-- F-12 경보 배너 — 미세먼지·오존 경보·주의보 발령 중일 때만 (PRD 8.4.1, 안내 카드 위) -->
+        <div id="alert-banner" class="alert-banner" role="alert" hidden></div>
+        <article id="advice-card" class="card advice-card"></article>
         <div class="col-map">
           <div id="map" class="map" role="img" aria-label="우리 집 주변 사업장 대략 위치와 바람이 불어오는 쪽 지도. 같은 내용은 아래 표에 있어요."></div>
           <ul id="map-legend" class="legend" aria-label="지도 범례"></ul>
           <details id="map-list" class="map-list"></details>
         </div>
+        <article id="station-card" class="card station-card"></article>
+        <!-- F-15 AI 해설 (버튼을 눌렀을 때만 호출, 실패하면 기본 해설) -->
+        <article id="explain-card" class="card explain-card" aria-live="polite"></article>
         <section id="evidence" class="card evidence"></section>
       </div>
       <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
     </section>
   </main>
 
-  <!-- PRD 9.5 면책·안내 문구 -->
-  <footer class="disclaimer">
+  <!-- PRD 9.5 면책·안내 문구(전문). 하단 안내 바 [자세히]가 여기로 온다 -->
+  <footer id="disclaimer" class="disclaimer" tabindex="-1">
     <p>이 서비스는 공공데이터를 바탕으로 한 <strong>참고용 정보</strong>입니다. 창문 안내는 주변 굴뚝과 바람 방향으로 계산한 결과이며, 가까운 측정소의 공기 상태가 '나쁨' 이상이면 측정값을 우선해 안내합니다. 측정소 값을 확인하지 못하면 '창문 열어도 좋아요'라고 안내하지 않습니다. 건강 상태에 따른 판단은 하지 않습니다. 굴뚝 측정값은 굴뚝 출구의 배출농도이며 우리 동네 공기 중 농도가 아닙니다. 실시간 측정자료는 확정 절차를 거치지 않은 자료로 법적 증빙자료로 사용할 수 없습니다. 바람 방향 판정은 단순 계산이며 실제 오염물질 확산을 예측하지 않습니다. <strong>사업장 위치는 공개 인허가 자료 등을 바탕으로 한 대략적인 위치이며, 실제 굴뚝 위치와 다를 수 있습니다.</strong></p>
     <p>실시간 키가 없을 때는 저장해 둔 실제 응답(굴뚝 11/23, 바람·측정소 11/29)으로 계산하며, 이때 저장 자료의 바람은 울산 남구 격자 값 하나를 모든 위치에 씁니다. 예시 좌표는 동 단위 대표 위치입니다. '시나리오 보기'의 사업장 A·B·D와 단지 C는 가상 사업장입니다. 그중 측정소 나쁨·모의 경보·정온 시나리오의 측정값·경보·대기정체는 시연용 가상(모의) 값입니다.</p>
   </footer>
+
+  <!-- UI-1 하단 고정 안내 바(F-10, PRD 9.5 — 스크롤 없이 항상 보임). 문구 = config/rules.json text.noticeBar(ui1.test.mjs가 같은지 검사) -->
+  <aside class="notice-bar" aria-label="참고 안내">
+    <p><span aria-hidden="true">ⓘ</span> 참고용 정보예요(건강 상태는 판단하지 않아요). 굴뚝 배출농도는 우리 집 공기 농도가 아니고, 사업장 위치는 대략적이에요. 실시간 굴뚝 자료는 확정 전 자료예요. <a href="#disclaimer">자세히</a></p>
+  </aside>
 </body>
 </html>

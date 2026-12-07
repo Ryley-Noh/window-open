@@ -1,14 +1,39 @@
-/* 창문 열래? 말래? — 모바일 우선(360px), PC는 좌 지도 60% / 우 정보 40% (PRD 9.2, 13장) */
+/* 창문 열래? 말래? — 결과는 가운데 한 줄 흐름(최대 760px, UI-1). 좁은 화면에서도 가로 스크롤 없음 (PRD 9.2, 13장) */
 /* 글자색 대비 4.5:1 이상이 되도록 진한 색만 글자에 쓴다 */
 :root {
+  /* UI-1 측정소 등급 5색(에어코리아 2025 화면 실측, 계획 3.1) — 칩·테두리·아이콘에만. 글자는 --ink
+     흰 바탕 대비: 좋음 5.22 · 보통 3.68 · 나쁨 1.97 · 매우나쁨 5.09 · 없음 5.92 → 보통·나쁨은 글자에 쓰지 않는다 */
+  --grade-good: #1163ec;
+  --grade-normal: #009b24;
+  --grade-bad: #fda60d;
+  --grade-verybad: #dc100f;
+  --grade-none: #646464;
+  /* UI-1 창문 안내 색 — 등급 5색과 겹치지 않는 중립 2색. 상태는 그림 모양으로 구분(색 아님)
+     --advice-ink 슬레이트 #334155 흰 바탕 10.35:1 · --advice-accent 보라 #6d28d9 7.10:1(글자에 써도 4.5:1 이상) */
+  --advice-ink: #334155;
+  --advice-accent: #6d28d9;
+  --advice-glass: #f1f5f9;
+  /* 경보 배너(측정 기반 경고) — 예전 --close 값 그대로 */
+  --alert: #b91c1c;
+  /* UI-1 간격·글자 크기·모서리 토큰(글자 크기는 rem — UI-3 글자 크기 조절 준비) */
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-6: 1.5rem;
+  --fs-xs: 0.75rem;
+  --fs-sm: 0.8125rem;
+  --fs-md: 0.9375rem;
+  --fs-lg: 1.125rem;
+  --fs-xl: 1.5rem;
+  --radius: 10px;
+  --radius-sm: 6px;
+  --flow-max: 760px;
   --bg: #f8fafc;
   --card: #ffffff;
   --ink: #111827;
   --muted: #4b5563;
   --line: #d1d5db;
-  --open: #15803d;
-  --short: #a16207;
-  --close: #b91c1c;
   --warn-bg: #fef3c7;
   --warn-ink: #78350f;
   --badge-bg: #e0e7ff;
@@ -19,7 +44,8 @@
 }
 
 * { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
+/* scroll-padding-bottom: 하단 sticky 안내 바가 Tab으로 옮긴 요소를 가리지 않게(WCAG 2.4.11, 검토 참고 6) */
+html { -webkit-text-size-adjust: 100%; scroll-padding-bottom: 4rem; }
 body {
   margin: 0;
   font-family: system-ui, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
@@ -55,15 +81,17 @@ main { padding: 8px 12px 16px; max-width: 1440px; margin: 0 auto; }
   background: var(--card); color: var(--badge-ink); cursor: pointer;
 }
 .examples button[aria-pressed="true"] { background: var(--blue); color: #fff; }
-.note { font-size: 12px; color: var(--muted); margin: 6px 0 0; }
+.note { font-size: 12px; color: var(--muted); margin: 6px 0 0; } /* 주소 검색 안내 줄(main.js) */
 
 /* ---------- S3 ---------- */
-.result { margin-top: 10px; scroll-margin-top: 4px; }
-.result-top { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
-.disclaimer-short { margin: 0; font-size: 12px; color: var(--muted); flex: 1 1 220px; }
+.result { margin: var(--space-3) auto 0; scroll-margin-top: 4px; max-width: var(--flow-max); }
+.result-top { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; margin-bottom: var(--space-2); }
+.result-top #source-badge { display: flex; flex-wrap: wrap; gap: var(--space-1); }
+.result > .validation-link { margin-top: var(--space-3); }
 
-.layout { display: grid; grid-template-columns: 1fr; gap: 10px; }
-.col-info, .col-map { display: grid; gap: 10px; align-content: start; min-width: 0; }
+/* UI-1 한 줄 흐름: 경보 → 답 카드 → 지도 → 측정소 → AI 해설 → 근거 표 */
+.layout { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-3); }
+.col-map { display: grid; gap: var(--space-2); align-content: start; min-width: 0; }
 
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; min-width: 0; }
 .card-title { font-size: 15px; margin: 0 0 6px; }
@@ -78,25 +106,49 @@ main { padding: 8px 12px 16px; max-width: 1440px; margin: 0 auto; }
 .badge-measured { background: var(--measured-bg); color: var(--measured-ink); }
 .badge-muted { background: #e5e7eb; color: #1f2937; }
 
-/* 창문 안내 카드 — 큰 글씨 → 배지 → 작은 글씨 → 기준 시각 */
-.advice-card { border-left: 6px solid var(--short); }
-.advice-card.tone-open { border-left-color: var(--open); }
-.advice-card.tone-short { border-left-color: var(--short); }
-.advice-card.tone-close { border-left-color: var(--close); }
-.advice-headline { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 22px; line-height: 1.3; }
-.advice-glyph { font-size: 22px; font-weight: 700; }
-.tone-open .advice-glyph { color: var(--open); }
-.tone-short .advice-glyph { color: var(--short); }
-.tone-close .advice-glyph { color: var(--close); }
-.advice-sub p { margin: 2px 0; font-size: 14px; }
-.advice-foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 6px; font-size: 12px; color: var(--muted); }
+/* 창문 안내(답) 카드 — 위치 → 그림 → 큰 글씨 → 배지 → 작은 글씨 → 측정소 한 줄 → 기준 시각 (UI-1, PRD 9.2)
+   상태는 data-advice(open·short·close·check)로만. 색은 중립 2색, 상태 구분은 그림 모양 */
+.advice-card { padding: var(--space-4); border-top: 4px solid var(--advice-ink); border-radius: var(--radius); }
+.advice-top { display: flex; gap: var(--space-4); align-items: flex-start; }
+.advice-art { flex: none; }
+.advice-main { flex: 1 1 auto; min-width: 0; }
+.advice-place { margin: 0 0 var(--space-2); font-size: var(--fs-sm); color: var(--muted); font-weight: 600; }
+.advice-headline { margin: 0; font-size: var(--fs-xl); line-height: 1.3; color: var(--ink); }
+.advice-sub p { margin: 2px 0; font-size: 0.875rem; }
+/* 창문 그림 — 짧은 등장 한 번. 움직임 줄이기 설정이면 정지 */
+.window-art { display: block; width: 6rem; height: auto; animation: art-in 0.5s ease-out 1; }
+@keyframes art-in { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .window-art { animation: none; } }
+.wa-frame { fill: none; stroke: var(--advice-ink); stroke-width: 3; stroke-linecap: round; }
+.wa-pane { fill: var(--advice-glass); stroke: var(--advice-ink); stroke-width: 2.5; }
+.wa-slide { fill: #e2e8f0; }
+.wa-unknown { stroke-dasharray: 5 4; }
+.wa-latch { fill: var(--advice-ink); }
+.wa-air { fill: none; stroke: var(--advice-accent); stroke-width: 3; stroke-linecap: round; }
+.wa-q-bg { fill: #fff; stroke: var(--advice-accent); stroke-width: 2.5; }
+.wa-q { font-size: 20px; font-weight: 700; fill: var(--advice-accent); font-family: inherit; }
+/* 측정소 한 줄 — 측정된 값이므로 위쪽 점선으로 추정(위)과 나눈다. 색은 칩에만, 글자는 --ink */
+.station-line {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1);
+  margin: var(--space-3) 0 0; padding-top: var(--space-2); border-top: 1px dashed var(--line); font-size: var(--fs-md);
+}
+.station-line-value { color: var(--ink); }
+/* 등급 칩 — 색(data-grade) + 채움 모양 */
+.grade-chip { flex: none; vertical-align: -3px; }
+.grade-chip[data-grade="good"] { color: var(--grade-good); }
+.grade-chip[data-grade="normal"] { color: var(--grade-normal); }
+.grade-chip[data-grade="bad"] { color: var(--grade-bad); }
+.grade-chip[data-grade="verybad"] { color: var(--grade-verybad); }
+.grade-chip[data-grade="none"] { color: var(--grade-none); }
+.grade-chip .chip-edge { stroke: var(--ink); }
+.advice-foot { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); margin-top: var(--space-2); font-size: var(--fs-xs); color: var(--muted); }
 .advice-note { font-size: 12px; color: var(--warn-ink); margin: 6px 0 0; }
 .stag-line { margin: 6px 0 0; font-size: 13px; }
 /* F-12 경보 배너 — 색 + ⚠ 아이콘 + 문구 */
-.alert-banner { margin: 0 0 12px; padding: 10px 12px; border: 2px solid var(--close); border-radius: 8px; background: #fff7ed; }
+.alert-banner { margin: 0; padding: 10px 12px; border: 2px solid var(--alert); border-radius: 8px; background: #fff7ed; }
 .alert-banner[hidden] { display: none; }
 .alert-banner-main { display: flex; gap: 8px; align-items: baseline; margin: 0; font-size: 15px; }
-.alert-glyph { color: var(--close); font-weight: 700; }
+.alert-glyph { color: var(--alert); font-weight: 700; }
 /* F-19b 모의 경보 표시 — 색만이 아니라 점선 테두리·문구로 구분(실제 경보에는 붙지 않음) */
 .badge-demo { background: #fff; color: var(--ink); border: 1px dashed var(--muted); white-space: nowrap; align-self: center; }
 .alert-banner-detail { margin: 4px 0 0; font-size: 12px; color: var(--muted); }
@@ -112,15 +164,11 @@ main { padding: 8px 12px 16px; max-width: 1440px; margin: 0 auto; }
 .grades { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px 8px; margin: 4px 0; }
 .grade-item { display: flex; justify-content: space-between; gap: 4px; font-size: 13px; }
 .grade-item dt { color: var(--muted); }
-.grade-item dd { margin: 0; font-weight: 600; }
-.g-good { color: #1d4ed8; }
-.g-normal { color: #15803d; }
-.g-bad { color: #c2410c; }
-.g-verybad { color: #b91c1c; }
-.g-none { color: var(--muted); }
+.grade-item dd { margin: 0; font-weight: 600; color: var(--ink); display: inline-flex; align-items: center; gap: 2px; }
+.grade-item dd[data-grade="none"] { color: var(--muted); }
 
 /* 지도 */
-.map { width: 100%; height: 50vh; min-height: 260px; background: #e5e7eb; border-radius: 10px; overflow: hidden; }
+.map { width: 100%; height: 50vh; min-height: 260px; max-height: 480px; background: #e5e7eb; border-radius: 10px; overflow: hidden; }
 .map-fallback { margin: 0; padding: 16px; font-size: 14px; color: var(--muted); }
 .legend { list-style: none; margin: 0; padding: 8px 10px; background: var(--card); border: 1px solid var(--line); border-radius: 10px; font-size: 12px; display: grid; gap: 2px; }
 .legend li { display: flex; align-items: center; gap: 4px; }
@@ -178,18 +226,32 @@ button.map-fac:focus-visible { outline: 3px solid var(--blue); outline-offset: 2
 .fac-link[aria-pressed="true"] { font-weight: 800; border-color: currentColor; text-decoration-thickness: 2px; }
 .evidence-table tr.row-focused th, .evidence-table tr.row-focused td { border-top: 2px solid var(--ink); border-bottom: 2px solid var(--ink); font-weight: 700; }
 
-/* 면책 */
-.disclaimer { max-width: 1440px; margin: 0 auto; padding: 12px; font-size: 12px; color: var(--muted); }
+/* 면책 전문 — 하단 안내 바 [자세히]가 여기로(scroll-margin: 위쪽에 붙지 않게) */
+.disclaimer { max-width: var(--flow-max); margin: 0 auto; padding: var(--space-3); font-size: var(--fs-xs); color: var(--muted); scroll-margin-top: var(--space-4); }
+.disclaimer:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
 .disclaimer p { margin: 0 0 6px; }
 
-/* ---------- PC: 좌 지도 60% / 우 정보 40% ---------- */
+/* UI-1 하단 고정 안내 바(F-10) — sticky라 문서 흐름 안에 있어 본문 끝을 가리지 않는다 */
+.notice-bar {
+  position: sticky; bottom: 0; z-index: 10;
+  background: var(--card); border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgba(15, 23, 42, 0.06);
+}
+.notice-bar p { max-width: var(--flow-max); margin: 0 auto; padding: var(--space-2) var(--space-3); font-size: var(--fs-sm); color: var(--ink); }
+.notice-bar a { color: var(--badge-ink); font-weight: 600; }
+.notice-bar a:focus-visible { outline: 3px solid var(--blue); outline-offset: 2px; }
+
+/* ---------- PC: 같은 한 줄 흐름, 지도만 높게 ---------- */
 @media (min-width: 900px) {
   main { padding: 12px 20px 20px; }
-  .layout { grid-template-columns: 3fr 2fr; }
-  .col-map { grid-column: 1; grid-row: 1; }
-  .col-info { grid-column: 2; grid-row: 1; }
-  .evidence { grid-column: 1 / -1; }
-  .map { height: 520px; }
+  .map { height: 460px; max-height: none; }
+}
+/* 좁은 화면 — 창문 그림을 작게(답 카드가 첫 화면에 들어오게). 하단 바가 세 줄(360px 약 95px)이라 scroll-padding도 키움 */
+@media (max-width: 420px) {
+  html { scroll-padding-bottom: 6.5rem; }
+  .window-art { width: 4rem; }
+  .advice-card { padding: var(--space-3); }
+  .advice-top { gap: var(--space-3); }
+  .advice-headline { font-size: 1.25rem; }
 }
 
 /* ---------- F-28UI 검증 화면 (validation.html, PRD 9.2 S6) + 메인 링크 ---------- */
