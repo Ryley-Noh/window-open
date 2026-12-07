@@ -4,6 +4,7 @@
 import { destination, haversineKm } from '../core/geo.js';
 import { ADJACENT_EXTRA_DEG } from '../core/rules.js';
 import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate, facilityButton } from './cards.js';
+import { renderMapInfo } from './panel.js';
 
 const RING_KM = [5, 10];         // PRD 10.8 거리 링 5/10km (v0.8.2, 판정 거리 구간 8.3 (7) ②와 같은 값)
 const ARC_SEGMENTS = 16;         // PRD 10.8 호를 16등분해 꼭짓점 계산
@@ -14,6 +15,23 @@ const KAKAO_WAIT_MS = 5000;      // SDK 준비를 기다리는 최대 시간 —
 
 const FAC_STROKE = 2;             // 사업장 도형 테두리 굵기(화면 표시용)
 const FAC_STROKE_FOCUS = 5;       // F-UI2 표에서 고른 사업장 테두리 — 색만으로 강조하지 않도록 굵기를 함께 바꾼다
+// UI-2 "지도 자세히"를 끈 기본 화면의 사업장 색 — 등급 5색·창문 안내 2색·부채꼴 파랑과 겹치지 않는 따뜻한 회색(css --fac-neutral과 같은 값)
+const FAC_NEUTRAL = '#57534e';
+
+// UI-2 "지도 자세히" 상태 → 그릴 층·범례(순수 함수). 기본은 집·바람 부채꼴·사업장(중립색)만, 범례 3개
+// 켜면 거리 링·km 글자·인접 부채꼴·배출 수준 색과 그 범례. 이름표·대표점·표 ↔ 지도 연결(F-UI2)은 상태와 무관
+export function mapLayers(detail) {
+  const on = !!detail;
+  return {
+    rings: on, ringLabels: on, adjacentSector: on, levelColors: on,
+    legend: on ? ['wind', 'adjacent', 'home', 'rings', 'facility', 'levels'] : ['wind', 'home', 'facility'],
+  };
+}
+
+let detail = false;               // UI-2 "지도 자세히" — 다시 그려도 유지(메모리만)
+let detailObjs = { rings: [], ringLabels: [], adjacent: [] }; // 토글로 켜고 끄는 지도 객체
+let facShapes = [];               // [{ obj, color }] — 토글로 색만 바꾼다
+let lastLegend = null;            // { legendEl, vm, text } — 토글 때 범례 다시 그리기
 
 // F-UI2 D-1 이름표 묶는 거리(km) — 화면 배치용 상수, 판정과 무관. 사람 결정 12/6: 같은 좌표(0m)만 묶는다
 // (측정: 예시 위치 이름표 73~80개 중 같은 좌표 2쌍. 거리를 늘려도 겹침이 풀리기 전에 묶음이 수십 곳이 됨 — F-UI2 보고서)
@@ -138,6 +156,8 @@ export function focusLabel(id) {
 
 // 범례 (지도 밖 HTML — 스크린리더도 읽는다)
 function renderLegend(legendEl, vm, text) {
+  lastLegend = { legendEl, vm, text };
+  const show = new Set(mapLayers(detail).legend);
   legendEl.replaceChildren();
   const add = (html) => { const li = document.createElement('li'); li.append(...html); legendEl.append(li); };
   const sw = (cls, glyph = '') => { const s = document.createElement('span'); s.className = cls; s.setAttribute('aria-hidden', 'true'); s.textContent = glyph; return s; };
@@ -145,21 +165,43 @@ function renderLegend(legendEl, vm, text) {
     add([sw('lg-calm', '·'), ` ${text.calmNote}`]);
   } else {
     const phi = Math.round(vm.wind.phi * 10) / 10; // 받은 φ를 표시용으로만 반올림
-    add([sw('lg-sector'), ` 지금 바람이 불어오는 쪽(우리 집 기준 ±${phi}°) · 영향권·농도 예측 아님`]);
-    add([sw('lg-sector lg-adj'), ' 인접 구간(옅게)']);
     // 화살표는 바람이 가는 쪽(VEC + 180°)을 가리킨다 — '↑'(북)을 그만큼 돌림 (PRD 8.3 (3))
+    // UI-2 기본 범례 3개 이하 — 바람 방향·세기는 부채꼴 줄에 합친다(검토 고칠 것 4)
     const arrow = sw('lg-wind', '↑');
     arrow.style.transform = `rotate(${(vm.wind.vec + 180) % 360}deg)`;
-    add([arrow, ` 바람 ${vm.wind.vec}°에서 불어옴 · ${vm.wind.wsd}m/s`]);
+    add([sw('lg-sector'), ` 지금 바람이 불어오는 쪽(우리 집 기준 ±${phi}°) · `, arrow, ` 바람 ${vm.wind.vec}°에서 불어옴 · ${vm.wind.wsd}m/s · 영향권·농도 예측 아님`]);
+    if (show.has('adjacent')) add([sw('lg-sector lg-adj'), ' 인접 구간(옅게)']);
   }
-  add([sw('lg-home', '⌂'), ` 우리 집 (${vm.home.label}) · 거리 링 ${RING_KM.join('/')}km`]);
-  add([sw('lg-zone'), ' 사업장 대략 위치(원·구역) — 실제 굴뚝 위치와 다를 수 있음']);
+  add([sw('lg-home', '⌂'), ` 우리 집 (${vm.home.label})${show.has('rings') ? ` · 거리 링 ${RING_KM.join('/')}km` : ''}`]);
+  add([sw(show.has('levels') ? 'lg-zone' : 'lg-zone lg-neutral'), ' 사업장 대략 위치(원·구역) — 실제 굴뚝 위치와 다를 수 있음']);
   // F-27 대형 단지 구역(PRD 10.2.8) — 조회 중·실패 안내, 구역을 그렸으면 출처(약관 제13조 ⑧). 문구는 config/rules.json text
   const st = vm.sites;
   if (st?.status === 'loading' && text.siteLoading) add([text.siteLoading]);
   if (st && st.status !== 'loading' && st.failed?.length && text.siteFailed) add([fillTemplate(text.siteFailed, { sites: st.failed.join('·') })]);
   if (text.siteAttribution && vm.facilities.some((f) => f.shapes?.some((s) => s.origin === 'vworld'))) add([text.siteAttribution]);
-  for (const s of LEVEL_ORDER) add([sw(`lv lv-${s.key}`, s.glyph), ` ${s.name}`]);
+  if (show.has('levels')) for (const s of LEVEL_ORDER) add([sw(`lv lv-${s.key}`, s.glyph), ` ${s.name}`]);
+}
+
+// UI-2 "지도 자세히" 켜고 끄기 — 지도를 다시 그리지 않고 층만 붙였다 뗀다(F-UI2 이름표·강조·연결은 그대로)
+export function setMapDetail(on) {
+  detail = !!on;
+  applyDetail();
+  if (lastLegend) renderLegend(lastLegend.legendEl, lastLegend.vm, lastLegend.text);
+  return detail;
+}
+export const mapDetail = () => detail;
+
+function applyDetail() {
+  const l = mapLayers(detail);
+  const vis = (objs, on) => objs.forEach((o) => o.setMap(on && map ? map : null));
+  vis(detailObjs.rings, l.rings);
+  vis(detailObjs.ringLabels, l.ringLabels);
+  vis(detailObjs.adjacent, l.adjacentSector);
+  for (const { obj, color } of facShapes) {
+    const c = l.levelColors ? color : FAC_NEUTRAL;
+    obj.setOptions({ strokeColor: c, fillColor: c });
+  }
+  document.querySelector('.map-wrap')?.classList.toggle('is-detail', l.levelColors);
 }
 
 // 지도에 그린 사업장을 표로도 (PRD 13장 접근성)
@@ -197,9 +239,27 @@ function overlay(maps, pos, cls, textContent, title) {
   const o = new maps.CustomOverlay({ position: pos, content: span, yAnchor: 0.5, xAnchor: 0.5 });
   o.setMap(map);
   drawn.push(o);
+  return o;
+}
+
+// UI-2 정보 상자 — 마우스 올림·포커스 때 그 사업장, 떠나면 숨김. 지금 그린 지도의 vm·text
+const infoState = { vm: null, text: null, byId: new Map() };
+const infoBox = () => document.getElementById('map-info');
+function showInfo(id) {
+  const f = id == null ? null : infoState.byId.get(id);
+  renderMapInfo(infoBox(), f ?? null, infoState.vm, infoState.text);
 }
 
 let listCounter = 0;
+
+// UI-2 이름표 버튼 ↔ 정보 상자: 마우스 올림·포커스 → 보임, 떠남·포커스 빠짐 → 숨김. 보이는 설명을 aria-describedby로 연결
+function hoverInfo(btn, id) {
+  btn.setAttribute('aria-describedby', 'map-info');
+  btn.addEventListener('mouseenter', () => showInfo(id));
+  btn.addEventListener('focus', () => showInfo(id));
+  btn.addEventListener('mouseleave', () => showInfo(null));
+  btn.addEventListener('blur', () => showInfo(null));
+}
 
 // F-UI2 이름표 하나(planLabels 결과) — 버튼(Tab·Enter). 한 곳이면 누르면 onLabel(id)(aria-pressed = 고름 상태),
 // 묶음이면 눌러서 묶인 사업장 목록을 펼치고(aria-expanded) 각 사업장 버튼(aria-pressed)이 onLabel(id)(2단계 연결)
@@ -214,10 +274,11 @@ function labelNode(l, onLabel) {
   btn.title = l.members.map(memberText).join(' / ');
   if (l.members.length === 1) {
     const m = l.members[0];
-    btn.setAttribute('aria-label', `${memberText(m)} — 표에서 보기`);
+    btn.setAttribute('aria-label', `${memberText(m)} — 자세히 보기`);
     btn.setAttribute('aria-pressed', String(m.focused));
     btn.dataset.facId = m.id;
-    if (onLabel) btn.addEventListener('click', () => onLabel(m.id));
+    if (onLabel) btn.addEventListener('click', () => { showInfo(null); onLabel(m.id, btn); });
+    hoverInfo(btn, m.id);
     return { content: btn, label: btn };
   }
   const wrap = document.createElement('span');
@@ -242,9 +303,10 @@ function labelNode(l, onLabel) {
     b.dataset.facId = m.id;
     b.textContent = m.name;
     b.title = memberText(m);
-    b.setAttribute('aria-label', `${memberText(m)} — 표에서 보기`);
+    b.setAttribute('aria-label', `${memberText(m)} — 자세히 보기`);
     b.setAttribute('aria-pressed', String(m.focused));
-    if (onLabel) b.addEventListener('click', () => onLabel(m.id));
+    if (onLabel) b.addEventListener('click', () => { showInfo(null); onLabel(m.id, b); });
+    hoverInfo(b, m.id);
     li.append(b);
     ul.append(li);
   }
@@ -283,6 +345,11 @@ function drawLabels(maps, facilities, focusedId, onLabel) {
 // onLabel(id): F-UI2 사업장 이름표를 눌렀을 때(main.js가 표 줄 강조·스크롤)
 export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => true, { onLabel } = {}) {
   renderLegend(legendEl, vm, text);
+  infoState.vm = vm;
+  infoState.text = text;
+  infoState.byId = new Map(vm.facilities.filter((f) => f.id).map((f) => [f.id, f]));
+  showInfo(null);
+  document.querySelector('.map-wrap')?.classList.toggle('is-detail', mapLayers(detail).levelColors);
   renderList(document.getElementById('map-list'), vm);
   // 이전 그림의 강조는 버린다(지도 객체를 새로 그리므로)
   focusState.entries = new Map();
@@ -327,20 +394,22 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
   drawn = [];
   labelDrawn.forEach((o) => o.setMap(null));
   labelDrawn = [];
+  detailObjs = { rings: [], ringLabels: [], adjacent: [] };
+  facShapes = [];
   const keep = (o) => { o.setMap(map); drawn.push(o); return o; };
 
-  // 거리 링 (선택 반경 이하만)
+  // 거리 링 (선택 반경 이하만) — UI-2 "지도 자세히"에서만 보임(applyDetail)
   for (const km of RING_KM.filter((k) => k <= vm.radius_km)) {
-    keep(new maps.Circle({ center: L(home), radius: km * 1000, strokeWeight: 1, strokeColor: '#374151',
-      strokeOpacity: 0.6, strokeStyle: 'dash', fillOpacity: 0 }));
-    overlay(maps, L(destination(home, 0, km)), 'map-ring-label', `${km}km`);
+    detailObjs.rings.push(keep(new maps.Circle({ center: L(home), radius: km * 1000, strokeWeight: 1, strokeColor: '#374151',
+      strokeOpacity: 0.6, strokeStyle: 'dash', fillOpacity: 0 })));
+    detailObjs.ringLabels.push(overlay(maps, L(destination(home, 0, km)), 'map-ring-label', `${km}km`));
   }
 
   // 집 기준 바람 부채꼴 1개 (정온이면 그리지 않음). 인접 구간을 아래에 먼저 그린다
   if (!vm.wind.calm) {
     const { vec, phi } = vm.wind;
-    keep(new maps.Polygon({ path: sectorPath(home, vec, phi + ADJACENT_EXTRA_DEG, vm.radius_km).map(L),
-      strokeWeight: 0, fillColor: SECTOR_COLOR, fillOpacity: ADJ_OPACITY }));
+    detailObjs.adjacent.push(keep(new maps.Polygon({ path: sectorPath(home, vec, phi + ADJACENT_EXTRA_DEG, vm.radius_km).map(L),
+      strokeWeight: 0, fillColor: SECTOR_COLOR, fillOpacity: ADJ_OPACITY })));
     keep(new maps.Polygon({ path: sectorPath(home, vec, phi, vm.radius_km).map(L),
       strokeWeight: 1, strokeColor: SECTOR_COLOR, strokeOpacity: 0.5, fillColor: SECTOR_COLOR, fillOpacity: SECTOR_OPACITY }));
   }
@@ -351,8 +420,17 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
     const objects = [];
     for (const s of f.shapes) {
       const style = { strokeWeight: FAC_STROKE, strokeColor: lv.color, strokeOpacity: 0.9, fillColor: lv.color, fillOpacity: 0.2 };
-      if (s.type === 'circle') objects.push(keep(new maps.Circle({ center: L(s), radius: s.r_km * 1000, ...style })));
-      else objects.push(keep(new maps.Polygon({ path: s.rings.map((r) => r.map(L)), ...style })));
+      const obj = s.type === 'circle'
+        ? keep(new maps.Circle({ center: L(s), radius: s.r_km * 1000, ...style }))
+        : keep(new maps.Polygon({ path: s.rings.map((r) => r.map(L)), ...style }));
+      objects.push(obj);
+      facShapes.push({ obj, color: lv.color });
+      // UI-2 도형에 마우스 올림 → 정보 상자, 누름 → 이름표와 같은 길(onLabel). 키보드는 이름표 버튼이 같은 일을 한다
+      if (f.id) {
+        maps.event.addListener(obj, 'mouseover', () => showInfo(f.id));
+        maps.event.addListener(obj, 'mouseout', () => showInfo(null));
+        if (onLabel) maps.event.addListener(obj, 'click', () => onLabel(f.id, null));
+      }
     }
     if (f.id && f.shapes.length) focusState.entries.set(f.id, { objects, label: null, pos: L(labelPoint(f.shapes[0])) });
   }
@@ -362,6 +440,8 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
 
   // 우리 집 (사업장이 아니므로 표시 마커를 쓴다)
   overlay(maps, L(home), 'map-home', '⌂ 우리 집');
+
+  applyDetail(); // UI-2 지금 "지도 자세히" 상태대로 층·색
 
   // 선택 반경이 다 보이게
   const bounds = new maps.LatLngBounds();

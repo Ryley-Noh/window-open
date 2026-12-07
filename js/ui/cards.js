@@ -61,6 +61,10 @@ export function levelStyle(pct) {
   return [LEVEL_STYLES.low, LEVEL_STYLES.mid, LEVEL_STYLES.near][levelScore(pct)];
 }
 
+// F-04 D-7 P% 표시 — 정수로 내림, 0 미만은 0. 반올림하면 69.6%가 "70%·▲"로 보이는데 점수는 1점(70% 미만)이 되어 어긋나므로 내림.
+// 판정 level_pct(main.js)와 공장 상세 패널 표(UI-2 panel.js)가 같은 규칙을 쓴다
+export const displayPct = (v) => (v == null ? null : Math.max(0, Math.floor(v)));
+
 // PRD 8.5 위치 정확도 — A이고 r ≤ 0.2km면 "정확", A·B는 "대략 ±r km", C·D는 "구역", 집이 도형 안이면 "구역 안"
 const EXACT_MAX_KM = 0.2; // PRD 8.5 "정확"(A, r ≤ 0.2km)
 const ORIGIN_LABEL = { manual: '직접 작성', vworld: '지적도 기준' }; // .claude/rules/ui.md 구역 출처 표시
@@ -442,10 +446,11 @@ export function createFacilityLink({ focusMap, markRows, refocusLabel }) {
     get current() { return current; },
     // 표 버튼: 같은 사업장을 다시 누르면 해제, 다른 사업장이면 옮김
     toggle(id) { current = current === id ? null : id; return apply(false); },
-    // 지도 이름표: 그 사업장으로 옮기고 표의 그 줄로 스크롤. 같은 사업장을 다시 누르면 해제(R-2 A, 사람 결정 12/6 — 표 버튼과 같은 동작)
+    // 지도 이름표: 그 사업장으로 옮기고 표의 그 줄은 강조만(스크롤·표 포커스 안 함 — 패널 제목으로 포커스, UI-2 S4 A 사람 결정 12/7).
+    // 같은 사업장을 다시 누르면 해제(R-2 A, 사람 결정 12/6 — 표 버튼과 같은 동작)
     fromMap(id) {
       current = current === id ? null : id;
-      apply(true);
+      apply(false);
       // 해제하면 이름표가 다시 그려져 방금 누른 버튼이 사라진다 → 새로 그린 그 사업장 이름표로 포커스(묶음이면 묶음 버튼)
       if (current == null && refocusLabel) {
         try { refocusLabel(id); } catch (e) { console.warn('이름표 포커스 실패:', e?.message); }

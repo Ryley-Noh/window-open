@@ -29,10 +29,11 @@ import { fetchStagnationItem } from './api/kmaLifeIndex.js';
 import { stagIssueTimes, pickStagnation } from './core/stagnation.js';
 import { alertState, kstYear } from './core/alert.js';
 import { fetchTms } from './api/tms.js';
-import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows } from './ui/cards.js';
+import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct } from './ui/cards.js';
 import { buildExplainInput, resolveExplain } from './core/explain.js';
 import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
-import { renderMap, focusFacility, focusLabel } from './ui/map.js';
+import { renderMap, focusFacility, focusLabel, setMapDetail, mapDetail } from './ui/map.js';
+import { createPanelState, renderPanel } from './ui/panel.js';
 import { buildSite, toZone } from './core/sites.js';
 import { fetchComplexParcels, loadVworldKey } from './api/vworld.js';
 
@@ -209,8 +210,7 @@ function monthDayHourLabel(iso) {
 
 // 거리·Δ는 소수 1자리
 const round1 = (v) => (v == null ? null : Math.round(v * 10) / 10);
-// P%는 정수로 내림, 0 미만은 0. 반올림하면 69.6%가 "70%·▲"로 보이는데 점수는 1점(70% 미만)이 되어 어긋나므로 내림
-const displayPct = (v) => (v == null ? null : Math.max(0, Math.floor(v)));
+// P% 표시(정수 내림, 0 미만은 0)는 cards.js displayPct — 공장 상세 패널(UI-2)과 같은 규칙을 쓰려고 옮김
 
 // ---------- 실제 데이터 → 판정 → 뷰 모델 ----------
 
@@ -233,7 +233,19 @@ function stationView(name, stations) {
 }
 
 // judge() 결과의 사업장 1곳 → 화면용(F-UI 뷰 모델 모양)
-function facilityView(s, isTop, src, levelByName) {
+// tmsByName(UI-2): 사업장 이름 → parseTms 결과. 패널 표에 쓸 배출구 값(stackCode·측정 시각·항목별 값·기준·기준 대비)만 넘긴다.
+// TMS 응답에는 사업자번호·전화·대표자 항목이 없고(api-facts 1절), 여기서도 위 값 말고는 옮기지 않는다
+function tmsView(t) {
+  if (!t) return null;
+  return {
+    stacks: t.stacks.map((st) => ({
+      stackCode: st.stackCode, time: st.time,
+      items: Object.fromEntries(Object.entries(st.items).map(([k, v]) => [k, { value: v.value, std: v.std, pct: v.pct }])),
+    })),
+  };
+}
+
+function facilityView(s, isTop, src, levelByName, tmsByName) {
   return {
     id: s.id, // F-UI2 표 ↔ 지도 연결 식별값(judge 입력 id = tms_name). 화면 연결에만 쓴다
     label: s.name,
@@ -248,6 +260,7 @@ function facilityView(s, isTop, src, levelByName) {
     },
     point: s.point,
     top: isTop,
+    tms: tmsView(tmsByName?.get(s.id)), // UI-2 공장 상세 패널(없으면 null → "측정 자료가 없어요")
   };
 }
 
@@ -321,6 +334,7 @@ function snapshotTimes(snap) {
 function buildRealView(ex, data, phiCfg) {
   const snap = data; // 아래 판정 코드는 F-REAL 그대로(snap.* 이름)
   const levelByName = new Map((snap.tms ?? []).map((t) => [t.name, t.levelPct]));
+  const tmsByName = new Map((snap.tms ?? []).map((t) => [t.name, t])); // UI-2 패널 표(같은 응답, 새 호출 없음)
   // F-27 지금 메모리에 있는 구역만 붙인다(없거나 조회 중·실패한 단지는 원 그대로, PRD 10.2.8)
   const located = attachSites(snap.facilities, siteState.zones);
   const facilities = located.map((f) => toJudgeFacility(f, levelByName));
@@ -394,7 +408,7 @@ function buildRealView(ex, data, phiCfg) {
     bonus: r.bonus,
     reasonKey: r.reasonKey,
     // 지도에는 반경 안 전체(scored), 근거 표는 그중 앞 3곳(top) — judge() 정렬 그대로
-    facilities: r.scored.map((s, i) => facilityView(s, i < r.top.length, srcByName.get(s.id), levelByName)),
+    facilities: r.scored.map((s, i) => facilityView(s, i < r.top.length, srcByName.get(s.id), levelByName, tmsByName)),
     unlocated: r.unlocated,
     aligned_count: r.alignedCount, // AI 해설 입력 aligned_facility_count(PRD 11.2) — judge() 값 그대로
   };
@@ -484,18 +498,28 @@ function renderLiveBadge(root, plan, grid) {
 // 결과 영역 공통 — 지도·근거를 보이거나 숨긴다(바람이 없으면 판정 결과를 그리지 않음)
 // .col-map·.card는 CSS display가 있어 hidden 속성이 덮이므로 style.display로 숨긴다
 function showJudgeParts(show) {
-  for (const node of [$('evidence'), document.querySelector('.col-map'), $('explain-card')]) node.style.display = show ? '' : 'none';
+  // UI-2 지도 표(#map-list)는 결과 맨 아래로 옮겼으므로 따로 숨긴다
+  for (const node of [$('evidence'), document.querySelector('.col-map'), $('explain-card'), $('map-list')]) node.style.display = show ? '' : 'none';
 }
 
 // F-07 결정 B — 바람이 없으면 "바람 정보를 불러오지 못했어요"만. 창문 문구는 내지 않는다. 측정소 카드는 그대로
 function renderWindError(vm, text) {
   const card = $('advice-card');
   card.className = 'card advice-card';
+  // UI-1 미룬 R12 — 앞 결과의 창문 그림 상태가 남지 않게(data 속성으로 꾸밀 때 대비)
+  delete card.dataset.advice;
+  delete card.dataset.rule;
   const h = document.createElement('h2');
   h.className = 'advice-headline';
   h.textContent = '바람 정보를 불러오지 못했어요';
   card.replaceChildren(h);
   renderAlertBanner($('alert-banner'), vm, text); // F-12 경보는 바람과 무관하게 띄운다
+  // UI-2 앞 결과의 선택·패널·정보 상자를 버린다(숨긴 지도 영역의 패널이 Esc·포커스 복원에 남지 않게, Codex 2차 고칠 것 1)
+  facilityLink.reset();
+  panelState.sync(null);
+  panelView = null;
+  const info = $('map-info');
+  if (info) { info.hidden = true; info.replaceChildren(); }
   explainGen++; // 진행 중인 해설 요청이 이 화면에 그려지지 않게(검토 S1). 해설 카드는 아래 showJudgeParts로 숨김
   explainShown = null;
   renderStationCard($('station-card'), vm, text);
@@ -531,15 +555,89 @@ function placeLine(vm) {
 
 // F-UI2 근거 표 ↔ 지도 연결 — 누른 사업장 id 하나. 지도를 못 불러왔으면 focusFacility가 false로 지나간다
 const facilityLink = createFacilityLink({ focusMap: focusFacility, markRows: markFacilityRows, refocusLabel: focusLabel });
+
+// ---------- UI-2 공장 상세 패널 ----------
+// 패널은 표 ↔ 지도 선택(facilityLink.current)을 따라 열리고 닫힌다. ×·Esc로 닫으면 선택도 풀고 연 요소로 포커스를 돌려준다
+// PANEL_FOCUS_ON_OPEN: 지도 이름표·도형으로 열 때 패널 제목으로 포커스(UI-2 S4 A, 사람 결정 12/7). 표 버튼으로 열 때는 포커스를 옮기지 않는다(누른 버튼 유지)
+const PANEL_FOCUS_ON_OPEN = true;
+let panelView = null; // { vm, text } — 지금 화면 결과
+
+function openPanel(id) {
+  const aside = $('fac-panel');
+  const f = panelView?.vm.facilities.find((x) => x.id === id);
+  if (!aside || !f) return false; // 지도에 없는 사업장 — 패널 상태를 열린 채로 두지 않는다
+  renderPanel(aside, f, panelView.vm, panelView.text, { onClose: closePanelByUser });
+  aside.hidden = false;
+  return true;
+}
+
+// 지도에서 연 패널 — 제목으로 포커스(좁은 화면에서는 지도 아래 패널이 보이도록 스크롤 허용)
+function focusPanelTitle(id) {
+  if (!PANEL_FOCUS_ON_OPEN || id == null || panelState.current !== id) return;
+  $('fac-panel')?.querySelector('.panel-title')?.focus();
+}
+
+function hidePanel() {
+  const aside = $('fac-panel');
+  if (!aside) return;
+  aside.hidden = true;
+  aside.replaceChildren();
+}
+
+// 닫은 뒤 포커스 — 연 요소가 아직 있으면 거기로, 지도 이름표처럼 다시 그려져 사라졌으면 그 사업장 이름표·표 버튼으로
+function tableButtonOf(id) {
+  return [...document.querySelectorAll('button.fac-link[data-fac-id]')].find((b) => b.dataset.facId === id) ?? null;
+}
+function restorePanelFocus(opener, id) {
+  if (opener?.isConnected) { opener.focus({ preventScroll: true }); return; }
+  if (id != null && focusLabel(id)) return;
+  tableButtonOf(id)?.focus({ preventScroll: true });
+}
+
+const panelState = createPanelState({ open: openPanel, close: hidePanel, restoreFocus: restorePanelFocus });
+
+// ×·Esc — 표·지도 강조를 먼저 풀고(이름표가 다시 그려짐) 패널을 닫아 포커스를 돌려준다
+function releaseLink() {
+  const id = panelState.current;
+  if (id != null && facilityLink.current === id) facilityLink.toggle(id);
+}
+function closePanelByUser() {
+  releaseLink();
+  panelState.dismiss();
+}
+// Esc — 입력칸·AI 해설 등에서 누른 Esc는 가로채지 않는다(검토 참고 5). 패널·지도·사업장 이름 버튼·문서 본문에서만
+function escTarget(t) {
+  if (!t || t === document.body) return true;
+  return !!t.closest?.('#fac-panel, .col-map, button.fac-link, button.map-fac, button.map-fac-item');
+}
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || panelState.current == null || !escTarget(document.activeElement)) return;
+  releaseLink();
+  if (panelState.onKey(e)) e.preventDefault();
+});
+
+// UI-2 "지도 자세히" 토글 — 지도 층만 켜고 끈다(다시 판정하지 않음)
+$('map-detail')?.addEventListener('click', (e) => {
+  const on = setMapDetail(!mapDetail());
+  e.currentTarget.setAttribute('aria-pressed', String(on));
+});
 // 표 두 곳(근거 표·지도에 표시한 사업장 표)의 이름 버튼 — 다시 그려져도 받도록 document에서 한 번만
 document.addEventListener('click', (e) => {
   const btn = e.target.closest?.('button.fac-link[data-fac-id]');
-  if (btn) facilityLink.toggle(btn.dataset.facId);
+  if (btn) panelState.sync(facilityLink.toggle(btn.dataset.facId), btn);
 });
 
 function renderAll(vm, text, isCurrent) {
   showJudgeParts(true);
   facilityLink.reset();
+  // 새 결과(같은 위치 F-27 구역 재판정 포함) — 앞 결과의 패널은 닫는다. 포커스가 패널 안에 있었으면
+  // 아래 근거 표를 다시 그린 뒤 그 사업장 표 버튼으로 옮긴다(포커스가 body로 떨어지지 않게, 검토 고칠 것 2)
+  const prevPanelId = panelState.current;
+  const focusInPanel = !!$('fac-panel')?.contains(document.activeElement);
+  panelState.sync(null);
+  panelView = { vm, text };
+  const detailBtn = $('map-detail');
+  if (detailBtn && text.mapDetailToggle) detailBtn.textContent = text.mapDetailToggle;
   renderAlertBanner($('alert-banner'), vm, text); // F-12 안내 카드 위 경보 배너(PRD 8.4.1)
   renderAdviceCard($('advice-card'), vm, text);
   renderStationCard($('station-card'), vm, text);
@@ -566,7 +664,11 @@ function renderAll(vm, text, isCurrent) {
     p.textContent = failedNote;
     $('evidence').prepend(p);
   }
-  renderMap($('map'), $('map-legend'), vm, text, isCurrent, { onLabel: (id) => facilityLink.fromMap(id) });
+  renderMap($('map'), $('map-legend'), vm, text, isCurrent, { onLabel: (id, el) => { const cur = facilityLink.fromMap(id); panelState.sync(cur, el); focusPanelTitle(cur); } });
+  // 패널 안에 있던 포커스 — 지도 이름표는 renderMap이 await 뒤에 다시 그려 지금 것은 곧 사라지므로 건너뛰고,
+  // renderMap의 동기 구간(renderList)까지 끝나 근거 표·지도 표가 모두 새 결과인 지금 그 사업장 표 버튼으로(재확인 고칠 것 1·2).
+  // 새 결과에 없으면 지도 아래 "지도 자세히" 버튼으로
+  if (focusInPanel && prevPanelId != null) (tableButtonOf(prevPanelId) ?? $('map-detail'))?.focus({ preventScroll: true });
   // F-15 AI 해설 — 결과가 새로 그려지면 버튼 상태로 되돌린다(버튼을 눌렀을 때만 호출, 무료 한도)
   resetExplainCard(vm, text);
 }

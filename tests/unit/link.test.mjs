@@ -28,14 +28,15 @@ test('LINK-1a 표 버튼 → focusFacility(id), 같은 버튼 다시 → 강조 
 });
 
 // R-2 A(사람 결정 12/6): 지도 이름표도 같은 사업장을 다시 누르면 해제 — 표 버튼과 같은 동작, aria-pressed 뜻과 맞춤
-test('LINK-1b 지도 이름표 → 그 줄 강조 + 스크롤, 같은 이름표를 다시 누르면 해제(null), 다른 이름표면 옮김', need(cards, 'createFacilityLink'), () => {
+// UI-2 S4 A(사람 결정 12/7): 지도 누름은 패널 제목으로 포커스하므로 표 줄은 강조만 하고 스크롤하지 않음(scroll false)
+test('LINK-1b 지도 이름표 → 그 줄 강조(스크롤 안 함), 같은 이름표를 다시 누르면 해제(null), 다른 이름표면 옮김', need(cards, 'createFacilityLink'), () => {
   const { link, calls } = spyLink();
   assert.equal(link.fromMap('A'), 'A');
   assert.equal(link.fromMap('A'), null);
   assert.equal(link.fromMap('A'), 'A');
   assert.equal(link.fromMap('B'), 'B');
   assert.deepEqual(calls.focus, ['A', null, 'A', 'B']);
-  assert.deepEqual(calls.mark, [['A', true], [null, true], ['A', true], ['B', true]]);
+  assert.deepEqual(calls.mark, [['A', false], [null, false], ['A', false], ['B', false]]);
   // 표에서 고른 것을 지도에서 다시 눌러도 해제
   link.toggle('C');
   assert.equal(link.fromMap('C'), null);

@@ -61,14 +61,23 @@
         <div id="alert-banner" class="alert-banner" role="alert" hidden></div>
         <article id="advice-card" class="card advice-card"></article>
         <div class="col-map">
-          <div id="map" class="map" role="img" aria-label="우리 집 주변 사업장 대략 위치와 바람이 불어오는 쪽 지도. 같은 내용은 아래 표에 있어요."></div>
+          <!-- UI-2 지도 감싸개: 지도 + 왼쪽 아래 정보 상자(마우스 올림·포커스) + 오른쪽 위 공장 상세 패널(누름) -->
+          <div class="map-wrap">
+            <div id="map" class="map" role="img" aria-label="우리 집 주변 사업장 대략 위치와 바람이 불어오는 쪽 지도. 같은 내용은 아래 표에 있어요."></div>
+            <p id="map-info" class="map-info" hidden></p>
+            <aside id="fac-panel" class="fac-panel" aria-labelledby="fac-panel-title" hidden></aside>
+          </div>
+          <div class="map-tools">
+            <button type="button" id="map-detail" class="map-detail-btn" aria-pressed="false">지도 자세히</button>
+          </div>
           <ul id="map-legend" class="legend" aria-label="지도 범례"></ul>
-          <details id="map-list" class="map-list"></details>
         </div>
         <article id="station-card" class="card station-card"></article>
         <!-- F-15 AI 해설 (버튼을 눌렀을 때만 호출, 실패하면 기본 해설) -->
         <article id="explain-card" class="card explain-card" aria-live="polite"></article>
         <section id="evidence" class="card evidence"></section>
+        <!-- UI-2 지도에 표시한 사업장 표 — 결과 맨 아래(지도 내용은 표로도, PRD 13장) -->
+        <details id="map-list" class="map-list"></details>
       </div>
       <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
     </section>
