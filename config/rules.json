@@ -47,7 +47,7 @@
       "demoTag": "모의 경보 · 시연용"
     },
     "stagnation": {
-      "line": "대기정체: {level}",
+      "line": "대기정체: {level} · {hour}시 발표",
       "unknown": "대기정체지수 확인 불가"
     },
     "formula": {

@@ -173,3 +173,10 @@ test('ALERT-B2 오존 "연안권"처럼 지역 이름으로 시작하지 않으�
   const a = { active: true, item: 'O3', level: '주의보', district: '울산', area: '연안권', issuedAt: '2026-08-26T11:00+09:00', name: '오존 주의보' };
   assert.equal(cards.mod.alertBannerText(a, RULES_TEXT.alert).main, '울산 연안권에 오존 주의보 발령 중이에요');
 });
+// F-POLISH: 권역 이름(moveName)이 비면 "울산 에 …" 빈칸 대신 지역 이름만으로(문구 키 text.alert.banner 그대로)
+test('ALERT-B3 권역 이름이 비거나 없으면 "울산에 …"', nb, () => {
+  for (const area of ['', null, undefined]) {
+    const a = { active: true, item: 'PM10', level: '경보', district: '울산', area, issuedAt: '2026-03-01T10:00+09:00', name: '미세먼지(PM10) 경보' };
+    assert.equal(cards.mod.alertBannerText(a, RULES_TEXT.alert).main, '울산에 미세먼지(PM10) 경보 발령 중이에요', String(area));
+  }
+});

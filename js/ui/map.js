@@ -127,7 +127,7 @@ export function focusFacility(id) {
 export function focusLabelOn(state, id) {
   const label = state?.map ? state.entries.get(id)?.label : null;
   if (!label?.focus) return false;
-  label.focus();
+  label.focus({ preventScroll: true }); // 표 버튼과 같이 스크롤이 튀지 않게(F-UI2 R-3 참고 1)
   return true;
 }
 

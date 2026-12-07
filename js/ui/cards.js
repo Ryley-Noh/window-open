@@ -2,7 +2,7 @@
 // 판정 결과를 받아 그리기만 한다. 점수·등급·φ·창문 안내 조건을 다시 계산하지 않는다.
 // 안내 문구·배지·footer·[왜?]는 config/rules.json의 text에서 받는다.
 import { levelScore, ALIGN_MATCH, ALIGN_ADJACENT } from '../core/rules.js';
-import { stationConfirmed, GRADE_DEFAULTS } from '../core/grade.js';
+import { stationConfirmed, GRADE_DEFAULTS, BAD_GRADES } from '../core/grade.js';
 
 // ---------- 공통 ----------
 
@@ -135,7 +135,7 @@ export function renderAdviceCard(root, vm, text) {
   // 가상 시나리오처럼 stagnation 필드 자체가 없는 뷰는 그리지 않는다
   if ('stagnation' in vm && text.stagnation) {
     root.append(vm.stagnation
-      ? el('p', { class: 'stag-line', text: fillTemplate(text.stagnation.line, { level: vm.stagnation.level }) })
+      ? el('p', { class: 'stag-line', text: stagnationLineText(vm.stagnation, text.stagnation) })
       : el('p', { class: 'advice-note', text: text.stagnation.unknown }));
   }
 
@@ -169,12 +169,24 @@ export function renderAdviceCard(root, vm, text) {
   }
 }
 
+// F-POLISH 대기정체 한 줄(DOM 없음 — 테스트용, PRD 10.4). 발표 시각은 pickStagnation() 결과 issuedAt('YYYYMMDDHH')의 시 그대로
+// (앞 발표로 폴백했으면 그 시각이 보인다). 시각이 없거나 형식이 다르면 틀에서 {hour}가 든 ' · ' 조각만 뺀다
+// 틀 약속(사람 결정 12/7, 검토 C-1): text.stagnation.line은 ' · '로 나눈 조각 중 {hour}가 든 조각에 {hour}만 있고
+// {level}은 다른 조각에 있다. 틀을 바꾸면 STAG-LINE-4가 실패해 알려 준다
+export function stagnationLineText(stag, t) {
+  const m = /^\d{8}(\d{2})$/.exec(stag?.issuedAt ?? '');
+  const tpl = m ? t.line : String(t.line).split(' · ').filter((part) => !part.includes('{hour}')).join(' · ');
+  return fillTemplate(tpl, { level: stag?.level ?? '', hour: m ? m[1] : '' });
+}
+
 // ---------- 경보 배너 (F-12, PRD 8.4.1 "W-1과 별개로 안내 카드 위") ----------
 // 발령 중이면 아이콘·문구를 함께 보인다(색만으로 구분하지 않음). 문구는 config/rules.json text.alert
 // 배너 문구(DOM 없음 — 테스트용). 권역 이름이 지역 이름으로 시작하면("울산권역") 지역 이름을 빼서 겹치지 않게(사람 결정 12/6)
 export function alertBannerText(a, t) {
-  const area = a?.area ?? '';
-  const district = a?.district && !area.startsWith(a.district) ? a.district : '';
+  // 권역 이름(moveName)이 비면 지역 이름을 그 자리에 둔다 — "울산 에 …" 빈칸 대신 "울산에 …"(F-POLISH, 문구 키 그대로)
+  const rawArea = a?.area ?? '';
+  const area = rawArea || (a?.district ?? '');
+  const district = rawArea && a?.district && !rawArea.startsWith(a.district) ? a.district : '';
   return {
     main: fillTemplate(t.banner, { district, area, name: a?.name ?? '' }).replace(/\s+/g, ' ').trim(),
     detail: fillTemplate(t.bannerDetail, { time: dayHourLabel(a?.issuedAt) }),
@@ -292,11 +304,10 @@ export function formulaText(vm, text, bounds) {
 
 // W-1 이음의 근거(PRD 9장 "측정소 PM2.5 나쁨 → W-1") — W-1인지는 decideWindowAdvice가 정했고(advice.rule),
 // 여기서는 측정소 카드에 보이는 '나쁨' 이상 항목과 발령 중 경보 이름을 그대로 적기만 한다(사람 결정 12/6, reviewer 4)
-const BAD_LEVELS = ['나쁨', '매우나쁨']; // 측정소 등급 이름(에어코리아) — 판정 경계 아님
 function w1Reasons(vm, text, tidy) {
   const t = text.formula;
   const parts = [];
-  const items = ITEM_ORDER.filter((k) => BAD_LEVELS.includes(vm.station?.grades?.[k]))
+  const items = ITEM_ORDER.filter((k) => BAD_GRADES.includes(vm.station?.grades?.[k]))
     .map((k) => tidy(fillTemplate(t.stationItem, { item: text.itemNames?.[k] ?? k, level: vm.station.grades[k] })));
   if (items.length && t['W-1item']) parts.push(fillTemplate(t['W-1item'], { items: items.join('·') }));
   if (vm.alert?.active && vm.alert.name && t['W-1alert']) parts.push(fillTemplate(t['W-1alert'], { alertName: vm.alert.name }));

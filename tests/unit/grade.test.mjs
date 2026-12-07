@@ -232,7 +232,7 @@ test('T26 위치 미확인 사업장 1곳 → 판정 제외, T 불변, 미확인
 // 지도용 반경 안 전체 사업장 점수. top과 같은 모양·같은 정렬이며 top = scored 앞 3곳
 const FIVE = () => [
   pointFac('A', 2, 10, 20),   // 3+3+0 = 6
-  pointFac('B', 5, 20, 80),   // 3+3+2 = 8 (v0.8.2 거리 5km = 3점)
+  pointFac('B', 4.999, 20, 80), // 3+3+2 = 8 (v0.8.2 d ≤ 5km = 3점. 정확히 5km는 destination→haversine 왕복이 1e-13km 넘어 2점 — F-POLISH 측정)
   pointFac('C', 2, 150, 90),  // 관문 제외 0
   pointFac('D', 8, 50, 40),   // 인접 1+2+1 = 4 (v0.8.2 거리 5~10km = 2점)
   pointFac('E', 12, 0, 90),   // 반경 밖
@@ -250,6 +250,7 @@ test('judge scored: top은 scored 앞 3곳과 같다(정렬 규칙 그대로)', 
   const r = judge({ facilities: FIVE(), wind: { vec: 0, wsd: 3 }, phi: RL.legacyHalfAngle(3) });
   assert.deepEqual(r.top, r.scored.slice(0, 3));
   assert.deepEqual(r.scored.map((f) => f.id), ['B', 'A', 'D', 'C']);
+  assert.deepEqual(r.scored.map((f) => f.total), [8, 6, 4, 0], '주석 점수 그대로(B 3+3+2 · A 3+3+0 · D 1+2+1 · C 관문 제외)');
 });
 
 // ---------- F-UI2 judge 출력 추가: maxS · bonus.stationItems (Q-22 출력 1개 추가, 사람 승인 12/6) ----------
@@ -283,4 +284,10 @@ test('GRADE-MAXS bonus.stationItems — NO₂만 / SO₂만 / 둘 다 / 없음 /
   assert.deepEqual(run(null), { stagnation: 0, station: 0, stationItems: [] });
   // PM2.5 나쁨은 W-1 판단용이지 판정 가산이 아니다
   assert.deepEqual(run({ ok: true, grades: { ...OK.grades, pm25: '나쁨' } }).stationItems, []);
+});
+
+// ---------- F-POLISH: '나쁨' 이상 등급 이름 하나로(cards.js BAD_LEVELS 중복 정리, 값 그대로) ----------
+test('GRADE-BAD BAD_GRADES = [나쁨, 매우나쁨] 고정 배열로 내보낸다', { skip: Array.isArray(GR.BAD_GRADES) ? false : '미구현: BAD_GRADES' }, () => {
+  assert.deepEqual([...GR.BAD_GRADES], ['나쁨', '매우나쁨']);
+  assert.ok(Object.isFrozen(GR.BAD_GRADES), '바꿀 수 없게 고정');
 });

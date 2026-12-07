@@ -121,7 +121,7 @@ test('LINK-1f 모르는 id → false + relabel(null)로 이름 글자·◦를 �
 });
 
 // R-3 A(사람 결정 12/6, 재확인 G1): 지도 이름표로 해제하면 이름표를 다시 그린 뒤 그 사업장 이름표 버튼(묶음이면 묶음 버튼)에 포커스
-test('LINK-1g 지도에서 해제 → 다시 그린 그 사업장 이름표에 포커스 (선택·표 버튼 해제 때는 하지 않음)', need(cards, 'createFacilityLink'), () => {
+test('LINK-1g 지도에서 해제 → 다시 그린 그 사업장 이름표에 포커스 (선택·표 버튼 해제 때는 하지 않음)', { ...need(cards, 'createFacilityLink'), ...need(mapMod, 'focusLabelOn') }, () => {
   const order = [];
   const link = cards.mod.createFacilityLink({
     focusMap: (id) => order.push(['focus', id]),
@@ -141,9 +141,11 @@ test('LINK-1g 지도에서 해제 → 다시 그린 그 사업장 이름표에 �
   // map.js: entry의 지금 이름표(relabel 뒤 새 요소 — 묶음이면 묶음 버튼)에 focus, 지도·entry 없으면 false
   const { focusLabelOn } = mapMod.mod;
   let focused = 0;
-  const state = { map: {}, entries: new Map([['A', { objects: [], label: { focus: () => { focused++; } }, pos: 'p' }]]), focused: null };
+  let opts = null;
+  const state = { map: {}, entries: new Map([['A', { objects: [], label: { focus: (o) => { focused++; opts = o; } }, pos: 'p' }]]), focused: null };
   assert.equal(focusLabelOn(state, 'A'), true);
   assert.equal(focused, 1);
+  assert.deepEqual(opts, { preventScroll: true }, '표 버튼과 같이 스크롤이 튀지 않게(F-UI2 R-3 참고 1)');
   assert.equal(focusLabelOn(state, '없음'), false);
   assert.equal(focusLabelOn({ map: null, entries: state.entries }, 'A'), false);
 });

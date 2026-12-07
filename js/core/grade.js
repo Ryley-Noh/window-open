@@ -17,7 +17,9 @@ const STAG_VERY_HIGH = 100;    // PRD 8.3 (8) (가정) 대기정체 매우높음
 const STAG_HIGH_BONUS = 1;     // PRD 8.3 (8) (가정)
 const STAG_VERY_HIGH_BONUS = 2; // PRD 8.3 (8) (가정)
 const STATION_BONUS = 1;       // PRD 8.3 (8) (가정) 측정소 NO₂ 또는 SO₂ '나쁨' 이상 → +1
-const BAD = new Set(['나쁨', '매우나쁨']); // PRD 8.4.1 스케치와 같은 '나쁨' 이상 판단
+// PRD 8.4.1 스케치와 같은 '나쁨' 이상 판단. 화면(cards.js)도 이 이름을 받아 쓴다(F-POLISH, 값 그대로)
+export const BAD_GRADES = Object.freeze(['나쁨', '매우나쁨']);
+const BAD = new Set(BAD_GRADES);
 
 // PRD 8.4 정온 규칙 (가정)
 const CALM_NEAR_KM = 3;        // PRD 8.4 (가정) 정온 + 3km 이내 사업장 + 대기정체 높음 이상 → 보통
