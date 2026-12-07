@@ -110,14 +110,15 @@ const nl = need(cardsMod, 'stagnationLineText');
 test('STAG-LINE-1 rules.json 틀로 "대기정체: 높음 · 18시 발표"', nl, () => {
   assert.equal(cardsMod.mod.stagnationLineText({ level: '높음', issuedAt: '2026120618' }, RULES_STAG), '대기정체: 높음 · 18시 발표');
 });
-test('STAG-LINE-2 18시 직후 앞 발표(06시)로 폴백 → pickStagnation 결과 그대로 "06시 발표"', { ...ni, ...nl, ...need(m, 'pickStagnation') }, () => {
+// UI-3 바꿀 말(사람 승인 카드): 발표 시각은 0을 붙이지 않는다 — "06시 발표" → "6시 발표"(hourLabel과 같은 표기)
+test('STAG-LINE-2 18시 직후 앞 발표(6시)로 폴백 → pickStagnation 결과 그대로 "6시 발표"', { ...ni, ...nl, ...need(m, 'pickStagnation') }, () => {
   const now = kst('2026-12-06T18:20');
   const [, prev] = S.stagIssueTimes(now);
   assert.equal(prev, '2026120606');
   const item = { date: prev, h3: '25', h6: '50', h9: '75', h12: '75', h15: '100' };
   const st = S.pickStagnation(item, now);
   assert.equal(st.issuedAt, '2026120606');
-  assert.equal(cardsMod.mod.stagnationLineText(st, RULES_STAG), `대기정체: ${st.level} · 06시 발표`);
+  assert.equal(cardsMod.mod.stagnationLineText(st, RULES_STAG), `대기정체: ${st.level} · 6시 발표`);
 });
 test('STAG-LINE-3 발표 시각이 없거나 형식이 다르면 시각 부분만 빼고 "대기정체: 보통"', nl, () => {
   const f = cardsMod.mod.stagnationLineText;

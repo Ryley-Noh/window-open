@@ -3,7 +3,7 @@
 // 사업장은 핀이 아니라 원·구역으로 그린다. 지도와 같은 정보를 아래 목록 표로도 제공한다.
 import { destination, haversineKm } from '../core/geo.js';
 import { ADJACENT_EXTRA_DEG } from '../core/rules.js';
-import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate, facilityButton } from './cards.js';
+import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate, facilityButton, FAC_NEUTRAL } from './cards.js'; // FAC_NEUTRAL: UI-2 기본 지도 사업장 색(값은 cards.js 한 곳, UI-3 S14)
 import { renderMapInfo } from './panel.js';
 
 const RING_KM = [5, 10];         // PRD 10.8 거리 링 5/10km (v0.8.2, 판정 거리 구간 8.3 (7) ②와 같은 값)
@@ -15,8 +15,6 @@ const KAKAO_WAIT_MS = 5000;      // SDK 준비를 기다리는 최대 시간 —
 
 const FAC_STROKE = 2;             // 사업장 도형 테두리 굵기(화면 표시용)
 const FAC_STROKE_FOCUS = 5;       // F-UI2 표에서 고른 사업장 테두리 — 색만으로 강조하지 않도록 굵기를 함께 바꾼다
-// UI-2 "지도 자세히"를 끈 기본 화면의 사업장 색 — 등급 5색·창문 안내 2색·부채꼴 파랑과 겹치지 않는 따뜻한 회색(css --fac-neutral과 같은 값)
-const FAC_NEUTRAL = '#57534e';
 
 // UI-2 "지도 자세히" 상태 → 그릴 층·범례(순수 함수). 기본은 집·바람 부채꼴·사업장(중립색)만, 범례 3개
 // 켜면 거리 링·km 글자·인접 부채꼴·배출 수준 색과 그 범례. 이름표·대표점·표 ↔ 지도 연결(F-UI2)은 상태와 무관
@@ -157,6 +155,7 @@ export function focusLabel(id) {
 // 범례 (지도 밖 HTML — 스크린리더도 읽는다)
 function renderLegend(legendEl, vm, text) {
   lastLegend = { legendEl, vm, text };
+  const u = text.ui.map;
   const show = new Set(mapLayers(detail).legend);
   legendEl.replaceChildren();
   const add = (html) => { const li = document.createElement('li'); li.append(...html); legendEl.append(li); };
@@ -169,15 +168,15 @@ function renderLegend(legendEl, vm, text) {
     // UI-2 기본 범례 3개 이하 — 바람 방향·세기는 부채꼴 줄에 합친다(검토 고칠 것 4)
     const arrow = sw('lg-wind', '↑');
     arrow.style.transform = `rotate(${(vm.wind.vec + 180) % 360}deg)`;
-    add([sw('lg-sector'), ` 지금 바람이 불어오는 쪽(우리 집 기준 ±${phi}°) · `, arrow, ` 바람 ${vm.wind.vec}°에서 불어옴 · ${vm.wind.wsd}m/s · 영향권·농도 예측 아님`]);
-    if (show.has('adjacent')) add([sw('lg-sector lg-adj'), ' 인접 구간(옅게)']);
+    add([sw('lg-sector'), ` ${fillTemplate(u.legendSector, { phi })} · `, arrow, ` ${fillTemplate(u.legendWind, { vec: vm.wind.vec, wsd: vm.wind.wsd })}`]);
+    if (show.has('adjacent')) add([sw('lg-sector lg-adj'), ` ${u.legendAdjacent}`]);
   }
-  add([sw('lg-home', '⌂'), ` 우리 집 (${vm.home.label})${show.has('rings') ? ` · 거리 링 ${RING_KM.join('/')}km` : ''}`]);
-  add([sw(show.has('levels') ? 'lg-zone' : 'lg-zone lg-neutral'), ' 사업장 대략 위치(원·구역) — 실제 굴뚝 위치와 다를 수 있음']);
+  add([sw('lg-home', '⌂'), ` ${fillTemplate(u.legendHome, { label: vm.home.label })}${show.has('rings') ? fillTemplate(u.legendRings, { rings: RING_KM.join('/') }) : ''}`]);
+  add([sw(show.has('levels') ? 'lg-zone' : 'lg-zone lg-neutral'), ` ${u.legendFacility}`]);
   // F-27 대형 단지 구역(PRD 10.2.8) — 조회 중·실패 안내, 구역을 그렸으면 출처(약관 제13조 ⑧). 문구는 config/rules.json text
   const st = vm.sites;
   if (st?.status === 'loading' && text.siteLoading) add([text.siteLoading]);
-  if (st && st.status !== 'loading' && st.failed?.length && text.siteFailed) add([fillTemplate(text.siteFailed, { sites: st.failed.join('·') })]);
+  if (st && st.status !== 'loading' && st.failed?.length && text.siteFailed) add([fillTemplate(text.siteFailed, { sites: st.failed.map((n) => n ?? text.ui.main.complexFallback).join('·') })]);
   if (text.siteAttribution && vm.facilities.some((f) => f.shapes?.some((s) => s.origin === 'vworld'))) add([text.siteAttribution]);
   if (show.has('levels')) for (const s of LEVEL_ORDER) add([sw(`lv lv-${s.key}`, s.glyph), ` ${s.name}`]);
 }
@@ -205,14 +204,15 @@ function applyDetail() {
 }
 
 // 지도에 그린 사업장을 표로도 (PRD 13장 접근성)
-function renderList(listEl, vm) {
+function renderList(listEl, vm, text) {
+  const u = text.ui.map;
   listEl.replaceChildren();
   const summary = document.createElement('summary');
-  summary.textContent = `지도에 표시한 사업장 ${vm.facilities.length}곳 (표로 보기)`;
+  summary.textContent = fillTemplate(u.listSummary, { n: vm.facilities.length });
   const table = document.createElement('table');
   table.className = 'evidence-table';
   const head = table.createTHead().insertRow();
-  for (const h of ['사업장', '위치 정확도', '기준 대비 수준', '거리']) {
+  for (const h of [u.listCols.name, u.listCols.precision, u.listCols.pct, u.listCols.distance]) {
     const th = document.createElement('th'); th.scope = 'col'; th.textContent = h; head.append(th);
   }
   const body = table.createTBody();
@@ -224,7 +224,7 @@ function renderList(listEl, vm) {
     if (f.id) th.append(facilityButton(f)); else th.textContent = f.label;
     row.append(th);
     row.insertCell().textContent = precisionLabel(f);
-    row.insertCell().textContent = `${lv.glyph} ${f.level_pct == null ? '자료 없음' : `${f.level_pct}%`} · ${lv.name}`;
+    row.insertCell().textContent = `${lv.glyph} ${f.level_pct == null ? text.ui.cards.noData : `${f.level_pct}%`} · ${lv.name}`;
     row.insertCell().textContent = `${f.score.distance_km}km`;
   }
   const wrap = document.createElement('div'); wrap.className = 'table-wrap'; wrap.append(table);
@@ -266,7 +266,7 @@ function hoverInfo(btn, id) {
 // 스크린리더·title에는 이름 + 배출 수준 + 위치 정확도(대략 ±r km / 구역)를 함께(C2·reviewer 1·2, 사람 결정 12/6)
 const memberText = (m) => `${m.name} · ${m.levelName} · ${m.precision}`;
 
-function labelNode(l, onLabel) {
+function labelNode(l, onLabel, u) {
   const btn = document.createElement('button');
   btn.type = 'button';
   btn.className = `map-fac lv-${l.levelKey}${l.showName ? '' : ' map-fac-icon'}`;
@@ -274,7 +274,7 @@ function labelNode(l, onLabel) {
   btn.title = l.members.map(memberText).join(' / ');
   if (l.members.length === 1) {
     const m = l.members[0];
-    btn.setAttribute('aria-label', `${memberText(m)} — 자세히 보기`);
+    btn.setAttribute('aria-label', fillTemplate(u.labelAria, { member: memberText(m) }));
     btn.setAttribute('aria-pressed', String(m.focused));
     btn.dataset.facId = m.id;
     if (onLabel) btn.addEventListener('click', () => { showInfo(null); onLabel(m.id, btn); });
@@ -287,7 +287,7 @@ function labelNode(l, onLabel) {
   ul.className = 'map-fac-list';
   ul.id = `map-fac-list-${++listCounter}`;
   ul.hidden = true;
-  btn.setAttribute('aria-label', `같은 위치 ${l.members.length}곳: ${l.members.map(memberText).join(', ')} — 목록 보기`);
+  btn.setAttribute('aria-label', fillTemplate(u.groupAria, { n: l.members.length, list: l.members.map(memberText).join(', ') }));
   btn.setAttribute('aria-expanded', 'false');
   btn.setAttribute('aria-controls', ul.id);
   btn.addEventListener('click', () => {
@@ -303,7 +303,7 @@ function labelNode(l, onLabel) {
     b.dataset.facId = m.id;
     b.textContent = m.name;
     b.title = memberText(m);
-    b.setAttribute('aria-label', `${memberText(m)} — 자세히 보기`);
+    b.setAttribute('aria-label', fillTemplate(u.labelAria, { member: memberText(m) }));
     b.setAttribute('aria-pressed', String(m.focused));
     if (onLabel) b.addEventListener('click', () => { showInfo(null); onLabel(m.id, b); });
     hoverInfo(b, m.id);
@@ -315,14 +315,14 @@ function labelNode(l, onLabel) {
 }
 
 // F-UI2 이름표·대표점 그리기 — 고른 사업장(focusedId)에 따라 이름 글자·◦ 대상이 바뀐다
-function drawLabels(maps, facilities, focusedId, onLabel) {
+function drawLabels(maps, facilities, focusedId, onLabel, u) {
   labelDrawn.forEach((o) => o.setMap(null));
   labelDrawn = [];
   const L = (p) => new maps.LatLng(p.lat, p.lng);
   const { labels, dots } = planLabels(facilities, focusedId);
   // 이름 없는 아이콘을 먼저, 이름표를 나중에 올려 이름이 위에 보이게
   for (const l of [...labels].sort((a, b) => a.showName - b.showName)) {
-    const { content, label } = labelNode(l, onLabel);
+    const { content, label } = labelNode(l, onLabel, u);
     // 버튼은 눌러야 하므로 지도 끌기·클릭이 가로채지 않게 clickable
     const o = new maps.CustomOverlay({ position: L(l), content, yAnchor: 0.5, xAnchor: 0.5, clickable: true, zIndex: l.showName ? 3 : 2 });
     o.setMap(map);
@@ -334,7 +334,7 @@ function drawLabels(maps, facilities, focusedId, onLabel) {
     const span = document.createElement('span');
     span.className = 'map-point';
     span.textContent = '◦';
-    span.title = `${d.label} 대표점`;
+    span.title = fillTemplate(u.dotTitle, { name: d.label });
     const o = new maps.CustomOverlay({ position: L(d), content: span, yAnchor: 0.5, xAnchor: 0.5, zIndex: 1 });
     o.setMap(map);
     labelDrawn.push(o);
@@ -350,7 +350,7 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
   infoState.byId = new Map(vm.facilities.filter((f) => f.id).map((f) => [f.id, f]));
   showInfo(null);
   document.querySelector('.map-wrap')?.classList.toggle('is-detail', mapLayers(detail).levelColors);
-  renderList(document.getElementById('map-list'), vm);
+  renderList(document.getElementById('map-list'), vm, text);
   // 이전 그림의 강조는 버린다(지도 객체를 새로 그리므로)
   focusState.entries = new Map();
   focusState.focused = null;
@@ -369,7 +369,7 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
     mapEl.replaceChildren();
     const p = document.createElement('p');
     p.className = 'map-fallback';
-    p.textContent = '지도를 불러오지 못했어요. 아래 표에서 같은 정보를 볼 수 있어요.';
+    p.textContent = text.ui.map.fallback;
     mapEl.append(p);
     return;
   }
@@ -435,11 +435,11 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
     if (f.id && f.shapes.length) focusState.entries.set(f.id, { objects, label: null, pos: L(labelPoint(f.shapes[0])) });
   }
   const facilities = vm.facilities;
-  focusState.relabel = (id) => drawLabels(maps, facilities, id, onLabel);
-  drawLabels(maps, facilities, null, onLabel);
+  focusState.relabel = (id) => drawLabels(maps, facilities, id, onLabel, text.ui.map);
+  drawLabels(maps, facilities, null, onLabel, text.ui.map);
 
   // 우리 집 (사업장이 아니므로 표시 마커를 쓴다)
-  overlay(maps, L(home), 'map-home', '⌂ 우리 집');
+  overlay(maps, L(home), 'map-home', text.ui.map.home);
 
   applyDetail(); // UI-2 지금 "지도 자세히" 상태대로 층·색
 

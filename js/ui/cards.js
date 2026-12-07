@@ -24,6 +24,40 @@ export function dayHourLabel(iso) {
   return m ? `${Number(m[1])}/${Number(m[2])} ${hourLabel(iso)}` : hourLabel(iso);
 }
 
+// ---------- UI-3 글자 크기 조절 ----------
+// 단계는 카드 UI-3 3절(90·100·115·130%) — 화면 표시 배율이라 판정과 무관. 값은 브라우저 저장소(되면)와 메모리
+export const FONT_STEPS = [0.9, 1, 1.15, 1.3];
+const FONT_KEY = 'fontScale';
+
+// 지금 배율에서 dir(+1 올림 / -1 내림)만큼 한 단계. 끝에서는 멈춘다. 모르는 값이면 100%에서 시작
+export function stepFontScale(cur, dir) {
+  let i = FONT_STEPS.indexOf(cur);
+  if (i < 0) i = FONT_STEPS.indexOf(1);
+  return FONT_STEPS[Math.min(FONT_STEPS.length - 1, Math.max(0, i + Math.sign(dir)))];
+}
+
+// storage: getItem·setItem이 있는 저장소(또는 null). 읽기·쓰기가 실패하면 메모리 값만 쓴다(사생활 보호 모드 등)
+export function createFontScale(storage) {
+  let value = 1;
+  try {
+    const saved = Number(storage?.getItem(FONT_KEY));
+    if (FONT_STEPS.includes(saved)) value = saved;
+  } catch { /* 저장소를 못 쓰면 100% */ }
+  return {
+    get value() { return value; },
+    step(dir) {
+      value = stepFontScale(value, dir);
+      try { storage?.setItem(FONT_KEY, String(value)); } catch { /* 메모리만 */ }
+      return value;
+    },
+  };
+}
+
+// 브라우저 저장소(없거나 막혀 있으면 null) — 글자 크기 배율 한 값만 둔다(판정·API 자료는 저장하지 않음)
+export function fontStorage() {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+
 // 측정소 항목 순서(측정소 카드·W-1 이음·답 카드 한 줄 공통)
 const ITEM_ORDER = ['pm10', 'pm25', 'o3', 'no2', 'so2', 'co'];
 
@@ -52,6 +86,14 @@ const LEVEL_STYLES = {
   near: { key: 'near', glyph: '▲', name: '기준에 가까움', color: '#c2410c' },
   over: { key: 'over', glyph: '■', name: '기준값 이상 측정 (미확정 자료)', color: '#b91c1c' },
 };
+// UI-2 "지도 자세히"를 끈 기본 지도의 사업장 색 — 등급 5색·창문 안내 2색·부채꼴 파랑과 겹치지 않는 따뜻한 회색(흰 바탕 7.6:1)
+export const FAC_NEUTRAL = '#57534e';
+
+// UI-3 S14 색 값은 여기 한 곳 — 카카오 지도 객체(map.js)는 이 문자열을, CSS는 이 값을 넣은 변수(--level-*·--fac-neutral)를 쓴다
+export function applyLevelColors(rootEl) {
+  for (const s of Object.values(LEVEL_STYLES)) rootEl?.style.setProperty(`--level-${s.key}`, s.color);
+  rootEl?.style.setProperty('--fac-neutral', FAC_NEUTRAL);
+}
 const STANDARD_PCT = 100; // PRD 9.4 배출허용기준 자체(기준 대비 100%) — 가정 아님
 export const LEVEL_ORDER = ['none', 'low', 'mid', 'near', 'over'].map((k) => LEVEL_STYLES[k]);
 
@@ -82,10 +124,10 @@ export function precisionLabel(f) {
 
 // ---------- 저장 데이터 배지 (PRD 13장 데이터 신선도) ----------
 
-export function renderSourceBadge(root, vm) {
+export function renderSourceBadge(root, vm, text) {
   root.replaceChildren();
   if (vm.source === 'fallback') {
-    root.append(el('span', { class: 'badge badge-muted', text: `저장된 데이터(${hourLabel(vm.base_time)} 기준)` }));
+    root.append(el('span', { class: 'badge badge-muted', text: fillTemplate(text.ui.cards.sourceBadge, { time: hourLabel(vm.base_time) }) }));
   }
 }
 
@@ -114,11 +156,11 @@ export function gradeKey(name) {
 // UI-1 답 카드 측정소 한 줄 — 측정소 카드와 decideWindowAdvice가 받은 등급을 그대로 고르기만 한다.
 // 항목은 W-1 판단과 같은 6개(사람 결정 12/7 A — 큰 글씨와 어긋나지 않게).
 // 순서도 W-1 → W-0과 같다: '나쁨' 이상 항목이 있으면 확인 여부와 무관하게 그 등급(큰 글씨와 어긋나지 않게),
-// 없고 측정소를 확인하지 못했으면(stationConfirmed) none + 배지 문구 badges.noStation("측정소 값 확인 불가"),
-// 아니면 가장 나쁜 등급. (W-0 작은 글씨에 이미 text.noStation 문장이 있어 같은 문장을 두 번 쓰지 않는다)
+// 없고 측정소를 확인하지 못했으면(stationConfirmed) none + 짧은 text.stationLine.unknown("확인 못 함"),
+// 아니면 가장 나쁜 등급. (W-0 배지·작은 글씨에 이미 확인 못 했다는 문장이 있어 한 줄 값은 짧게 — UI-3 D2 B, 사람 결정 12/7)
 // 반환 { grade: data-grade 키, label: 앞 문구, value: 등급(나쁨 이상이면 "등급 (항목)") }
 const STATION_LINE_ITEMS = ITEM_ORDER;
-const GRADE_RANK = ['좋음', '보통', '나쁨', '매우나쁨']; // 에어코리아 등급 순서(좋음 → 매우나쁨)
+export const GRADE_RANK = ['좋음', '보통', '나쁨', '매우나쁨']; // 에어코리아 등급 순서(좋음 → 매우나쁨) — UI-3 등급 범례도 같은 이름
 
 export function stationLineParts(station, text) {
   const t = text.stationLine;
@@ -130,7 +172,7 @@ export function stationLineParts(station, text) {
   }
   const bad = worst != null && BAD_GRADES.includes(worst.level);
   // 고를 수 있는 등급이 하나도 없으면(예상 밖 문자열만 — 검토 Codex 막음 1) 확인 불가와 같이 none
-  if (worst == null || (!bad && !stationConfirmed(station))) return { grade: 'none', label: t.label, value: text.badges.noStation };
+  if (worst == null || (!bad && !stationConfirmed(station))) return { grade: 'none', label: t.label, value: t.unknown };
   const value = bad ? fillTemplate(t.levelItem, { level: worst.level, item: text.itemNames?.[worst.k] ?? worst.k }) : worst.level;
   return { grade: gradeKey(worst.level), label: t.label, value };
 }
@@ -256,7 +298,7 @@ export function renderAdviceCard(root, vm, text) {
   root.append(foot);
   if (advice.rule === 'W-0') {
     const id = `why-${++whyCounter}`;
-    const btn = el('button', { type: 'button', class: 'why-btn', 'aria-expanded': 'false', 'aria-controls': id, text: '왜?' });
+    const btn = el('button', { type: 'button', class: 'why-btn', 'aria-expanded': 'false', 'aria-controls': id, text: text.ui.cards.why });
     const body = el('p', { class: 'why-body', id, hidden: true, text: text.w0Why });
     btn.addEventListener('click', () => {
       const open = btn.getAttribute('aria-expanded') !== 'true';
@@ -270,7 +312,7 @@ export function renderAdviceCard(root, vm, text) {
   // W-1인데 굴뚝·바람 판정이 낮음 → 두 정보를 나란히 (PRD 8.4.1 원칙, 9.2 W-1 와이어프레임)
   if (advice.rule === 'W-1' && vm.grade === '낮음') {
     root.append(el('div', { class: 'advice-judge' },
-      el('p', { text: `굴뚝·바람 판정: ${vm.grade} (점수 ${vm.total})` }),
+      el('p', { text: fillTemplate(text.ui.cards.w1Judge, { grade: vm.grade, total: vm.total }) }),
       el('p', { text: text.w1LowNote })));
   }
 
@@ -280,14 +322,15 @@ export function renderAdviceCard(root, vm, text) {
   }
 }
 
-// F-POLISH 대기정체 한 줄(DOM 없음 — 테스트용, PRD 10.4). 발표 시각은 pickStagnation() 결과 issuedAt('YYYYMMDDHH')의 시 그대로
-// (앞 발표로 폴백했으면 그 시각이 보인다). 시각이 없거나 형식이 다르면 틀에서 {hour}가 든 ' · ' 조각만 뺀다
-// 틀 약속(사람 결정 12/7, 검토 C-1): text.stagnation.line은 ' · '로 나눈 조각 중 {hour}가 든 조각에 {hour}만 있고
-// {level}은 다른 조각에 있다. 틀을 바꾸면 STAG-LINE-4가 실패해 알려 준다
+// F-POLISH 대기정체 한 줄(DOM 없음 — 테스트용, PRD 10.4). 발표 시각은 pickStagnation() 결과 issuedAt('YYYYMMDDHH')의 시
+// (앞 발표로 폴백했으면 그 시각이 보인다). UI-3: 0을 붙이지 않는다("6시" — hourLabel과 같은 표기, 바꿀 말 표).
+// 시각이 없거나 형식이 다르면 틀에서 {hour}가 든 ' · ' 조각만 뺀다
+// 틀 약속(사람 결정 12/7, 검토 C-1): text.stagnation.line을 ' · '로 나누면 {hour}는 한 조각에만 있고, 그 조각에 {level}은 없다.
+// 틀을 바꾸면 STAG-LINE-4가 실패해 알려 준다
 export function stagnationLineText(stag, t) {
   const m = /^\d{8}(\d{2})$/.exec(stag?.issuedAt ?? '');
   const tpl = m ? t.line : String(t.line).split(' · ').filter((part) => !part.includes('{hour}')).join(' · ');
-  return fillTemplate(tpl, { level: stag?.level ?? '', hour: m ? m[1] : '' });
+  return fillTemplate(tpl, { level: stag?.level ?? '', hour: m ? String(Number(m[1])) : '' });
 }
 
 // ---------- 경보 배너 (F-12, PRD 8.4.1 "W-1과 별개로 안내 카드 위") ----------
@@ -336,14 +379,15 @@ export function renderAlertBanner(root, vm, text) {
 export function renderStationCard(root, vm, text) {
   const st = vm.station;
   root.className = 'card station-card';
-  root.replaceChildren(el('h2', { class: 'card-title', text: st?.name ? `측정된 값 (${st.name} 측정소)` : '측정된 값' }));
+  const u = text.ui.cards;
+  root.replaceChildren(el('h2', { class: 'card-title', text: st?.name ? fillTemplate(u.stationTitle, { name: st.name }) : u.stationTitleBare }));
 
   // '확인 불가' 기준은 안내 카드와 같은 stationConfirmed (PRD 8.4.1 '확인됨' 정의 — 응답 + PM10·PM2.5 등급)
   if (!stationConfirmed(st)) {
     root.append(el('div', { class: 'badges' }, el('span', { class: 'badge badge-warn', text: text.badges.noStation })));
   }
   if (!st?.ok) {
-    root.append(el('p', { class: 'muted', text: '측정소 값을 불러오지 못했어요.' }));
+    root.append(el('p', { class: 'muted', text: u.stationFailed }));
     return;
   }
   const list = el('dl', { class: 'grades' });
@@ -356,9 +400,10 @@ export function renderStationCard(root, vm, text) {
       el('dd', { 'data-grade': key }, gradeChip(key), ` ${g ?? '—'}`)));
   }
   root.append(list);
+  // UI-3 측정 시각은 "… 측정"(공장 상세 패널과 같게), 저장 데이터는 "저장 자료"(바꿀 말 표)
   if (st.time) {
-    const kind = isStored(vm) ? '저장된 응답' : '실시간';
-    root.append(el('p', { class: 'muted', text: `${dayHourLabel(st.time)} 기준 · 에어코리아 ${kind}(확정 전 자료)` }));
+    const kind = isStored(vm) ? u.kindStored : u.kindLive;
+    root.append(el('p', { class: 'muted', text: fillTemplate(u.stationTime, { time: dayHourLabel(st.time), kind }) }));
   }
 }
 
@@ -437,9 +482,10 @@ function bandText(t, bounds) {
 // refocusLabel(id)(선택): 지도 이름표로 해제했을 때 다시 그린 그 이름표에 키보드 포커스(R-3 A, 사람 결정 12/6)
 export function createFacilityLink({ focusMap, markRows, refocusLabel }) {
   let current = null;
-  const apply = (scroll) => {
+  // scroll은 늘 false(UI-2 S4 A — 표로 스크롤하지 않음). reveal: 지도에서 고르면 강조할 표 줄이 접힌 곳(<details>) 안이면 연다(UI-3)
+  const apply = (reveal) => {
     try { focusMap(current); } catch (e) { console.warn('지도 강조 실패:', e?.message); }
-    markRows(current, { scroll });
+    markRows(current, { scroll: false, reveal });
     return current;
   };
   return {
@@ -450,7 +496,7 @@ export function createFacilityLink({ focusMap, markRows, refocusLabel }) {
     // 같은 사업장을 다시 누르면 해제(R-2 A, 사람 결정 12/6 — 표 버튼과 같은 동작)
     fromMap(id) {
       current = current === id ? null : id;
-      apply(false);
+      apply(true);
       // 해제하면 이름표가 다시 그려져 방금 누른 버튼이 사라진다 → 새로 그린 그 사업장 이름표로 포커스(묶음이면 묶음 버튼)
       if (current == null && refocusLabel) {
         try { refocusLabel(id); } catch (e) { console.warn('이름표 포커스 실패:', e?.message); }
@@ -467,66 +513,71 @@ export function facilityButton(f) {
   return el('button', { type: 'button', class: 'fac-link', 'data-fac-id': f.id, 'aria-pressed': 'false', text: f.label });
 }
 
-// 표 줄 강조 — 버튼 aria-pressed + 줄 class(굵기·테두리). scroll이면 근거 표(있으면) 또는 사업장 표의 그 줄로 스크롤
-export function markFacilityRows(id, { scroll = false } = {}) {
+// 표 줄 강조 — 버튼 aria-pressed + 줄 class(굵기·테두리).
+// reveal이면 강조한 줄(근거 표에 있으면 그 줄, 없으면 지도 표 줄)을 감싼 접힌 <details>를 모두 연다 — 스크롤·포커스는 옮기지 않는다
+// (UI-3 "접힌 곳 자동 열기", UI-2 S4 A 스크롤 안 함). 예전 scroll 분기(스크롤·표 버튼 포커스)는 부르는 곳이 없어 지웠다(UI-2 재확인 참고)
+export function markFacilityRows(id, { reveal = false } = {}) {
   for (const btn of document.querySelectorAll('button.fac-link[data-fac-id]')) {
     const on = id != null && btn.dataset.facId === id;
     btn.setAttribute('aria-pressed', String(on));
     btn.closest('tr')?.classList.toggle('row-focused', on);
   }
-  if (!scroll || id == null) return;
+  if (!reveal || id == null) return;
   const rows = [...document.querySelectorAll('tr.row-focused')];
   const target = rows.find((r) => r.closest('#evidence')) ?? rows[0];
-  if (!target) return;
-  const details = target.closest('details');
-  if (details && !details.open) details.open = true;
-  target.scrollIntoView({ block: 'center' });
-  target.querySelector('button.fac-link')?.focus({ preventScroll: true });
+  for (let d = target?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
 }
+
+// UI-3 접힌 곳(닫힌 <details>) 안에 있는 요소인지 — 포커스를 돌려줄 수 없는 곳(UI-2 재확인 참고)
+export const isFolded = (node) => !!node?.closest?.('details:not([open])');
 
 // ---------- 판정 근거 표 (F-09, PRD 8.5) ----------
 
 // 허용각 머리글 — 판정에 쓴 φ와 분해 값을 그대로 보여 준다(다시 계산하지 않음, 표시용 반올림만)
 function phiHeader(wind, text) {
   if (wind.calm) return text.calmNote;
+  const u = text.ui.cards;
   const r = (v) => Math.round(v * 10) / 10;
   if (wind.phi_source !== 'stability' || wind.phi_plume == null || wind.phi_wind == null) {
-    return `허용각 ±${r(wind.phi)}°(기본값 · 안정도 미반영)`;
+    return fillTemplate(u.phiLegacy, { phi: r(wind.phi) });
   }
   const cls = wind.cls ? `(${wind.cls})` : '';
-  return `허용각 ±${r(wind.phi)}° = 연기 퍼짐 ${r(wind.phi_plume)}°${cls} ⊕ 풍향 불확실성 ${r(wind.phi_wind)}°(가정)`;
+  return fillTemplate(u.phiStability, { phi: r(wind.phi), plume: r(wind.phi_plume), cls, wind: r(wind.phi_wind) });
 }
 
 // 점수 내역의 관문 점수 → 이름 (scoreFacility가 돌려준 값을 이름으로 바꿀 뿐, 관문을 다시 판단하지 않음)
-const ALIGN_NAME = { [ALIGN_MATCH]: '일치', [ALIGN_ADJACENT]: '인접' }; // PRD 8.3 (7) ① 점수 상수는 rules.js에서
+// PRD 8.3 (7) ① 점수 상수는 rules.js에서, 이름 문구는 text.ui.cards
+const alignName = (align, u) => ({ [ALIGN_MATCH]: u.alignMatch, [ALIGN_ADJACENT]: u.alignAdjacent })[align] ?? '';
 
 // 정온이면 방향 판정을 하지 않으므로 Δ 칸은 "—" (PRD 8.4 정온 우선 — 점수 내역은 judge 결과 그대로)
-function deltaCell(s, calm) {
+function deltaCell(s, calm, u) {
   if (calm) return '—';
-  if (s.excluded) return '제외(바람 방향 아님)';
-  const name = ALIGN_NAME[s.align] ?? '';
-  if (s.inside) return `구역 안 (${name})`;
-  return s.delta_deg == null ? name : `${s.delta_deg}° (${name})`;
+  if (s.excluded) return u.deltaExcluded;
+  const name = alignName(s.align, u);
+  if (s.inside) return fillTemplate(u.deltaInside, { name });
+  return s.delta_deg == null ? name : fillTemplate(u.deltaDeg, { deg: s.delta_deg, name });
 }
 
 // bounds: 등급 경계(GRADE_DEFAULTS) — 구간 줄 표시용(F-UI2)
 export function renderEvidence(root, vm, text, bounds = GRADE_DEFAULTS) {
+  const u = text.ui.cards;
   root.replaceChildren();
-  root.append(el('h2', { class: 'card-title', text: '판정 근거 (바람으로 추정 · 상위 3곳)' }));
+  root.append(el('h2', { class: 'card-title', text: u.evidenceTitle }));
   root.append(el('p', { class: 'phi-header', text: phiHeader(vm.wind, text) }));
   // F-UI2 계산식 + 등급 구간(PRD 9장). 만들 수 없으면(어긋남·옛 데이터) 예전 한 줄로
   const fx = formulaText(vm, text, bounds);
   if (fx) {
-    root.append(el('p', { class: 'formula-line', text: `${fx.line} · 반경 ${vm.radius_km}km` }));
+    root.append(el('p', { class: 'formula-line', text: fillTemplate(u.formulaRadius, { line: fx.line, km: vm.radius_km }) }));
     if (fx.band) root.append(el('p', { class: 'muted formula-band', text: fx.band }));
   } else {
-    root.append(el('p', { class: 'muted', text: `종합 점수 ${vm.total} → 판정 ${vm.grade} · 반경 ${vm.radius_km}km` }));
+    root.append(el('p', { class: 'muted', text: fillTemplate(u.formulaFallback, { total: vm.total, grade: vm.grade, km: vm.radius_km }) }));
   }
   if (vm.advice.rule === 'W-1') root.append(el('p', { class: 'advice-note', text: text.w1TableNote }));
 
   const top = vm.facilities.filter((f) => f.top);
-  const phiCol = vm.wind.calm ? 'Δ' : `Δ (허용각 ±${Math.round(vm.wind.phi * 10) / 10}°)`;
-  const head = el('tr', {}, ['사업장', '위치 정확도', '거리', phiCol, '기준 대비 %', '점수 내역', '합계']
+  const phiCol = vm.wind.calm ? u.phiColCalm : fillTemplate(u.phiCol, { phi: Math.round(vm.wind.phi * 10) / 10 });
+  const c = u.cols;
+  const head = el('tr', {}, [c.name, c.precision, c.distance, phiCol, c.pct, c.parts, c.total]
     .map((h) => el('th', { scope: 'col', text: h })));
   const rows = top.map((f) => {
     const s = f.score;
@@ -535,19 +586,19 @@ export function renderEvidence(root, vm, text, bounds = GRADE_DEFAULTS) {
       el('th', { scope: 'row' }, f.id ? facilityButton(f) : f.label),
       el('td', { text: precisionLabel(f) }),
       el('td', { text: `${s.distance_km}km` }),
-      el('td', { text: deltaCell(s, vm.wind.calm) }),
+      el('td', { text: deltaCell(s, vm.wind.calm, u) }),
       el('td', {},
         el('span', { class: `lv lv-${lv.key}`, 'aria-hidden': 'true', text: lv.glyph }),
-        ` ${f.level_pct == null ? '자료 없음' : `${f.level_pct}%`}`),
+        ` ${f.level_pct == null ? u.noData : `${f.level_pct}%`}`),
       el('td', { text: s.excluded ? '—' : `${s.align}+${s.dist}+${s.level}` }),
       el('td', { text: String(s.total) }));
   });
   const table = el('table', { class: 'evidence-table' },
-    el('caption', { class: 'sr-only', text: '판정 근거 표: 점수 상위 3곳 사업장' }),
+    el('caption', { class: 'sr-only', text: u.evidenceCaption }),
     el('thead', {}, head),
     el('tbody', {}, rows.length ? rows : el('tr', {}, el('td', { colspan: '7', text: fillTemplate(text.reasons.noFacility, { radius: vm.radius_km }) }))));
   root.append(el('div', { class: 'table-wrap' }, table));
-  root.append(el('p', { class: 'muted', text: '점수 내역 = 풍향 + 거리 + 배출 수준 · 거리·Δ는 점수가 가장 높게 나온 대표점 기준' }));
+  root.append(el('p', { class: 'muted', text: u.partsNote }));
   if (vm.unlocated > 0) root.append(el('p', { class: 'muted', text: fillTemplate(text.unlocatedNote, { n: vm.unlocated }) }));
 }
 

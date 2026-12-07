@@ -29,11 +29,11 @@ import { fetchStagnationItem } from './api/kmaLifeIndex.js';
 import { stagIssueTimes, pickStagnation } from './core/stagnation.js';
 import { alertState, kstYear } from './core/alert.js';
 import { fetchTms } from './api/tms.js';
-import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct } from './ui/cards.js';
+import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct, isFolded, createFontScale, fontStorage, applyLevelColors } from './ui/cards.js';
 import { buildExplainInput, resolveExplain } from './core/explain.js';
 import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
 import { renderMap, focusFacility, focusLabel, setMapDetail, mapDetail } from './ui/map.js';
-import { createPanelState, renderPanel } from './ui/panel.js';
+import { createPanelState, renderPanel, renderWhy } from './ui/panel.js';
 import { buildSite, toZone } from './core/sites.js';
 import { fetchComplexParcels, loadVworldKey } from './api/vworld.js';
 
@@ -200,10 +200,10 @@ function spaceIso(s) {
   return m ? `${m[1]}T${m[2]}+09:00` : null;
 }
 
-// "2026-11-23T23:30+09:00" → "11월 23일 23시 30분" (F-LIVE 저장 자료 배지)
-function monthDayHourLabel(iso) {
+// "2026-11-23T23:30+09:00" → "11월 23일 23시 30분" (F-LIVE 저장 자료 배지). 시각이 없으면 text.ui.main.timeUnknown
+function monthDayHourLabel(iso, text) {
   const m = /^\d{4}-(\d{2})-(\d{2})T/.exec(iso ?? '');
-  return m ? `${Number(m[1])}월 ${Number(m[2])}일 ${hourLabel(iso)}` : '시각 미상';
+  return m ? `${Number(m[1])}월 ${Number(m[2])}일 ${hourLabel(iso)}` : text.ui.main.timeUnknown;
 }
 
 // ---------- 표시용 반올림 (F-04 D-7) ----------
@@ -457,6 +457,10 @@ function buildAdvice(vm, text) {
 function setStatus(msg) {
   $('status').textContent = msg;
 }
+// rules.json을 읽기 전·읽지 못했을 때의 상태 문구 — 문구 파일이 없을 때 쓰는 것이라 코드에 둔다(UI-3, 보고서)
+const STATUS_LOADING = '데이터를 불러오는 중이에요…';
+const STATUS_DEMO_LOADING = '시나리오 데이터를 불러오는 중이에요…';
+const STATUS_LOAD_FAILED = '데이터를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.';
 
 function badge(textContent, cls = 'badge badge-muted') {
   const s = document.createElement('span');
@@ -466,40 +470,41 @@ function badge(textContent, cls = 'badge badge-muted') {
 }
 
 // 상단 배지 — 저장된 실제 응답은 측정 시각이 파일마다 달라서 모두 적는다(F-REAL, PRD 13장 데이터 신선도)
-function renderSnapshotBadge(root, vm) {
-  root.replaceChildren(badge('저장된 데이터(측정 시각별)'));
+function renderSnapshotBadge(root, vm, text) {
+  const u = text.ui.main;
+  const n = u.sourceNames;
+  const none = (name) => fillTemplate(u.noData, { name });
+  root.replaceChildren(badge(u.snapshotBadge));
   const t = vm.times;
-  root.append(badge(vm.loaded.tms ? `굴뚝 ${dayHourLabel(t.tms)}` : '굴뚝 자료 없음'));
-  root.append(badge(vm.loaded.ncst ? `바람 ${dayHourLabel(t.ncst)} · 울산 남구 격자 값(모든 위치 공통)` : '바람 자료 없음'));
-  root.append(badge(vm.loaded.airkorea ? `측정소 ${dayHourLabel(t.airkorea)}` : '측정소 자료 없음'));
+  root.append(badge(vm.loaded.tms ? fillTemplate(u.snapTime, { name: n.tms, time: dayHourLabel(t.tms) }) : none(n.tms)));
+  root.append(badge(vm.loaded.ncst ? fillTemplate(u.snapWind, { time: dayHourLabel(t.ncst) }) : none(n.ncst)));
+  root.append(badge(vm.loaded.airkorea ? fillTemplate(u.snapTime, { name: n.air, time: dayHourLabel(t.airkorea) }) : none(n.air)));
   // 하늘상태는 예보 값이라 "예보"를 붙인다(측정값과 구분). 없으면 안정도 미반영(근거 표 머리글이 알려 줌)
-  root.append(badge(vm.loaded.fcst ? `하늘상태 ${dayHourLabel(t.fcst)} 예보 · 울산 남구 격자 값(모든 위치 공통)` : '하늘상태 자료 없음'));
+  root.append(badge(vm.loaded.fcst ? fillTemplate(u.snapSky, { time: dayHourLabel(t.fcst) }) : none(n.fcst)));
 }
 
 // F-LIVE 상단 배지 — decideLiveSources 배지 목록 그대로. 실시간은 실제 기준 시각, 대체는 "저장 자료(○월 ○일 ○시)"
 // F-01: 바람·하늘상태는 그 위치의 격자 번호를 적는다
-const LIVE_BADGE = {
-  tms:  { name: '굴뚝', liveTail: () => '' },
-  ncst: { name: '바람', liveTail: (g) => ` 관측 · 격자 ${g.nx}, ${g.ny}` },
-  air:  { name: '측정소', liveTail: () => '' },
-  fcst: { name: '하늘상태', liveTail: (g) => ` 예보 · 격자 ${g.nx}, ${g.ny}` },
-};
-function renderLiveBadge(root, plan, grid) {
-  root.replaceChildren(badge('지금 자료(기준 시각별)'));
+// 자료 이름·꼬리 문구는 text.ui.main(UI-3). 받지 못한 자료도 칸 이름은 "자료 없음"(바꿀 말 표)
+const LIVE_TAIL = { ncst: 'liveNcstTail', fcst: 'liveFcstTail' };
+function renderLiveBadge(root, plan, grid, text) {
+  const u = text.ui.main;
+  root.replaceChildren(badge(u.liveBadge));
   for (const b of plan.badges) {
-    const name = LIVE_BADGE[b.source].name;
-    const liveTail = LIVE_BADGE[b.source].liveTail(grid);
-    if (b.kind === 'live') root.append(badge(`${name} ${b.time ? dayHourLabel(b.time) : '시각 미상'}${liveTail}`));
-    else if (b.kind === 'snapshot') root.append(badge(`${name} 저장 자료(${monthDayHourLabel(b.time)})`, 'badge badge-warn'));
-    else root.append(badge(`${name} 자료 받지 못함`, 'badge badge-warn'));
+    const name = u.sourceNames[b.source];
+    const tail = LIVE_TAIL[b.source] ? fillTemplate(u[LIVE_TAIL[b.source]], { nx: grid.nx, ny: grid.ny }) : '';
+    if (b.kind === 'live') root.append(badge(fillTemplate(u.liveTime, { name, time: b.time ? dayHourLabel(b.time) : u.timeUnknown, tail })));
+    else if (b.kind === 'snapshot') root.append(badge(fillTemplate(u.liveSnapshot, { name, time: monthDayHourLabel(b.time, text) }), 'badge badge-warn'));
+    else root.append(badge(fillTemplate(u.noData, { name }), 'badge badge-warn'));
   }
 }
 
 // 결과 영역 공통 — 지도·근거를 보이거나 숨긴다(바람이 없으면 판정 결과를 그리지 않음)
 // .col-map·.card는 CSS display가 있어 hidden 속성이 덮이므로 style.display로 숨긴다
 function showJudgeParts(show) {
-  // UI-2 지도 표(#map-list)는 결과 맨 아래로 옮겼으므로 따로 숨긴다
-  for (const node of [$('evidence'), document.querySelector('.col-map'), $('explain-card'), $('map-list')]) node.style.display = show ? '' : 'none';
+  // UI-3 "판정 계산 자세히"(근거 표·지도 표) 펼치기와 "왜 그런가요?"의 판정 부분(쉬운 말 이유·상위 3곳)도 함께.
+  // 측정소 카드는 바람이 없어도 보여야 하므로 "왜 그런가요?" 펼치기 자체는 남긴다
+  for (const node of [$('fold-calc'), document.querySelector('.col-map'), $('explain-card'), $('why-body')]) if (node) node.style.display = show ? '' : 'none';
 }
 
 // F-07 결정 B — 바람이 없으면 "바람 정보를 불러오지 못했어요"만. 창문 문구는 내지 않는다. 측정소 카드는 그대로
@@ -511,7 +516,7 @@ function renderWindError(vm, text) {
   delete card.dataset.rule;
   const h = document.createElement('h2');
   h.className = 'advice-headline';
-  h.textContent = '바람 정보를 불러오지 못했어요';
+  h.textContent = text.ui.main.windError;
   card.replaceChildren(h);
   renderAlertBanner($('alert-banner'), vm, text); // F-12 경보는 바람과 무관하게 띄운다
   // UI-2 앞 결과의 선택·패널·정보 상자를 버린다(숨긴 지도 영역의 패널이 Esc·포커스 복원에 남지 않게, Codex 2차 고칠 것 1)
@@ -525,6 +530,9 @@ function renderWindError(vm, text) {
   renderStationCard($('station-card'), vm, text);
   appendStationPlace($('station-card'), vm, text);
   showJudgeParts(false);
+  // 바람이 없으면 판정 대신 측정소 카드가 이 화면의 정보 — 접힌 곳에 숨기지 않게 "왜 그런가요?"를 연다(UI-3 S2, 사람 결정 12/7)
+  const why = $('fold-why');
+  if (why) why.open = true;
 }
 
 // F-01 측정소 카드 덧붙임 — 우리 집에서 측정소까지 거리, 도로변대기·항만이면 안내(PRD 10.6).
@@ -534,7 +542,7 @@ function appendStationPlace(root, vm, text) {
   if (st?.km == null) return;
   const p = document.createElement('p');
   p.className = 'muted';
-  p.textContent = `우리 집에서 약 ${round1(st.km)}km`;
+  p.textContent = fillTemplate(text.ui.main.stationDistance, { km: round1(st.km) });
   root.append(p);
   const note = st.roadside ? text.stationMangNote?.[st.mang] : null;
   if (note) {
@@ -546,10 +554,13 @@ function appendStationPlace(root, vm, text) {
 }
 
 // F-01 근거 표 위 한 줄 — 판정에 쓴 위치·바람 격자·측정소(이름·거리)
-function placeLine(vm) {
-  const parts = [`기준 위치: ${vm.home.label}`];
-  if (vm.grid) parts.push(`바람 격자 ${vm.grid.nx}, ${vm.grid.ny}`);
-  parts.push(vm.station?.name ? `측정소 ${vm.station.name}${vm.station.km != null ? `(약 ${round1(vm.station.km)}km)` : ''}` : '측정소 고르지 못함');
+function placeLine(vm, text) {
+  const u = text.ui.main;
+  const parts = [fillTemplate(u.placeHome, { label: vm.home.label })];
+  if (vm.grid) parts.push(fillTemplate(u.placeGrid, { nx: vm.grid.nx, ny: vm.grid.ny }));
+  const st = vm.station;
+  parts.push(!st?.name ? u.placeNoStation
+    : st.km != null ? fillTemplate(u.placeStationKm, { name: st.name, km: round1(st.km) }) : fillTemplate(u.placeStation, { name: st.name }));
   return parts.join(' · ');
 }
 
@@ -584,14 +595,15 @@ function hidePanel() {
   aside.replaceChildren();
 }
 
-// 닫은 뒤 포커스 — 연 요소가 아직 있으면 거기로, 지도 이름표처럼 다시 그려져 사라졌으면 그 사업장 이름표·표 버튼으로
+// 닫은 뒤 포커스 — 연 요소가 아직 있으면 거기로, 지도 이름표처럼 다시 그려져 사라졌으면 그 사업장 이름표·표 버튼으로.
+// 표 버튼은 접힌 곳(닫힌 <details>) 밖에 있는 것만 — 모두 접힌 곳 안이면 "지도 자세히" 버튼으로(UI-2 재확인 참고, UI-3)
 function tableButtonOf(id) {
-  return [...document.querySelectorAll('button.fac-link[data-fac-id]')].find((b) => b.dataset.facId === id) ?? null;
+  return [...document.querySelectorAll('button.fac-link[data-fac-id]')].find((b) => b.dataset.facId === id && !isFolded(b)) ?? null;
 }
 function restorePanelFocus(opener, id) {
-  if (opener?.isConnected) { opener.focus({ preventScroll: true }); return; }
+  if (opener?.isConnected && !isFolded(opener)) { opener.focus({ preventScroll: true }); return; }
   if (id != null && focusLabel(id)) return;
-  tableButtonOf(id)?.focus({ preventScroll: true });
+  (tableButtonOf(id) ?? $('map-detail'))?.focus({ preventScroll: true });
 }
 
 const panelState = createPanelState({ open: openPanel, close: hidePanel, restoreFocus: restorePanelFocus });
@@ -615,6 +627,22 @@ document.addEventListener('keydown', (e) => {
   releaseLink();
   if (panelState.onKey(e)) e.preventDefault();
 });
+
+// UI-3 글자 크기 — html 글자 크기 배율(--font-scale)만 바꾼다. 값은 브라우저 저장소(되면)·메모리. 문구는 text.ui.fontScale
+const fontScale = createFontScale(fontStorage());
+function applyFontScale(announce) {
+  // 끝 단계에서도 버튼을 끄지 않는다(누른 버튼의 포커스가 사라지지 않게) — 값은 끝에서 멈추고 지금 크기를 다시 알린다
+  document.documentElement.style.setProperty('--font-scale', String(fontScale.value));
+  if (!announce) return;
+  loadRules().then((r) => {
+    const live = $('font-now');
+    if (live) live.textContent = fillTemplate(r.text.ui.fontScale.now, { pct: Math.round(fontScale.value * 100) });
+  }).catch(() => {});
+}
+$('font-down')?.addEventListener('click', () => { fontScale.step(-1); applyFontScale(true); });
+$('font-up')?.addEventListener('click', () => { fontScale.step(+1); applyFontScale(true); });
+applyFontScale(false);
+applyLevelColors(document.documentElement); // UI-3 S14 배출 수준 색 — cards.js 값 하나를 CSS 변수로
 
 // UI-2 "지도 자세히" 토글 — 지도 층만 켜고 끈다(다시 판정하지 않음)
 $('map-detail')?.addEventListener('click', (e) => {
@@ -642,18 +670,19 @@ function renderAll(vm, text, isCurrent) {
   renderAdviceCard($('advice-card'), vm, text);
   renderStationCard($('station-card'), vm, text);
   appendStationPlace($('station-card'), vm, text);
+  renderWhy($('why-body'), vm, text); // UI-3 "왜 그런가요?" 쉬운 말 이유·상위 3곳·등급 범례
   renderEvidence($('evidence'), vm, text);
   // F-LIVE reviewer R5 — 실시간 바람과 저장 굴뚝 자료를 섞었으면 근거 표 위에 한 줄(12/03 사람 결정)
   if (vm.tms_stored_at) {
     const p = document.createElement('p');
     p.className = 'advice-note';
-    p.textContent = `굴뚝 자료: 저장 자료(${monthDayHourLabel(vm.tms_stored_at)})`;
+    p.textContent = fillTemplate(text.ui.main.tmsStored, { time: monthDayHourLabel(vm.tms_stored_at, text) });
     $('evidence').prepend(p);
   }
   if (vm.source === 'snapshot' || vm.source === 'live') {
     const p = document.createElement('p');
     p.className = 'advice-note';
-    p.textContent = placeLine(vm);
+    p.textContent = placeLine(vm, text);
     $('evidence').prepend(p);
   }
   // F-27 대형 단지 구역을 받지 못했으면 근거 표 위에도 범례와 같은 안내 한 줄(PRD 10.2.8 "상세 패널에 안내", 사람 결정 12/4)
@@ -776,12 +805,12 @@ async function showPlace(place, button) {
   const seq = ++requestSeq;
   const isCurrent = () => seq === requestSeq;
   cancelExplain();
-  setStatus('데이터를 불러오는 중이에요…');
+  setStatus(STATUS_LOADING);
   pressed(button);
   const [rulesRes, snapRes, cfgRes, stationsRes, areasRes] = await Promise.allSettled([loadRules(), loadSnapshot(), loadDataGoKrConfig(), loadStations(), loadAreas()]);
   if (!isCurrent()) return;
   if (rulesRes.status !== 'fulfilled' || snapRes.status !== 'fulfilled') {
-    setStatus('데이터를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    setStatus(STATUS_LOAD_FAILED);
     console.error(rulesRes.reason ?? snapRes.reason);
     return;
   }
@@ -803,19 +832,19 @@ async function showPlace(place, button) {
     placeData = snapshotData(snap);
     vm = buildRealView(ex, placeData, phiCfg);
     renderBadges = (root) => {
-      renderSnapshotBadge(root, vm);
-      root.prepend(badge('실시간 키 없음 — 저장 자료로 보여 줍니다', 'badge badge-warn'));
+      renderSnapshotBadge(root, vm, text);
+      root.prepend(badge(text.ui.main.noKey, 'badge badge-warn'));
     };
   } else {
-    setStatus('지금 자료를 받는 중이에요…');
+    setStatus(text.ui.main.liveLoading);
     const now = new Date();
     const live = await fetchLive(now, ex.grid, ex.areaNo);
     if (!isCurrent()) return;
     const plan = decideLiveSources({ live: liveStatus(live, ex.station), snapshot: snapshotTimes(snap) });
     placeData = liveData(snap, live, plan, now);
     vm = buildRealView(ex, placeData, phiCfg);
-    renderBadges = (root) => renderLiveBadge(root, plan, ex.grid);
-    if (plan.badges.some((b) => b.kind !== 'live')) note = ' 일부 자료는 받지 못해 배지에 표시했어요.';
+    renderBadges = (root) => renderLiveBadge(root, plan, ex.grid, text);
+    if (plan.badges.some((b) => b.kind !== 'live')) note = text.ui.main.partial;
   }
 
   $('result').hidden = false;
@@ -823,7 +852,7 @@ async function showPlace(place, button) {
   paintPlace(vm, text, isCurrent);
   // F-27 구역이 나중에 오면 API를 다시 부르지 않고 이 입력으로 다시 판정한다(refreshForSites)
   lastPlace = { seq, ex, data: placeData, phiCfg, text };
-  setStatus(`${ex.label} 결과를 표시했어요.${note}`);
+  setStatus(fillTemplate(text.ui.main.shown, { label: ex.label, note }));
   $('result').scrollIntoView({ block: 'start' });
 }
 
@@ -838,12 +867,12 @@ async function showDemo(key, button) {
   const seq = ++requestSeq; // 시나리오가 뜨면 lastPlace의 seq가 달라져 구역 다시 판정이 건너뛴다
   const isCurrent = () => seq === requestSeq;
   cancelExplain();
-  setStatus('시나리오 데이터를 불러오는 중이에요…');
+  setStatus(STATUS_DEMO_LOADING);
   pressed(button);
   const [rulesRes, demoRes] = await Promise.allSettled([loadRules(), getJSON(DEMOS[key])]);
   if (!isCurrent()) return;
   if (rulesRes.status !== 'fulfilled' || demoRes.status !== 'fulfilled') {
-    setStatus('데이터를 불러오지 못했어요. 잠시 뒤 다시 눌러 주세요.');
+    setStatus(STATUS_LOAD_FAILED);
     console.error(rulesRes.reason ?? demoRes.reason);
     return;
   }
@@ -855,10 +884,10 @@ async function showDemo(key, button) {
   const vm = { ...demo, advice: buildAdvice(demo, text) };
 
   $('result').hidden = false;
-  renderSourceBadge($('source-badge'), vm);
-  $('source-badge').prepend(badge('가상 시나리오 — 사업장·측정값·경보는 시연용 가상 값', 'badge badge-warn'));
+  renderSourceBadge($('source-badge'), vm, text);
+  $('source-badge').prepend(badge(text.ui.main.demoBadge, 'badge badge-warn'));
   renderAll(vm, text, isCurrent);
-  setStatus(`시나리오(${vm.home.label}) 결과를 표시했어요.`);
+  setStatus(fillTemplate(text.ui.main.demoShown, { label: vm.home.label }));
   $('result').scrollIntoView({ block: 'start' });
 }
 
@@ -877,7 +906,7 @@ function siteView() {
 // 조회가 끝났는데 구역을 받지 못한 단지가 있으면 siteFailed 문구, 아니면 null
 function siteFailedLine(sites, text) {
   if (!sites || sites.status === 'loading' || !sites.failed?.length || !text.siteFailed) return null;
-  return fillTemplate(text.siteFailed, { sites: sites.failed.join('·') });
+  return fillTemplate(text.siteFailed, { sites: sites.failed.map((n) => n ?? text.ui.main.complexFallback).join('·') });
 }
 
 // 구역 조회가 끝나면 지금 화면의 위치 결과만 다시 판정·그리기(같은 입력, API 다시 부르지 않음)
@@ -903,7 +932,8 @@ async function startSites() {
   if (!complexes.length || !def?.params || !key) {
     // D-a: 키가 없거나 정의를 못 읽으면 원으로 판정하고 "불러오지 못함" 안내
     siteState.status = 'off';
-    siteState.failed = complexes.length ? complexes.map((c) => c.label) : ['대형 단지'];
+    // 정의 파일을 못 읽으면 단지 이름을 모른다 → null(그릴 때 text.ui.main.complexFallback "대형 단지")
+    siteState.failed = complexes.length ? complexes.map((c) => c.label) : [null];
     siteState.reasons = complexes.map((c) => ({ site_id: c.site_id, code: key ? 'NO_DEFINITION' : 'NO_KEY' }));
     console.info(`대형 단지 구역: 조회 안 함(${key ? '정의 파일 없음' : '브이월드 키 없음'}) — 원으로 판정`);
     refreshForSites();
@@ -972,12 +1002,15 @@ addrMsg.setAttribute('role', 'status');
 const addrList = document.createElement('div');
 addrList.className = 'examples';
 addrList.setAttribute('role', 'group');
-addrList.setAttribute('aria-label', '주소 후보');
 addrForm.after(addrMsg, addrList);
+// 후보 목록 이름은 rules.json을 읽은 뒤(UI-3 text.ui.main.addrCandidates). 못 읽으면 role=group만
+loadRules().then((r) => addrList.setAttribute('aria-label', r.text.ui.main.addrCandidates)).catch(() => {});
 
+// key: text의 주소 문구 키, 또는 text.ui.main의 키(addrSearching·addrCount — UI-3에서 옮김)
 async function addrText(key) {
   try {
-    return (await loadRules()).text[key] ?? '';
+    const t = (await loadRules()).text;
+    return t[key] ?? t.ui?.main?.[key] ?? '';
   } catch {
     return '';
   }
@@ -1023,7 +1056,9 @@ async function onSearch() {
   if (!query) return;
   const seq = ++searchSeq;
   renderCandidates([]);
-  showAddrMsg('주소를 찾는 중이에요…');
+  const searching = await addrText('addrSearching');
+  if (seq !== searchSeq) return;
+  showAddrMsg(searching);
   let r;
   try {
     r = await searchAddress(query);
@@ -1035,7 +1070,9 @@ async function onSearch() {
   }
   if (seq !== searchSeq) return;
   if (r.status === 'ok') {
-    showAddrMsg(`후보 ${r.candidates.length}개 — 눌러서 고르세요`);
+    const count = await addrText('addrCount');
+    if (seq !== searchSeq) return;
+    showAddrMsg(fillTemplate(count, { n: r.candidates.length }));
     renderCandidates(r.candidates);
     return;
   }

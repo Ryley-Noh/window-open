@@ -4,7 +4,7 @@
 // 단위·평균 주기는 기술문서·포털 출력 항목에 없어(api-facts 1절, 12/7) 쓰지 않는다. 문구는 config/rules.json text.panel·text.mapInfo
 import { TMS_ITEMS } from '../core/tmsParse.js';
 import { ALIGN_MATCH, ALIGN_ADJACENT } from '../core/rules.js';
-import { levelStyle, precisionLabel, fillTemplate, displayPct } from './cards.js';
+import { levelStyle, precisionLabel, fillTemplate, displayPct, stationLineParts, stagnationLineText, facilityButton, gradeChip, gradeKey, GRADE_RANK } from './cards.js';
 
 const CLEANSYS_URL = 'https://www.cleansys.or.kr/index.do'; // 카드 UI-2 3절 원문 링크
 
@@ -44,6 +44,38 @@ export function windSentence(f, wind, text) {
   if (s.align === ALIGN_MATCH) return t.match;
   if (s.align === ALIGN_ADJACENT) return t.adjacent;
   return null;
+}
+
+// UI-3 "왜 그런가요?" 쉬운 말 이유 — 판정·측정 결과를 문장으로만 옮긴다(새 계산 없음, 입력 vm 값만).
+// ① 바람: 정온이면 정온 안내(text.calmNote), 근거 표 상위 사업장(top)이 없으면 사업장 없음 문장,
+//    가장 앞 사업장(judge 정렬 = 점수가 가장 높은 곳)이 제외면 "주변 사업장 쪽에서 오지 않아요", 아니면 그 사업장 바람 문장(UI-2 windSentence).
+//    관문 결과를 말로 바꿀 수 없으면(windSentence null) 이 줄은 뺀다(지어내지 않음)
+// ② 측정소 공기: 답 카드 한 줄과 같은 값(stationLineParts)
+// ②-1 경보: 발령 중이고 이름이 있으면(S18, 사람 결정 12/7 — 경보로 W-1이 된 이유가 빠지지 않게)
+// ③ 대기정체: 받은 값이 있을 때만(stagnationLineText). 받지 못했으면 답 카드의 "확인 불가" 줄이 이미 알린다
+// whyItems는 줄마다 kind(estimated 바람·예보 / measured 측정소·경보)를 붙인다 — 화면이 측정값 줄을 점선으로 나눈다(S3 A)
+export function whyLines(vm, text) {
+  return whyItems(vm, text).map((x) => x.text);
+}
+
+export function whyItems(vm, text) {
+  const t = text.ui.why;
+  const lines = [];
+  const top = (vm?.facilities ?? []).find((f) => f.top);
+  const est = (s) => lines.push({ kind: 'estimated', text: s });
+  const meas = (s) => lines.push({ kind: 'measured', text: s });
+  if (vm?.wind?.calm) est(text.calmNote);
+  else if (!top) est(fillTemplate(text.reasons.noFacility, { radius: vm?.radius_km }));
+  else if (top.score?.excluded) est(t.windAway);
+  else {
+    const sentence = windSentence(top, vm.wind, text);
+    if (sentence) est(fillTemplate(t.wind, { name: top.label, sentence }));
+  }
+  const sl = stationLineParts(vm?.station, text);
+  meas(fillTemplate(t.station, { label: sl.label, value: sl.value }));
+  if (vm?.alert?.active && vm.alert.name) meas(fillTemplate(t.alert, { name: vm.alert.name }));
+  if (vm?.stagnation) est(stagnationLineText(vm.stagnation, text.stagnation));
+  return lines;
 }
 
 // UI-2 패널 열림 상태 — 열린 사업장 id 하나. sync는 표 ↔ 지도 선택(F-UI2 createFacilityLink)을 따라가고,
@@ -182,4 +214,24 @@ export function renderPanel(root, f, vm, text, { onClose } = {}) {
   root.append(el('p', { class: 'panel-note', text: t.outletNote }));
   root.append(el('p', { class: 'panel-source' },
     el('a', { href: CLEANSYS_URL, target: '_blank', rel: 'noopener' }, `${t.source} `, el('span', { 'aria-hidden': 'true', text: '↗' }))));
+}
+
+// UI-3 "왜 그런가요?" 안 — 쉬운 말 이유(whyLines) · 상위 3곳 짧은 목록 · 측정소 등급 범례.
+// 측정소 카드(측정된 값)는 main.js가 같은 펼치기 안 따로 그린다. 목록의 이름 버튼은 근거 표와 같은 fac-link(표 ↔ 지도 · 패널 연결, F-UI2·UI-2)
+export function renderWhy(root, vm, text) {
+  if (!root) return;
+  const t = text.ui.why;
+  // 바람·대기정체(추정·예보)와 측정소·경보(측정값)를 다른 목록으로 — 측정값 목록은 점선 위 칸(답 카드 한 줄과 같은 방식, S3 A)
+  const items = whyItems(vm, text);
+  const list = (kind, cls) => el('ul', { class: cls }, items.filter((x) => x.kind === kind).map((x) => el('li', { text: x.text })));
+  root.replaceChildren(list('estimated', 'why-lines'), list('measured', 'why-lines why-measured'));
+  const top = (vm.facilities ?? []).filter((f) => f.top);
+  if (top.length) {
+    root.append(el('h3', { class: 'why-sub', text: t.nearTitle }),
+      el('ul', { class: 'why-near' }, top.map((f) => el('li', {},
+        f.id ? facilityButton(f) : f.label, el('span', { class: 'why-near-info', text: ` · ${infoParts(f, vm, text).join(' · ')}` })))));
+  }
+  // 측정소 등급 범례 — 칩(색 + 채움 모양) + 에어코리아 등급 이름
+  root.append(el('h3', { class: 'why-sub', text: t.gradeLegend }),
+    el('ul', { class: 'grade-legend' }, GRADE_RANK.map((g) => el('li', {}, gradeChip(gradeKey(g)), ` ${g}`))));
 }

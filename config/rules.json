@@ -4,11 +4,11 @@
   "text": {
     "높음": {
       "headline": "지금은 닫아 두는 걸 권해요",
-      "reason": "지금 바람 기준, 주변 사업장의 풍하에 놓일 가능성이 높아요"
+      "reason": "지금 바람 기준, 주변 사업장에서 바람이 불어 가는 쪽에 놓일 가능성이 높아요"
     },
     "보통": {
       "headline": "환기는 짧게 하는 걸 권해요",
-      "reason": "일부 사업장의 풍하 방향과 가까워요"
+      "reason": "일부 사업장에서 바람이 불어 가는 쪽과 가까워요"
     },
     "낮음": {
       "headline": "창문 열어도 좋아요",
@@ -35,11 +35,11 @@
     "w0LowCalmReason": "방향 판정이 어렵고, 측정소 공기 상태도 확인하지 못했어요",
     "noStation": "측정소 공기 상태는 확인하지 못했어요",
     "w0Why": "근처 측정소 값을 불러오지 못해 미세먼지가 '나쁨'인지 확인하지 못했어요. 정부 행동요령은 바깥 미세먼지가 '나쁨' 이상이면 창문 환기를 자제하라고 해서, 확인되기 전에는 '열어도 좋아요'라고 안내하지 않아요. 굴뚝 쪽 바람이 아니라는 판정은 그대로예요.",
-    "badges": { "stackWind": "굴뚝·바람 기준", "measured": "측정값 기준(W-1)", "noStation": "측정소 값 확인 불가", "stationOk": "측정소 확인" },
+    "badges": { "stackWind": "바람으로 판단했어요", "measured": "측정소 공기·경보 때문이에요", "noStation": "측정소 공기는 확인하지 못했어요", "stationOk": "측정소 확인" },
     "footer": "({time} 기준 · 참고용 · 농도 예측 아님)",
     "alertUnknown": "경보 정보 확인 불가",
-    "stationLine": { "label": "근처 측정소 공기:", "levelItem": "{level} ({item})" },
-    "noticeBar": { "text": "참고용 정보예요(건강 상태는 판단하지 않아요). 굴뚝 배출농도는 우리 집 공기 농도가 아니고, 사업장 위치는 대략적이에요. 실시간 굴뚝 자료는 확정 전 자료예요.", "more": "자세히" },
+    "stationLine": { "label": "근처 측정소 공기:", "levelItem": "{level} ({item})", "unknown": "확인 못 함" },
+    "noticeBar": { "text": "참고용 정보예요(건강 상태는 판단하지 않아요). 굴뚝 배출 농도는 우리 집 공기 농도가 아니고, 사업장 위치는 대략적이에요. 실시간 굴뚝 자료는 확정 전 자료예요.", "more": "자세히" },
     "mapDetailToggle": "지도 자세히",
     "mapInfo": {
       "match": "지금 바람이 그쪽에서 불어와요",
@@ -63,6 +63,93 @@
       "close": "닫기",
       "caption": "{name} 항목별 배출 농도와 배출 허용 기준",
       "itemNames": { "tsp": "먼지", "sox": "황산화물", "nox": "질소산화물", "hcl": "염화수소", "hf": "불화수소", "nh3": "암모니아", "co": "일산화탄소" }
+    },
+    "ui": {
+      "$comment": "UI-3 화면 문구(하드코딩에서 옮김). 위치 표기·배출 수준 이름은 AI 해설 입력과 같은 값이라 코드에 둠(UI-3 보고서 D1)",
+      "fold": { "why": "왜 그런가요?", "calc": "판정 계산 자세히" },
+      "why": {
+        "wind": "점수가 가장 높은 {name}: {sentence}",
+        "windAway": "지금 바람은 주변 사업장 쪽에서 오지 않아요",
+        "station": "{label} {value}",
+        "alert": "{name} 발령 중이에요",
+        "nearTitle": "점수가 높은 사업장 3곳",
+        "gradeLegend": "측정소 공기 등급"
+      },
+      "fontScale": { "group": "글자 크기", "smaller": "가− 글자 작게", "larger": "가+ 글자 크게", "smallerLabel": "가−", "largerLabel": "가+", "now": "글자 크기 {pct}%" },
+      "cards": {
+        "why": "왜?",
+        "w1Judge": "굴뚝·바람 판정: {grade} (점수 {total})",
+        "sourceBadge": "저장 자료({time} 기준)",
+        "stationTitle": "측정된 값 ({name} 측정소)",
+        "stationTitleBare": "측정된 값",
+        "stationFailed": "측정소 값을 불러오지 못했어요.",
+        "stationTime": "{time} 측정 · 에어코리아 {kind}(확정 전 자료)",
+        "kindStored": "저장 자료",
+        "kindLive": "실시간",
+        "phiLegacy": "허용각 ±{phi}°(기본값 · 안정도 미반영)",
+        "phiStability": "허용각 ±{phi}° = 연기 퍼짐 {plume}°{cls} ⊕ 풍향 불확실성 {wind}°(가정)",
+        "deltaExcluded": "제외(바람 방향 아님)",
+        "deltaInside": "구역 안 ({name})",
+        "deltaDeg": "{deg}° ({name})",
+        "alignMatch": "일치",
+        "alignAdjacent": "인접",
+        "evidenceTitle": "판정 근거 (바람으로 추정 · 상위 3곳)",
+        "formulaRadius": "{line} · 반경 {km}km",
+        "formulaFallback": "종합 점수 {total} → 판정 {grade} · 반경 {km}km",
+        "phiCol": "Δ (허용각 ±{phi}°)",
+        "phiColCalm": "Δ",
+        "cols": { "name": "사업장", "precision": "대략 위치", "distance": "거리", "pct": "기준 대비", "parts": "점수 내역", "total": "합계" },
+        "noData": "자료 없음",
+        "evidenceCaption": "판정 근거 표: 점수 상위 3곳 사업장",
+        "partsNote": "점수 내역 = 풍향 + 거리 + 배출 수준 · 거리·Δ는 점수가 가장 높게 나온 대표점 기준"
+      },
+      "map": {
+        "legendSector": "지금 바람이 불어오는 쪽(우리 집 기준 ±{phi}°)",
+        "legendWind": "바람 {vec}°에서 불어옴 · {wsd}m/s · 영향권·농도 예측 아님",
+        "legendAdjacent": "인접 구간(옅게)",
+        "legendHome": "우리 집 ({label})",
+        "legendRings": " · 거리 링 {rings}km",
+        "legendFacility": "사업장 대략 위치(원·구역) — 실제 굴뚝 위치와 다를 수 있음",
+        "listSummary": "지도에 표시한 사업장 {n}곳 (표로 보기)",
+        "listCols": { "name": "사업장", "precision": "대략 위치", "pct": "기준 대비", "distance": "거리" },
+        "labelAria": "{member} — 자세히 보기",
+        "groupAria": "같은 위치 {n}곳: {list} — 목록 보기",
+        "dotTitle": "{name} 대표점",
+        "fallback": "지도를 불러오지 못했어요. 아래 표에서 같은 정보를 볼 수 있어요.",
+        "home": "⌂ 우리 집"
+      },
+      "main": {
+        "timeUnknown": "시각 미상",
+        "sourceNames": { "tms": "굴뚝", "ncst": "바람", "air": "측정소", "fcst": "하늘상태" },
+        "snapshotBadge": "저장 자료(측정 시각별)",
+        "snapTime": "{name} {time}",
+        "snapWind": "바람 {time} · 울산 남구 격자 값(모든 위치 공통)",
+        "snapSky": "하늘상태 {time} 예보 · 울산 남구 격자 값(모든 위치 공통)",
+        "noData": "{name} 자료 없음",
+        "liveBadge": "지금 자료(기준 시각별)",
+        "liveTime": "{name} {time}{tail}",
+        "liveNcstTail": " 관측 · 격자 {nx}, {ny}",
+        "liveFcstTail": " 예보 · 격자 {nx}, {ny}",
+        "liveSnapshot": "{name} 저장 자료({time})",
+        "noKey": "실시간 키 없음 — 저장 자료로 보여 줍니다",
+        "windError": "바람 정보를 불러오지 못했어요",
+        "stationDistance": "우리 집에서 약 {km}km",
+        "placeHome": "기준 위치: {label}",
+        "placeGrid": "바람 격자 {nx}, {ny}",
+        "placeStation": "측정소 {name}",
+        "placeStationKm": "측정소 {name}(약 {km}km)",
+        "placeNoStation": "측정소 고르지 못함",
+        "tmsStored": "굴뚝 자료: 저장 자료({time})",
+        "liveLoading": "지금 자료를 받는 중이에요…",
+        "partial": " 일부 자료는 받지 못해 배지에 표시했어요.",
+        "shown": "{label} 결과를 표시했어요.{note}",
+        "demoShown": "시나리오({label}) 결과를 표시했어요.",
+        "demoBadge": "가상 시나리오 — 사업장·측정값·경보는 시연용 가상 값",
+        "complexFallback": "대형 단지",
+        "addrCandidates": "주소 후보",
+        "addrSearching": "주소를 찾는 중이에요…",
+        "addrCount": "후보 {n}개 — 눌러서 고르세요"
+      }
     },
     "alert": {
       "itemNames": { "PM10": "미세먼지(PM10)", "PM25": "초미세먼지(PM2.5)", "O3": "오존" },
@@ -199,7 +286,7 @@
     "limitW1": "굴뚝·바람 판정 + 측정소 나쁨 우선(W-1)"
   },
   "basis": {
-    "text": "PRD 8.4·8.4.1·8.5·6장 예외 흐름 문구 (Q-3 결정, v0.8.1) · text.validation = S6 검증 결과 화면 문구(F-28UI, 사람 승인 12/4, limits는 검토 G2 반영 — PRD 8.6 한계 14·15 포함) · text.explain = AI 해설 카드 문구(F-15, 사람 승인 12/5) — 판정 임계값 아님 · text.formula = 근거 표 계산식(F-UI2, PRD 9장) — 정온 기준(CALM_NEAR_KM) 바꾸면 text.formula.calmStagnant의 \"3km\"도 같이 · text.stationLine·text.noticeBar = 답 카드 측정소 한 줄·하단 안내 바(UI-1, PRD 9.2·9.5) — 판정 임계값 아님 · text.mapDetailToggle·text.mapInfo·text.panel = 지도 자세히 버튼·지도 정보 상자·공장 상세 패널(UI-2, PRD 9장 S3·S4·10.1 — 항목 이름은 PRD 2장 7종, 단위·평균 주기는 기술문서·포털에 없어 쓰지 않음)",
+    "text": "PRD 8.4·8.4.1·8.5·6장 예외 흐름 문구 (Q-3 결정, v0.8.1) · text.validation = S6 검증 결과 화면 문구(F-28UI, 사람 승인 12/4, limits는 검토 G2 반영 — PRD 8.6 한계 14·15 포함) · text.explain = AI 해설 카드 문구(F-15, 사람 승인 12/5) — 판정 임계값 아님 · text.formula = 근거 표 계산식(F-UI2, PRD 9장) — 정온 기준(CALM_NEAR_KM) 바꾸면 text.formula.calmStagnant의 \"3km\"도 같이 · text.stationLine·text.noticeBar = 답 카드 측정소 한 줄·하단 안내 바(UI-1, PRD 9.2·9.5) — 판정 임계값 아님 · text.mapDetailToggle·text.mapInfo·text.panel = 지도 자세히 버튼·지도 정보 상자·공장 상세 패널(UI-2, PRD 9장 S3·S4·10.1 — 항목 이름은 PRD 2장 7종, 단위·평균 주기는 기술문서·포털에 없어 쓰지 않음) · text.ui = 화면 문구 묶음(UI-3, 하드코딩에서 옮김 — 뜻 그대로, 바꿀 말 표: 배지 3·풍하·대략 위치·기준 대비·저장 자료·자료 없음·측정 시각·배출 농도) — 판정 임계값 아님 · UI-3 사람 결정 12/7: badges.measured는 W-1 = 측정값 또는 경보(S1 A), stationLine.unknown은 측정소 한 줄 값만(D2 B)",
     "sigmaYRatio": "문헌: Briggs(1973) 시골 계수, Turner 워크북 [S27] — 원문 확인 필요 (PRD 8.3절 (6))",
     "windUncertDeg": "가정: D등급에서 v0.4 φ(30/45/60°)와 비슷해지도록 정한 초기값, 8.9절 실측 보정 예정 (Q-19)",
     "phiMin": "가정: 16방위 1칸(22.5°), 8.8절 위치 오차 예산의 전제 유지",
