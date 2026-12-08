@@ -2,7 +2,7 @@
 // UI1-STATE: adviceState(vm) — 창문 그림 상태는 advice.rule·grade에서만(새 판단 없음). W-0은 낮음일 때만 check(사람 결정 12/7 B)
 // UI1-GRADE: 측정소 등급 이름 → data-grade 키
 // UI1-STATION: 측정소 한 줄 — W-1과 같은 6개 항목·같은 순서(W-1 → W-0)로 고른다(사람 결정 12/7 A로 확정).
-//   확인 불가 문구는 badges.noStation(카드 원안 noStation은 W-0 작은 글씨와 같은 문장이 두 번 보여 바꿈 — 보고서)
+//   확인 불가 문구는 text.stationLine.unknown "확인 못 함"(UI-3 D2 B 사람 결정 12/7 — 배지·작은 글씨와 같은 문장이 겹치지 않게 짧게)
 // UI1-TEXT: rules.json text.stationLine·text.noticeBar 있음 + 금칙어 없음 + index.html 하단 바가 같은 문구
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -102,16 +102,16 @@ test('UI1-STATION 나쁨 이상 — 등급 + 항목 이름(시나리오 w1: PM2.
   assert.equal(vb.value, fill(TEXT.stationLine.levelItem, { level: '매우나쁨', item: 'PM10' }));
 });
 
-test('UI1-STATION 확인 불가 — none + 배지 문구 badges.noStation(작은 글씨의 noStation 문장과 겹치지 않게)', NL, () => {
-  const none = { grade: 'none', label: TEXT.stationLine.label, value: TEXT.badges.noStation };
+test('UI1-STATION 확인 불가 — none + text.stationLine.unknown(UI-3 D2 B — 배지·작은 글씨와 겹치지 않게 짧게)', NL, () => {
+  const none = { grade: 'none', label: TEXT.stationLine.label, value: TEXT.stationLine.unknown };
   assert.deepEqual(cards.mod.stationLineParts(demo('w0').station, TEXT), none);
   assert.deepEqual(cards.mod.stationLineParts(null, TEXT), none);
   assert.deepEqual(cards.mod.stationLineParts(st({ pm10: '좋음', pm25: '좋음' }, false), TEXT), none);
 });
 
 test('UI1-STATION 한 항목만 있음 — PM2.5 없으면 확인 불가(PRD 8.4.1 확인됨 정의)', NL, () => {
-  assert.deepEqual(cards.mod.stationLineParts(st({ pm10: '좋음' }), TEXT), { grade: 'none', label: TEXT.stationLine.label, value: TEXT.badges.noStation });
-  assert.deepEqual(cards.mod.stationLineParts(st({ pm25: '보통' }), TEXT), { grade: 'none', label: TEXT.stationLine.label, value: TEXT.badges.noStation });
+  assert.deepEqual(cards.mod.stationLineParts(st({ pm10: '좋음' }), TEXT), { grade: 'none', label: TEXT.stationLine.label, value: TEXT.stationLine.unknown });
+  assert.deepEqual(cards.mod.stationLineParts(st({ pm25: '보통' }), TEXT), { grade: 'none', label: TEXT.stationLine.label, value: TEXT.stationLine.unknown });
 });
 
 test('UI1-STATION 확인 불가여도 나쁨 항목이 있으면 그 등급(W-1이 W-0보다 먼저 — 큰 글씨와 어긋나지 않게)', NL, () => {
@@ -164,7 +164,7 @@ test('UI1-TEXT index.html 하단 안내 바 = rules.json noticeBar 문구 + [자
 
 // ---------- 검토 반영(Codex 2차 막음 1·고칠 것 1) ----------
 test('UI1-STATION 예상 밖 등급 문자열 — 예외 없이 none(등급 순서에 없는 값은 고르지 않음)', NL, () => {
-  const none = { grade: 'none', label: TEXT.stationLine.label, value: TEXT.badges.noStation };
+  const none = { grade: 'none', label: TEXT.stationLine.label, value: TEXT.stationLine.unknown };
   assert.deepEqual(cards.mod.stationLineParts(st({ pm10: '측정자료확인중', pm25: '모름' }), TEXT), none);
   assert.deepEqual(cards.mod.stationLineParts(st({ pm10: {}, pm25: 3 }), TEXT), none);
   // 한 항목만 알 수 있는 등급이면 그 등급(확인 여부는 stationConfirmed 그대로)

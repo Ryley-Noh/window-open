@@ -78,7 +78,9 @@ function labelPoint(shape) {
 // - 대표점 ◦(PRD 8.5)는 상위 3곳 + 고른 사업장만, 대표점이 있고 구역 안이 아닐 때
 // 반환: { labels: [{ lat, lng, ids, names, members, leadId, levelKey, levelName, showName, focused, text }], dots: [{ id, label, lat, lng }] }
 //   members: [{ id, name, levelName, precision, focused }] — 화면이 aria-pressed·aria-label·title에 쓴다(C2·reviewer 1·2)
-export function planLabels(facilities, focusedId = null) {
+// text(UI-5 B2): "{name} 외 {n}곳"은 text.ui.map.labelMore. 없으면 기호만("{name} +{n}")
+export function planLabels(facilities, focusedId = null, text = null) {
+  const more1 = text?.ui?.map?.labelMore ?? '{name} +{n}';
   const list = (facilities ?? []).filter((f) => f?.shapes?.length);
   const isFocused = (f) => focusedId != null && f.id === focusedId;
   const named = (f) => !!f.top || isFocused(f);
@@ -95,7 +97,7 @@ export function planLabels(facilities, focusedId = null) {
     const showName = members.some(named);
     const more = members.length - 1;
     const text = showName
-      ? (more ? `${lv.glyph} ${lead.label} 외 ${more}곳` : `${lv.glyph} ${lead.label} · ${precisionLabel(lead)}`)
+      ? (more ? `${lv.glyph} ${fillTemplate(more1, { name: lead.label, n: more })}` : `${lv.glyph} ${lead.label} · ${precisionLabel(lead)}`)
       : (more ? `${lv.glyph}+${more}` : lv.glyph);
     return {
       lat, lng, ids: members.map((f) => f.id), names: members.map((f) => f.label),
@@ -152,33 +154,89 @@ export function focusLabel(id) {
   return focusLabelOn(focusState, id);
 }
 
+// UI-5 범례 항목(순수 함수) — 기본은 한 줄 3개: 지금 바람이 불어오는 쪽 · 영향권·농도 예측 아님 / 우리 집 / 사업장(대략 위치).
+// "지도 자세히"를 켜면 예전 범례(허용각·바람 방향·인접 구간·거리 링·구역 조회 중 안내·배출 수준 5종).
+// 구역 실패 문장(siteFailed)은 범례에 두지 않는다 — "왜 그런가요?"와 근거 표 아래(UI-5 3.1)
+// 반환 [{ kind: sector|calm|wind|adjacent|home|facility|note|level, text, levelKey? }]
+export function legendItems(vm, text, detailOn) {
+  const u = text.ui.map;
+  const show = new Set(mapLayers(detailOn).legend);
+  const items = [];
+  const calm = !!vm.wind?.calm;
+  if (!detailOn) {
+    items.push(calm ? { kind: 'calm', text: text.calmNote } : { kind: 'sector', text: u.legendSectorShort });
+    items.push({ kind: 'home', text: u.legendHomeShort });
+    items.push({ kind: 'facility', text: u.legendFacilityShort });
+    return items;
+  }
+  if (calm) items.push({ kind: 'calm', text: text.calmNote });
+  else {
+    items.push({ kind: 'sector', text: fillTemplate(u.legendSector, { phi: Math.round(vm.wind.phi * 10) / 10 }) }); // 받은 φ를 표시용으로만 반올림
+    items.push({ kind: 'wind', text: fillTemplate(u.legendWind, { vec: vm.wind.vec, wsd: vm.wind.wsd }) });
+    if (show.has('adjacent')) items.push({ kind: 'adjacent', text: u.legendAdjacent });
+  }
+  items.push({ kind: 'home', text: `${fillTemplate(u.legendHome, { label: vm.home?.label ?? '' })}${show.has('rings') ? fillTemplate(u.legendRings, { rings: RING_KM.join('/') }) : ''}` });
+  items.push({ kind: 'facility', text: u.legendFacility });
+  // F-27 대형 단지 구역 조회 중 안내(PRD 10.2.8)
+  if (vm.sites?.status === 'loading' && text.siteLoading) items.push({ kind: 'note', text: text.siteLoading });
+  if (show.has('levels')) for (const s of LEVEL_ORDER) items.push({ kind: 'level', levelKey: s.key, glyph: s.glyph, text: s.name });
+  return items;
+}
+
+// UI-5 지도 오른쪽 위 작은 바람 상자 — 범례(자세히)의 바람 줄과 같은 값. 화살표는 바람이 가는 쪽(VEC + 180°, PRD 8.3 (3)).
+// 정온이면 mapInfo.calm(화살표 없음), 바람 자료가 없으면 null(상자 숨김)
+export function windBoxText(vm, text) {
+  if (vm?.windError || !vm?.wind) return null;
+  if (vm.wind.calm) return { text: text.mapInfo.calm, rotate: null };
+  return { text: fillTemplate(text.ui.map.windBox, { vec: vm.wind.vec, wsd: vm.wind.wsd }), rotate: (vm.wind.vec + 180) % 360 };
+}
+
+export function renderWindBox(box, vm, text) {
+  if (!box) return;
+  const w = windBoxText(vm, text);
+  box.replaceChildren();
+  box.hidden = !w;
+  if (!w) return;
+  if (w.rotate != null) {
+    const arrow = document.createElement('span');
+    arrow.className = 'map-wind-arrow';
+    arrow.setAttribute('aria-hidden', 'true');
+    arrow.textContent = '↑';
+    arrow.style.transform = `rotate(${w.rotate}deg)`;
+    box.append(arrow);
+  }
+  const s = document.createElement('span');
+  s.textContent = w.text;
+  box.append(s);
+}
+
 // 범례 (지도 밖 HTML — 스크린리더도 읽는다)
+const LEGEND_SWATCH = { sector: ['lg-sector', ''], calm: ['lg-calm', '·'], wind: ['lg-wind', '↑'], adjacent: ['lg-sector lg-adj', ''], home: ['lg-home', '⌂'] };
 function renderLegend(legendEl, vm, text) {
   lastLegend = { legendEl, vm, text };
-  const u = text.ui.map;
-  const show = new Set(mapLayers(detail).legend);
   legendEl.replaceChildren();
-  const add = (html) => { const li = document.createElement('li'); li.append(...html); legendEl.append(li); };
+  legendEl.classList.toggle('is-detail', detail);
   const sw = (cls, glyph = '') => { const s = document.createElement('span'); s.className = cls; s.setAttribute('aria-hidden', 'true'); s.textContent = glyph; return s; };
-  if (vm.wind.calm) {
-    add([sw('lg-calm', '·'), ` ${text.calmNote}`]);
-  } else {
-    const phi = Math.round(vm.wind.phi * 10) / 10; // 받은 φ를 표시용으로만 반올림
-    // 화살표는 바람이 가는 쪽(VEC + 180°)을 가리킨다 — '↑'(북)을 그만큼 돌림 (PRD 8.3 (3))
-    // UI-2 기본 범례 3개 이하 — 바람 방향·세기는 부채꼴 줄에 합친다(검토 고칠 것 4)
-    const arrow = sw('lg-wind', '↑');
-    arrow.style.transform = `rotate(${(vm.wind.vec + 180) % 360}deg)`;
-    add([sw('lg-sector'), ` ${fillTemplate(u.legendSector, { phi })} · `, arrow, ` ${fillTemplate(u.legendWind, { vec: vm.wind.vec, wsd: vm.wind.wsd })}`]);
-    if (show.has('adjacent')) add([sw('lg-sector lg-adj'), ` ${u.legendAdjacent}`]);
+  for (const it of legendItems(vm, text, detail)) {
+    const li = document.createElement('li');
+    let swatch = null;
+    if (it.kind === 'facility') swatch = sw(detail ? 'lg-zone' : 'lg-zone lg-neutral');
+    else if (it.kind === 'level') swatch = sw(`lv lv-${it.levelKey}`, it.glyph);
+    else if (LEGEND_SWATCH[it.kind]) {
+      swatch = sw(...LEGEND_SWATCH[it.kind]);
+      if (it.kind === 'wind') swatch.style.transform = `rotate(${(vm.wind.vec + 180) % 360}deg)`;
+    }
+    if (swatch) li.append(swatch, ' ');
+    li.append(it.text);
+    legendEl.append(li);
   }
-  add([sw('lg-home', '⌂'), ` ${fillTemplate(u.legendHome, { label: vm.home.label })}${show.has('rings') ? fillTemplate(u.legendRings, { rings: RING_KM.join('/') }) : ''}`]);
-  add([sw(show.has('levels') ? 'lg-zone' : 'lg-zone lg-neutral'), ` ${u.legendFacility}`]);
-  // F-27 대형 단지 구역(PRD 10.2.8) — 조회 중·실패 안내, 구역을 그렸으면 출처(약관 제13조 ⑧). 문구는 config/rules.json text
-  const st = vm.sites;
-  if (st?.status === 'loading' && text.siteLoading) add([text.siteLoading]);
-  if (st && st.status !== 'loading' && st.failed?.length && text.siteFailed) add([fillTemplate(text.siteFailed, { sites: st.failed.map((n) => n ?? text.ui.main.complexFallback).join('·') })]);
-  if (text.siteAttribution && vm.facilities.some((f) => f.shapes?.some((s) => s.origin === 'vworld'))) add([text.siteAttribution]);
-  if (show.has('levels')) for (const s of LEVEL_ORDER) add([sw(`lv lv-${s.key}`, s.glyph), ` ${s.name}`]);
+  // F-27 구역을 그렸으면 출처(약관 제13조 ⑧) — 범례 항목이 아니라 늘 보이는 작은 줄(UI-5)
+  const attrib = document.getElementById('map-attrib');
+  if (attrib) {
+    const on = !!text.siteAttribution && vm.facilities.some((f) => f.shapes?.some((s) => s.origin === 'vworld'));
+    attrib.textContent = on ? text.siteAttribution : '';
+    attrib.hidden = !on;
+  }
 }
 
 // UI-2 "지도 자세히" 켜고 끄기 — 지도를 다시 그리지 않고 층만 붙였다 뗀다(F-UI2 이름표·강조·연결은 그대로)
@@ -269,8 +327,12 @@ const memberText = (m) => `${m.name} · ${m.levelName} · ${m.precision}`;
 function labelNode(l, onLabel, u) {
   const btn = document.createElement('button');
   btn.type = 'button';
-  btn.className = `map-fac lv-${l.levelKey}${l.showName ? '' : ' map-fac-icon'}`;
-  btn.textContent = l.text;
+  // UI-5 A1 누르는 영역 24×24px 이상(map-hit, 투명) — 보이는 이름표·아이콘은 안쪽 칩(map-fac-chip) 크기 그대로
+  btn.className = `map-fac map-hit lv-${l.levelKey}${l.showName ? '' : ' map-fac-icon'}`;
+  const chip = document.createElement('span');
+  chip.className = 'map-fac-chip';
+  chip.textContent = l.text;
+  btn.append(chip);
   btn.title = l.members.map(memberText).join(' / ');
   if (l.members.length === 1) {
     const m = l.members[0];
@@ -299,7 +361,7 @@ function labelNode(l, onLabel, u) {
     const li = document.createElement('li');
     const b = document.createElement('button');
     b.type = 'button';
-    b.className = 'map-fac-item';
+    b.className = 'map-fac-item map-hit';
     b.dataset.facId = m.id;
     b.textContent = m.name;
     b.title = memberText(m);
@@ -315,11 +377,12 @@ function labelNode(l, onLabel, u) {
 }
 
 // F-UI2 이름표·대표점 그리기 — 고른 사업장(focusedId)에 따라 이름 글자·◦ 대상이 바뀐다
-function drawLabels(maps, facilities, focusedId, onLabel, u) {
+function drawLabels(maps, facilities, focusedId, onLabel, text) {
   labelDrawn.forEach((o) => o.setMap(null));
   labelDrawn = [];
   const L = (p) => new maps.LatLng(p.lat, p.lng);
-  const { labels, dots } = planLabels(facilities, focusedId);
+  const { labels, dots } = planLabels(facilities, focusedId, text);
+  const u = text.ui.map;
   // 이름 없는 아이콘을 먼저, 이름표를 나중에 올려 이름이 위에 보이게
   for (const l of [...labels].sort((a, b) => a.showName - b.showName)) {
     const { content, label } = labelNode(l, onLabel, u);
@@ -345,6 +408,7 @@ function drawLabels(maps, facilities, focusedId, onLabel, u) {
 // onLabel(id): F-UI2 사업장 이름표를 눌렀을 때(main.js가 표 줄 강조·스크롤)
 export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => true, { onLabel } = {}) {
   renderLegend(legendEl, vm, text);
+  renderWindBox(document.getElementById('map-wind'), vm, text); // UI-5 지도 위 작은 바람 상자(SDK 실패해도 글자는 보임)
   infoState.vm = vm;
   infoState.text = text;
   infoState.byId = new Map(vm.facilities.filter((f) => f.id).map((f) => [f.id, f]));
@@ -435,8 +499,8 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
     if (f.id && f.shapes.length) focusState.entries.set(f.id, { objects, label: null, pos: L(labelPoint(f.shapes[0])) });
   }
   const facilities = vm.facilities;
-  focusState.relabel = (id) => drawLabels(maps, facilities, id, onLabel, text.ui.map);
-  drawLabels(maps, facilities, null, onLabel, text.ui.map);
+  focusState.relabel = (id) => drawLabels(maps, facilities, id, onLabel, text);
+  drawLabels(maps, facilities, null, onLabel, text);
 
   // 우리 집 (사업장이 아니므로 표시 마커를 쓴다)
   overlay(maps, L(home), 'map-home', text.ui.map.home);

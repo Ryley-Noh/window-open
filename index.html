@@ -11,94 +11,119 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
+  <!-- UI-5 머리 띠(시작·결과 공통): 창문 아이콘 + 이름(누르면 처음 화면) + 주소 입력 + 반경 + 글자 크기 + 판정 기준(검증 화면) -->
   <header class="topbar">
-    <h1 class="logo">창문 열래? 말래?</h1>
+    <h1 class="logo">
+      <!-- 문구 = config/rules.json text.ui.head.homeLink(ui5.test.mjs가 같은지 검사) -->
+      <a href="./" id="home-link" class="logo-link" aria-label="창문 열래? 말래? 처음 화면으로">
+        <svg class="logo-icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false"><rect x="3.5" y="3" width="17" height="17" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="3" x2="12" y2="20" stroke="currentColor" stroke-width="2"/><line x1="3.5" y1="11.5" x2="20.5" y2="11.5" stroke="currentColor" stroke-width="2"/><line x1="1.5" y1="21.5" x2="22.5" y2="21.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span>창문 열래? 말래?</span>
+      </a>
+    </h1>
+    <form class="search" onsubmit="return false">
+      <label for="addr" class="sr-only">주소</label>
+      <input id="addr" type="text" placeholder="도로명 주소 입력(예: 삼산로 274)" disabled>
+      <button type="submit" disabled>검색</button>
+    </form>
+    <!-- 반경 = text.ui.head.radius (F-03 반경 선택 전까지 10km 고정, main.js RADIUS_KM) -->
+    <span class="head-radius">반경 10km</span>
     <!-- UI-3 글자 크기(90·100·115·130%) — 문구 = config/rules.json text.ui.fontScale(ui3.test.mjs가 같은지 검사) -->
     <div class="font-scale" role="group" aria-label="글자 크기">
       <button type="button" id="font-down" aria-label="가− 글자 작게">가−</button>
       <button type="button" id="font-up" aria-label="가+ 글자 크게">가+</button>
       <span id="font-now" class="sr-only" aria-live="polite"></span>
     </div>
+    <a class="head-link" href="validation.html">판정 기준</a>
   </header>
+  <!-- 주소 검색 안내 줄·후보 목록(main.js가 채움) — 머리 띠 바로 아래 -->
+  <div id="addr-out" class="addr-out"></div>
 
   <main>
-    <!-- S1 시작 (PRD 9.2) -->
-    <section class="start" aria-labelledby="start-title">
-      <h2 id="start-title" class="start-title">지금, 우리 집 창문 열어도 될까?</h2>
-      <form class="search" onsubmit="return false">
-        <label for="addr" class="sr-only">주소</label>
-        <input id="addr" type="text" placeholder="도로명 주소 입력(예: 삼산로 274)" disabled>
-        <button type="submit" disabled>검색</button>
-      </form>
-      <p class="radius">반경 <strong>10km</strong></p>
-      <!-- F-REAL 예시 위치(동 단위) — 저장된 실제 응답으로 계산 -->
-      <div class="examples" role="group" aria-label="예시 위치(저장된 실제 데이터)">
-        <span class="examples-label">예시:</span>
-        <button type="button" data-example="yaeum" aria-pressed="false">남구 야음장생포동</button>
-        <button type="button" data-example="deoksin" aria-pressed="false">온산읍 덕신리</button>
-        <button type="button" data-example="eonyang" aria-pressed="false">언양읍</button>
-      </div>
-      <!-- F-UI 가상 시나리오 — 실제 예시와 분리(F-REAL 결정 4) -->
-      <details class="scenarios">
-        <summary>시나리오 보기(가상 사업장 · 판정 설명용)</summary>
-        <div class="examples" role="group" aria-label="가상 시나리오">
-          <button type="button" data-demo="w4" aria-pressed="false">낮음·측정소 확인(W-4)</button>
-          <button type="button" data-demo="w0" aria-pressed="false">측정소 확인 불가(W-0)</button>
-          <button type="button" data-demo="high" aria-pressed="false">높음(W-2)</button>
-          <button type="button" data-demo="w1" aria-pressed="false">측정소 나쁨(W-1)</button>
-          <button type="button" data-demo="alert" aria-pressed="false">모의 경보(W-1)</button>
-          <button type="button" data-demo="calm" aria-pressed="false">정온·대기정체(판정 보통)</button>
+    <!-- S1 시작 (PRD 9.2) — 가운데 카드 하나. 결과가 나오면 숨기고, 머리 띠 이름을 누르면 다시 보인다 -->
+    <section id="start" class="start" aria-labelledby="start-title">
+      <div class="start-card">
+        <h2 id="start-title" class="start-title">지금, 우리 집 창문 열어도 될까?</h2>
+        <!-- F-REAL 예시 위치(동 단위) — 저장된 실제 응답으로 계산 -->
+        <div class="examples" role="group" aria-label="예시 위치(저장된 실제 데이터)">
+          <span class="examples-label">예시:</span>
+          <button type="button" data-example="yaeum" aria-pressed="false">남구 야음장생포동</button>
+          <button type="button" data-example="deoksin" aria-pressed="false">온산읍 덕신리</button>
+          <button type="button" data-example="eonyang" aria-pressed="false">언양읍</button>
         </div>
-      </details>
-      <!-- F-28UI S6 검증 결과로 가는 링크(문구 = rules.json text.validation.link) -->
-      <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
+        <!-- F-UI 가상 시나리오 — 실제 예시와 분리(F-REAL 결정 4) -->
+        <details class="scenarios">
+          <summary>시나리오 보기(가상 사업장 · 판정 설명용)</summary>
+          <div class="examples" role="group" aria-label="가상 시나리오">
+            <button type="button" data-demo="w4" aria-pressed="false">낮음·측정소 확인(W-4)</button>
+            <button type="button" data-demo="w0" aria-pressed="false">측정소 확인 불가(W-0)</button>
+            <button type="button" data-demo="high" aria-pressed="false">높음(W-2)</button>
+            <button type="button" data-demo="w1" aria-pressed="false">측정소 나쁨(W-1)</button>
+            <button type="button" data-demo="alert" aria-pressed="false">모의 경보(W-1)</button>
+            <button type="button" data-demo="calm" aria-pressed="false">정온·대기정체(판정 보통)</button>
+          </div>
+        </details>
+        <!-- F-28UI S6 검증 결과로 가는 링크(문구 = rules.json text.validation.link) -->
+        <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
+      </div>
     </section>
 
     <p id="status" class="sr-only" role="status" aria-live="polite"></p>
 
-    <!-- S3 결과 (UI-3 3단계 보기: 1단계 경보 배너 → 답 카드 → 지도 / 2단계 "왜 그런가요?" → AI 해설 / 3단계 "판정 계산 자세히").
-         펼치기는 기본 닫힘, 정보는 지우지 않고 접기만. 면책 짧은 줄은 화면 아래 고정 안내 바(F-10) -->
+    <!-- S3 결과 (UI-5 대시보드형): 자료 종류 배지 → 경보 배너 → [답 카드 + 측정소 6타일 | 지도] → 바람·상위 3곳·대기정체 3칸
+         → 펼치기("왜 그런가요?") → AI 해설 → 펼치기("판정 계산 자세히" — 자료 기준 시각 칩·근거 표·지도 표·검증 링크).
+         좁은 화면(< 900px)은 DOM 순서대로 답 카드가 지도보다 먼저. 면책 짧은 줄은 화면 아래 안내 띠(F-10) -->
     <section id="result" class="result" hidden aria-label="결과">
-      <div class="result-top">
-        <div id="source-badge"></div>
-      </div>
-      <div class="layout">
-        <!-- F-12 경보 배너 — 미세먼지·오존 경보·주의보 발령 중일 때만 (PRD 8.4.1, 안내 카드 위) -->
-        <div id="alert-banner" class="alert-banner" role="alert" hidden></div>
-        <article id="advice-card" class="card advice-card"></article>
-        <div class="col-map">
-          <!-- UI-2 지도 감싸개: 지도 + 왼쪽 아래 정보 상자(마우스 올림·포커스) + 오른쪽 위 공장 상세 패널(누름) -->
+      <!-- F-19 저장 자료·실시간 표시와 자료 경고는 첫 화면 -->
+      <div id="source-badge" class="source-badge"></div>
+      <!-- F-12 경보 배너 — 미세먼지·오존 경보·주의보 발령 중일 때만 (PRD 8.4.1, 안내 카드 위) -->
+      <div id="alert-banner" class="alert-banner" role="alert" hidden></div>
+      <div class="dash">
+        <div class="col-side">
+          <article id="advice-card" class="card advice-card"></article>
+          <!-- F-11 측정된 값 — 안내 카드 바로 옆(아래), 추정과 다른 카드 -->
+          <article id="station-card" class="card station-card"></article>
+        </div>
+        <div class="col-map card map-card">
+          <!-- UI-2 지도 감싸개: 지도 + 오른쪽 위 바람 상자(UI-5) + 왼쪽 아래 정보 상자 + 오른쪽 위 공장 상세 패널(누름) -->
           <div class="map-wrap">
             <div id="map" class="map" role="img" aria-label="우리 집 주변 사업장 대략 위치와 바람이 불어오는 쪽 지도. 같은 내용은 아래 표에 있어요."></div>
+            <p id="map-wind" class="map-wind" hidden></p>
             <p id="map-info" class="map-info" hidden></p>
             <aside id="fac-panel" class="fac-panel" aria-labelledby="fac-panel-title" hidden></aside>
           </div>
-          <div class="map-tools">
+          <div class="map-foot">
+            <ul id="map-legend" class="legend" aria-label="지도 범례"></ul>
             <button type="button" id="map-detail" class="map-detail-btn" aria-pressed="false">지도 자세히</button>
           </div>
-          <ul id="map-legend" class="legend" aria-label="지도 범례"></ul>
+          <p id="map-attrib" class="map-attrib" hidden></p>
         </div>
-        <!-- UI-3 2단계 — 쉬운 말 이유·측정소 카드(측정된 값)·상위 3곳·등급 범례. 제목 = text.ui.fold.why -->
-        <details id="fold-why" class="fold">
-          <summary>왜 그런가요?</summary>
-          <div class="fold-body">
-            <div id="why-body" class="card why-card"></div>
-            <article id="station-card" class="card station-card"></article>
-          </div>
-        </details>
-        <!-- F-15 AI 해설 (버튼을 눌렀을 때만 호출, 실패하면 기본 해설) — "왜 그런가요?" 바로 아래 -->
-        <article id="explain-card" class="card explain-card" aria-live="polite"></article>
-        <!-- UI-3 3단계 — 근거 표(F-09·F-UI2 그대로)·지도에 표시한 사업장 표·검증 링크. 제목 = text.ui.fold.calc -->
-        <details id="fold-calc" class="fold">
-          <summary>판정 계산 자세히</summary>
-          <div class="fold-body">
-            <section id="evidence" class="card evidence"></section>
-            <!-- UI-2 지도에 표시한 사업장 표(지도 내용은 표로도, PRD 13장) -->
-            <details id="map-list" class="map-list"></details>
-            <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
-          </div>
-        </details>
       </div>
+      <!-- UI-5 아래 카드 3칸 — 바람(관측)·점수가 높은 사업장 3곳(근거 표 top)·대기정체(예보) -->
+      <div class="mini-cards">
+        <section id="wind-card" class="card mini-card"></section>
+        <section id="top-card" class="card mini-card"></section>
+        <section id="stag-card" class="card mini-card"></section>
+      </div>
+      <!-- UI-3 2단계 — 쉬운 말 이유(+ 구역 안내). 제목 = text.ui.fold.why -->
+      <details id="fold-why" class="fold">
+        <summary>왜 그런가요?</summary>
+        <div class="fold-body">
+          <div id="why-body" class="card why-card"></div>
+        </div>
+      </details>
+      <!-- F-15 AI 해설 (버튼을 눌렀을 때만 호출, 실패하면 기본 해설) -->
+      <article id="explain-card" class="card explain-card" aria-live="polite"></article>
+      <!-- UI-3 3단계 — 자료 기준 시각 칩(UI-5)·근거 표(F-09·F-UI2 그대로)·지도에 표시한 사업장 표·검증 링크. 제목 = text.ui.fold.calc -->
+      <details id="fold-calc" class="fold">
+        <summary>판정 계산 자세히</summary>
+        <div class="fold-body">
+          <div id="source-times" class="source-times"></div>
+          <section id="evidence" class="card evidence"></section>
+          <!-- UI-2 지도에 표시한 사업장 표(지도 내용은 표로도, PRD 13장) -->
+          <details id="map-list" class="map-list"></details>
+          <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
+        </div>
+      </details>
     </section>
   </main>
 

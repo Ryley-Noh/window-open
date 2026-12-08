@@ -29,11 +29,11 @@ import { fetchStagnationItem } from './api/kmaLifeIndex.js';
 import { stagIssueTimes, pickStagnation } from './core/stagnation.js';
 import { alertState, kstYear } from './core/alert.js';
 import { fetchTms } from './api/tms.js';
-import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct, isFolded, createFontScale, fontStorage, applyLevelColors } from './ui/cards.js';
+import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct, isFolded, createFontScale, fontStorage, applyLevelColors, siteFailedText } from './ui/cards.js';
 import { buildExplainInput, resolveExplain } from './core/explain.js';
 import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
-import { renderMap, focusFacility, focusLabel, setMapDetail, mapDetail } from './ui/map.js';
-import { createPanelState, renderPanel, renderWhy } from './ui/panel.js';
+import { renderMap, renderWindBox, focusFacility, focusLabel, setMapDetail, mapDetail } from './ui/map.js';
+import { createPanelState, renderPanel, renderWhy, renderBottomCards } from './ui/panel.js';
 import { buildSite, toZone } from './core/sites.js';
 import { fetchComplexParcels, loadVworldKey } from './api/vworld.js';
 
@@ -470,30 +470,35 @@ function badge(textContent, cls = 'badge badge-muted') {
 }
 
 // 상단 배지 — 저장된 실제 응답은 측정 시각이 파일마다 달라서 모두 적는다(F-REAL, PRD 13장 데이터 신선도)
-function renderSnapshotBadge(root, vm, text) {
+// UI-5: 자료 종류 배지와 받지 못한 자료(경고)는 첫 화면 root, 자료별 기준 시각 칩은 "판정 계산 자세히" 안 times
+function renderSnapshotBadge(root, times, vm, text) {
   const u = text.ui.main;
   const n = u.sourceNames;
   const none = (name) => fillTemplate(u.noData, { name });
   root.replaceChildren(badge(u.snapshotBadge));
+  times.replaceChildren();
   const t = vm.times;
-  root.append(badge(vm.loaded.tms ? fillTemplate(u.snapTime, { name: n.tms, time: dayHourLabel(t.tms) }) : none(n.tms)));
-  root.append(badge(vm.loaded.ncst ? fillTemplate(u.snapWind, { time: dayHourLabel(t.ncst) }) : none(n.ncst)));
-  root.append(badge(vm.loaded.airkorea ? fillTemplate(u.snapTime, { name: n.air, time: dayHourLabel(t.airkorea) }) : none(n.air)));
+  const put = (ok, label, name) => (ok ? times.append(badge(label)) : root.append(badge(none(name), 'badge badge-warn')));
+  put(vm.loaded.tms, fillTemplate(u.snapTime, { name: n.tms, time: dayHourLabel(t.tms) }), n.tms);
+  put(vm.loaded.ncst, fillTemplate(u.snapWind, { time: dayHourLabel(t.ncst) }), n.ncst);
+  put(vm.loaded.airkorea, fillTemplate(u.snapTime, { name: n.air, time: dayHourLabel(t.airkorea) }), n.air);
   // 하늘상태는 예보 값이라 "예보"를 붙인다(측정값과 구분). 없으면 안정도 미반영(근거 표 머리글이 알려 줌)
-  root.append(badge(vm.loaded.fcst ? fillTemplate(u.snapSky, { time: dayHourLabel(t.fcst) }) : none(n.fcst)));
+  put(vm.loaded.fcst, fillTemplate(u.snapSky, { time: dayHourLabel(t.fcst) }), n.fcst);
 }
 
 // F-LIVE 상단 배지 — decideLiveSources 배지 목록 그대로. 실시간은 실제 기준 시각, 대체는 "저장 자료(○월 ○일 ○시)"
 // F-01: 바람·하늘상태는 그 위치의 격자 번호를 적는다
 // 자료 이름·꼬리 문구는 text.ui.main(UI-3). 받지 못한 자료도 칸 이름은 "자료 없음"(바꿀 말 표)
+// UI-5: 실시간 칩은 "판정 계산 자세히" 안 times, 저장 자료로 대체·자료 없음(경고)은 첫 화면 root
 const LIVE_TAIL = { ncst: 'liveNcstTail', fcst: 'liveFcstTail' };
-function renderLiveBadge(root, plan, grid, text) {
+function renderLiveBadge(root, times, plan, grid, text) {
   const u = text.ui.main;
   root.replaceChildren(badge(u.liveBadge));
+  times.replaceChildren();
   for (const b of plan.badges) {
     const name = u.sourceNames[b.source];
     const tail = LIVE_TAIL[b.source] ? fillTemplate(u[LIVE_TAIL[b.source]], { nx: grid.nx, ny: grid.ny }) : '';
-    if (b.kind === 'live') root.append(badge(fillTemplate(u.liveTime, { name, time: b.time ? dayHourLabel(b.time) : u.timeUnknown, tail })));
+    if (b.kind === 'live') times.append(badge(fillTemplate(u.liveTime, { name, time: b.time ? dayHourLabel(b.time) : u.timeUnknown, tail })));
     else if (b.kind === 'snapshot') root.append(badge(fillTemplate(u.liveSnapshot, { name, time: monthDayHourLabel(b.time, text) }), 'badge badge-warn'));
     else root.append(badge(fillTemplate(u.noData, { name }), 'badge badge-warn'));
   }
@@ -502,9 +507,9 @@ function renderLiveBadge(root, plan, grid, text) {
 // 결과 영역 공통 — 지도·근거를 보이거나 숨긴다(바람이 없으면 판정 결과를 그리지 않음)
 // .col-map·.card는 CSS display가 있어 hidden 속성이 덮이므로 style.display로 숨긴다
 function showJudgeParts(show) {
-  // UI-3 "판정 계산 자세히"(근거 표·지도 표) 펼치기와 "왜 그런가요?"의 판정 부분(쉬운 말 이유·상위 3곳)도 함께.
-  // 측정소 카드는 바람이 없어도 보여야 하므로 "왜 그런가요?" 펼치기 자체는 남긴다
-  for (const node of [$('fold-calc'), document.querySelector('.col-map'), $('explain-card'), $('why-body')]) if (node) node.style.display = show ? '' : 'none';
+  // UI-3 "판정 계산 자세히"(근거 표·지도 표)와 "왜 그런가요?"(쉬운 말 이유) 펼치기도 함께.
+  // UI-5 R2: 측정소 카드는 첫 화면 6타일로 옮겨 "왜 그런가요?"에 남는 것이 없으므로 펼치기째 숨긴다
+  for (const node of [$('fold-calc'), document.querySelector('.col-map'), $('explain-card'), $('fold-why')]) if (node) node.style.display = show ? '' : 'none';
 }
 
 // F-07 결정 B — 바람이 없으면 "바람 정보를 불러오지 못했어요"만. 창문 문구는 내지 않는다. 측정소 카드는 그대로
@@ -527,30 +532,12 @@ function renderWindError(vm, text) {
   if (info) { info.hidden = true; info.replaceChildren(); }
   explainGen++; // 진행 중인 해설 요청이 이 화면에 그려지지 않게(검토 S1). 해설 카드는 아래 showJudgeParts로 숨김
   explainShown = null;
+  // UI-5: 측정소 6타일은 첫 화면(측정소 이름·거리·측정망 안내 포함) — "왜 그런가요?"를 따로 열지 않아도 보인다(F-07 결정 B)
   renderStationCard($('station-card'), vm, text);
-  appendStationPlace($('station-card'), vm, text);
+  // 아래 3칸: 바람 = 오류 문구, 상위 3곳 = 숨김, 대기정체 = 그대로. 지도 위 바람 상자는 숨김
+  renderBottomCards({ wind: $('wind-card'), top: $('top-card'), stag: $('stag-card') }, vm, text);
+  renderWindBox($('map-wind'), vm, text);
   showJudgeParts(false);
-  // 바람이 없으면 판정 대신 측정소 카드가 이 화면의 정보 — 접힌 곳에 숨기지 않게 "왜 그런가요?"를 연다(UI-3 S2, 사람 결정 12/7)
-  const why = $('fold-why');
-  if (why) why.open = true;
-}
-
-// F-01 측정소 카드 덧붙임 — 우리 집에서 측정소까지 거리, 도로변대기·항만이면 안내(PRD 10.6).
-// 안내 문구는 config/rules.json text.stationMangNote[측정망 이름] — 키가 없으면 안내를 생략한다(카드)
-function appendStationPlace(root, vm, text) {
-  const st = vm.station;
-  if (st?.km == null) return;
-  const p = document.createElement('p');
-  p.className = 'muted';
-  p.textContent = fillTemplate(text.ui.main.stationDistance, { km: round1(st.km) });
-  root.append(p);
-  const note = st.roadside ? text.stationMangNote?.[st.mang] : null;
-  if (note) {
-    const n = document.createElement('p');
-    n.className = 'advice-note';
-    n.textContent = note;
-    root.append(n);
-  }
 }
 
 // F-01 근거 표 위 한 줄 — 판정에 쓴 위치·바람 격자·측정소(이름·거리)
@@ -668,9 +655,9 @@ function renderAll(vm, text, isCurrent) {
   if (detailBtn && text.mapDetailToggle) detailBtn.textContent = text.mapDetailToggle;
   renderAlertBanner($('alert-banner'), vm, text); // F-12 안내 카드 위 경보 배너(PRD 8.4.1)
   renderAdviceCard($('advice-card'), vm, text);
-  renderStationCard($('station-card'), vm, text);
-  appendStationPlace($('station-card'), vm, text);
-  renderWhy($('why-body'), vm, text); // UI-3 "왜 그런가요?" 쉬운 말 이유·상위 3곳·등급 범례
+  renderStationCard($('station-card'), vm, text); // UI-5 측정소 6타일(이름·거리·측정망 안내 포함)
+  renderBottomCards({ wind: $('wind-card'), top: $('top-card'), stag: $('stag-card') }, vm, text); // UI-5 아래 3칸
+  renderWhy($('why-body'), vm, text); // UI-3 "왜 그런가요?" 쉬운 말 이유(+ UI-5 구역 안내)
   renderEvidence($('evidence'), vm, text);
   // F-LIVE reviewer R5 — 실시간 바람과 저장 굴뚝 자료를 섞었으면 근거 표 위에 한 줄(12/03 사람 결정)
   if (vm.tms_stored_at) {
@@ -685,15 +672,22 @@ function renderAll(vm, text, isCurrent) {
     p.textContent = placeLine(vm, text);
     $('evidence').prepend(p);
   }
-  // F-27 대형 단지 구역을 받지 못했으면 근거 표 위에도 범례와 같은 안내 한 줄(PRD 10.2.8 "상세 패널에 안내", 사람 결정 12/4)
-  const failedNote = siteFailedLine(vm.sites, text);
+  // F-27 대형 단지 구역을 받지 못했으면 근거 표 아래 한 줄(PRD 10.2.8 "상세 패널에 안내", 사람 결정 12/4).
+  // UI-5: 이 문장은 여기와 "왜 그런가요?" 두 곳에만(지도 범례에서는 뺌)
+  const failedNote = siteFailedText(vm.sites, text);
   if (failedNote) {
     const p = document.createElement('p');
     p.className = 'advice-note';
     p.textContent = failedNote;
-    $('evidence').prepend(p);
+    $('evidence').append(p);
   }
-  renderMap($('map'), $('map-legend'), vm, text, isCurrent, { onLabel: (id, el) => { const cur = facilityLink.fromMap(id); panelState.sync(cur, el); focusPanelTitle(cur); } });
+  renderMap($('map'), $('map-legend'), vm, text, isCurrent, { onLabel: (id, el) => {
+    const cur = facilityLink.fromMap(id);
+    panelState.sync(cur, el);
+    // UI-5 B3: 지도에는 있는데 패널을 열 수 없는 사업장(재판정이 겹친 순간)이면 그 이름표로 포커스(body로 떨어지지 않게)
+    if (cur != null && panelState.current !== cur) focusLabel(cur);
+    else focusPanelTitle(cur);
+  } });
   // 패널 안에 있던 포커스 — 지도 이름표는 renderMap이 await 뒤에 다시 그려 지금 것은 곧 사라지므로 건너뛰고,
   // renderMap의 동기 구간(renderList)까지 끝나 근거 표·지도 표가 모두 새 결과인 지금 그 사업장 표 버튼으로(재확인 고칠 것 1·2).
   // 새 결과에 없으면 지도 아래 "지도 자세히" 버튼으로
@@ -795,6 +789,14 @@ async function runExplain(vm, text, gen) {
   }
 }
 
+// UI-5 시작 카드 ↔ 결과 — 결과가 나오면 시작 카드를 숨기고(첫 화면에 답·지도), 결과를 숨기면 시작 카드를 다시 보인다.
+// 머리 띠 이름(#home-link)은 페이지를 처음 상태로 연다(사람 결정 12/7)
+function showResult(on) {
+  $('result').hidden = !on;
+  const start = $('start');
+  if (start) start.hidden = on;
+}
+
 function pressed(button) {
   document.querySelectorAll('[data-example], [data-demo]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
 }
@@ -831,8 +833,8 @@ async function showPlace(place, button) {
     // 키 파일이 없거나 자리표시자 그대로 → 호출하지 않고 저장 자료로 판정(F-LIVE 카드)
     placeData = snapshotData(snap);
     vm = buildRealView(ex, placeData, phiCfg);
-    renderBadges = (root) => {
-      renderSnapshotBadge(root, vm, text);
+    renderBadges = (root, times) => {
+      renderSnapshotBadge(root, times, vm, text);
       root.prepend(badge(text.ui.main.noKey, 'badge badge-warn'));
     };
   } else {
@@ -843,17 +845,17 @@ async function showPlace(place, button) {
     const plan = decideLiveSources({ live: liveStatus(live, ex.station), snapshot: snapshotTimes(snap) });
     placeData = liveData(snap, live, plan, now);
     vm = buildRealView(ex, placeData, phiCfg);
-    renderBadges = (root) => renderLiveBadge(root, plan, ex.grid, text);
+    renderBadges = (root, times) => renderLiveBadge(root, times, plan, ex.grid, text);
     if (plan.badges.some((b) => b.kind !== 'live')) note = text.ui.main.partial;
   }
 
-  $('result').hidden = false;
-  renderBadges($('source-badge'));
+  showResult(true);
+  renderBadges($('source-badge'), $('source-times'));
   paintPlace(vm, text, isCurrent);
   // F-27 구역이 나중에 오면 API를 다시 부르지 않고 이 입력으로 다시 판정한다(refreshForSites)
   lastPlace = { seq, ex, data: placeData, phiCfg, text };
   setStatus(fillTemplate(text.ui.main.shown, { label: ex.label, note }));
-  $('result').scrollIntoView({ block: 'start' });
+  window.scrollTo({ top: 0 }); // UI-5 시작 카드를 숨겼으므로 맨 위(머리 띠 + 결과 첫 화면)
 }
 
 function paintPlace(vm0, text, isCurrent) {
@@ -883,12 +885,13 @@ async function showDemo(key, button) {
   const demo = withAlertName({ ...demo0, facilities: (demo0.facilities ?? []).map((f) => ({ id: f.label, ...f })) }, text);
   const vm = { ...demo, advice: buildAdvice(demo, text) };
 
-  $('result').hidden = false;
+  showResult(true);
   renderSourceBadge($('source-badge'), vm, text);
+  $('source-times')?.replaceChildren(); // 시나리오는 기준 시각이 배지 하나("저장 자료(○시 기준)")뿐
   $('source-badge').prepend(badge(text.ui.main.demoBadge, 'badge badge-warn'));
   renderAll(vm, text, isCurrent);
   setStatus(fillTemplate(text.ui.main.demoShown, { label: vm.home.label }));
-  $('result').scrollIntoView({ block: 'start' });
+  window.scrollTo({ top: 0 }); // UI-5 시작 카드를 숨겼으므로 맨 위
 }
 
 // ---------- 대형 단지 구역 (F-27, PRD v0.8.4 10.2.8) ----------
@@ -903,12 +906,6 @@ function siteView() {
   return { status: siteState.status, failed: [...siteState.failed] };
 }
 
-// 조회가 끝났는데 구역을 받지 못한 단지가 있으면 siteFailed 문구, 아니면 null
-function siteFailedLine(sites, text) {
-  if (!sites || sites.status === 'loading' || !sites.failed?.length || !text.siteFailed) return null;
-  return fillTemplate(text.siteFailed, { sites: sites.failed.map((n) => n ?? text.ui.main.complexFallback).join('·') });
-}
-
 // 구역 조회가 끝나면 지금 화면의 위치 결과만 다시 판정·그리기(같은 입력, API 다시 부르지 않음)
 function refreshForSites() {
   const lp = lastPlace;
@@ -919,7 +916,7 @@ function refreshForSites() {
   // 결과가 몇 초 뒤 바뀌므로 상태 줄로 알린다(PRD 13장 접근성 — 스크린리더). 구역이 하나도 없으면 실패 안내
   // 바람 자료 없음 화면은 판정을 하지 않으므로 알리지 않는다(재확인 참고 3, 사람 결정 12/4)
   if (vm.windError) return;
-  const msg = siteState.zones.length ? lp.text.siteUpdated : siteFailedLine(siteView(), lp.text);
+  const msg = siteState.zones.length ? lp.text.siteUpdated : siteFailedText(siteView(), lp.text);
   if (msg) setStatus(msg);
 }
 
@@ -1002,7 +999,10 @@ addrMsg.setAttribute('role', 'status');
 const addrList = document.createElement('div');
 addrList.className = 'examples';
 addrList.setAttribute('role', 'group');
-addrForm.after(addrMsg, addrList);
+// UI-5: 입력칸은 머리 띠 안 — 안내 줄·후보 목록은 머리 띠 바로 아래 #addr-out(없으면 예전처럼 폼 뒤)
+const addrOut = $('addr-out');
+if (addrOut) addrOut.append(addrMsg, addrList);
+else addrForm.after(addrMsg, addrList);
 // 후보 목록 이름은 rules.json을 읽은 뒤(UI-3 text.ui.main.addrCandidates). 못 읽으면 role=group만
 loadRules().then((r) => addrList.setAttribute('aria-label', r.text.ui.main.addrCandidates)).catch(() => {});
 
@@ -1028,7 +1028,7 @@ async function pickCandidate(c) {
     const sSeq = searchSeq;
     pressed(null);
     cancelExplain();
-    $('result').hidden = true;
+    showResult(false);
     setStatus('');
     const msg = await addrText('addressUlsanOnly');
     if (seq === requestSeq && sSeq === searchSeq) showAddrMsg(msg); // 문구를 받은 뒤에 다시 확인(검토 C)

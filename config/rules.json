@@ -73,7 +73,18 @@
         "station": "{label} {value}",
         "alert": "{name} 발령 중이에요",
         "nearTitle": "점수가 높은 사업장 3곳",
-        "gradeLegend": "측정소 공기 등급"
+        "gradeLegend": "측정소 공기 등급",
+        "measuredAria": "측정값(측정소 공기·경보)"
+      },
+      "head": { "radius": "반경 {km}km", "criteria": "판정 기준", "homeLink": "창문 열래? 말래? 처음 화면으로" },
+      "tiles": { "title": "근처 측정소 공기", "place": "{name} 측정소 · 우리 집에서 약 {km}km", "placeBare": "{name} 측정소", "chip": "측정값 · {time}" },
+      "bottom": {
+        "windTitle": "바람",
+        "windSpeed": "{wsd} m/s",
+        "windFrom": "바람 {vec}°에서 불어옴",
+        "windObserved": "{time} 관측",
+        "windTail": "바람이 바뀌면 판정도 바뀌어요",
+        "stagTitle": "대기정체"
       },
       "fontScale": { "group": "글자 크기", "smaller": "가− 글자 작게", "larger": "가+ 글자 크게", "smallerLabel": "가−", "largerLabel": "가+", "now": "글자 크기 {pct}%" },
       "cards": {
@@ -101,7 +112,8 @@
         "cols": { "name": "사업장", "precision": "대략 위치", "distance": "거리", "pct": "기준 대비", "parts": "점수 내역", "total": "합계" },
         "noData": "자료 없음",
         "evidenceCaption": "판정 근거 표: 점수 상위 3곳 사업장",
-        "partsNote": "점수 내역 = 풍향 + 거리 + 배출 수준 · 거리·Δ는 점수가 가장 높게 나온 대표점 기준"
+        "partsNote": "점수 내역 = 풍향 + 거리 + 배출 수준 · 거리·Δ는 점수가 가장 높게 나온 대표점 기준",
+        "topTime": "{time} 기준"
       },
       "map": {
         "legendSector": "지금 바람이 불어오는 쪽(우리 집 기준 ±{phi}°)",
@@ -116,7 +128,12 @@
         "groupAria": "같은 위치 {n}곳: {list} — 목록 보기",
         "dotTitle": "{name} 대표점",
         "fallback": "지도를 불러오지 못했어요. 아래 표에서 같은 정보를 볼 수 있어요.",
-        "home": "⌂ 우리 집"
+        "home": "⌂ 우리 집",
+        "windBox": "바람 {vec}°에서 불어옴 · {wsd}m/s",
+        "legendSectorShort": "지금 바람이 불어오는 쪽 · 영향권·농도 예측 아님",
+        "legendHomeShort": "우리 집",
+        "legendFacilityShort": "사업장(대략 위치)",
+        "labelMore": "{name} 외 {n}곳"
       },
       "main": {
         "timeUnknown": "시각 미상",

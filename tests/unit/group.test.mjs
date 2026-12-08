@@ -4,11 +4,14 @@
 // GROUP-3 묶음 대표 이름 / GROUP-4 대표점 ◦는 상위 3곳 + 고른 사업장만 / GROUP-5 묶는 거리 0 / GROUP-6 도형 없는 사업장
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { load, need } from './_helpers.mjs';
 
 const mapMod = await load('js/ui/map.js');
 const N = need(mapMod, 'planLabels');
-const plan = (...a) => mapMod.mod.planLabels(...a);
+// UI-5 B2: "외 {n}곳"은 rules.json text.ui.map.labelMore — 화면과 같이 text를 넘긴다(기대 문장은 그대로)
+const TEXT = JSON.parse(readFileSync(new URL('../../config/rules.json', import.meta.url), 'utf8')).text;
+const plan = (fs, focused) => mapMod.mod.planLabels(fs, focused, TEXT);
 
 const circle = (lat, lng, r = 0.5) => [{ type: 'circle', lat, lng, r_km: r, origin: 'manual' }];
 const fac = (id, o = {}) => ({

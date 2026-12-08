@@ -198,7 +198,8 @@ test('UI3-TEXT index.html 펼치기 제목·글자 크기 버튼 = rules.json �
   // 근거 표·지도 표·검증 링크는 "판정 계산 자세히" 안, 측정소 카드는 "왜 그런가요?" 안, AI 해설은 그 사이
   const calc = html.indexOf('id="fold-calc"');
   for (const id of ['evidence', 'map-list']) assert.ok(html.indexOf(`id="${id}"`) > calc, `#${id}가 판정 계산 자세히 밖`);
-  assert.ok(html.indexOf('id="station-card"') > why && html.indexOf('id="station-card"') < calc, '측정소 카드가 왜 그런가요? 밖');
+  // UI-5: 측정소 카드는 6타일로 바뀌어 첫 화면(답 카드 아래, 펼치기 밖)으로 옮김(tasks/UI-5.md 3.3) — 위치는 UI5-PLACE가 검사
+  assert.ok(html.indexOf('id="station-card"') < why, '측정소 타일 카드가 펼치기 안');
   assert.ok(html.indexOf('id="explain-card"') > why && html.indexOf('id="explain-card"') < calc, 'AI 해설은 왜 그런가요? 바로 아래');
 });
 

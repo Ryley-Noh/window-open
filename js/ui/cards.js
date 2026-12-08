@@ -58,7 +58,7 @@ export function fontStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
 }
 
-// 측정소 항목 순서(측정소 카드·W-1 이음·답 카드 한 줄 공통)
+// 측정소 항목 순서(측정소 6타일·W-1 이음·"왜 그런가요?" 측정소 줄 공통)
 const ITEM_ORDER = ['pm10', 'pm25', 'o3', 'no2', 'so2', 'co'];
 
 // 저장된 응답(실제 저장본·가상 시나리오)인지 — 실시간 연결 전까지는 모두 저장 데이터
@@ -177,6 +177,28 @@ export function stationLineParts(station, text) {
   return { grade: gradeKey(worst.level), label: t.label, value };
 }
 
+// UI-5 측정소 6타일(F-11 "측정된 값") — 측정소 응답의 등급 이름을 칸으로 옮기기만 한다(새 계산 없음).
+// 순서 PM10·PM2.5·O₃·NO₂·SO₂·CO. 등급 이름이 GRADE_RANK에 없으면(null·상태 문자열) none + "자료 없음".
+// 응답이 없으면(ok 아님) 타일 없이 카드 문구, 응답은 있으나 '확인됨'이 아니면(stationConfirmed, PRD 8.4.1) 타일 + 같은 문구.
+// 반환 { tiles: [{ key, name, grade: data-grade 키, level: 등급 이름 | 자료 없음 }], notice: badges.noStation | null }
+export function stationTiles(station, text) {
+  const notice = stationConfirmed(station) ? null : text.badges.noStation;
+  if (!station?.ok) return { tiles: [], notice };
+  const tiles = ITEM_ORDER.map((k) => {
+    const g = station.grades?.[k];
+    const known = GRADE_RANK.includes(g);
+    return { key: k, name: text.itemNames?.[k] ?? k, grade: known ? gradeKey(g) : 'none', level: known ? g : text.ui.cards.noData };
+  });
+  return { tiles, notice };
+}
+
+// F-27 대형 단지 구역을 받지 못했을 때 안내 한 줄(PRD 10.2.8) — 조회가 끝났고 실패 단지가 있을 때만, 아니면 null.
+// UI-5: 이 문장은 "왜 그런가요?"와 근거 표 아래 두 곳에서만 쓴다(지도 범례에서는 뺌)
+export function siteFailedText(sites, text) {
+  if (!sites || sites.status === 'loading' || !sites.failed?.length || !text.siteFailed) return null;
+  return fillTemplate(text.siteFailed, { sites: sites.failed.map((n) => n ?? text.ui.main.complexFallback).join('·') });
+}
+
 // ---------- UI-1 그림 (인라인 SVG, 모두 aria-hidden — 뜻은 옆 글자가 전달) ----------
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function svg(tag, attrs = {}, ...children) {
@@ -212,7 +234,7 @@ export function gradeChip(key) {
 
 // 창문 그림 — 상태마다 모양이 다르다(열림: 양쪽 창이 밖으로 · 짧게: 오른쪽 창이 반쯤 · 닫힘: 걸쇠 · 확인: 물음표)
 function windowArt(state) {
-  const g = svg('svg', { class: 'window-art', viewBox: '0 0 120 96', width: 96, height: 77, 'aria-hidden': 'true', focusable: 'false' });
+  const g = svg('svg', { class: 'window-art', viewBox: '0 0 120 96', width: 104, height: 83, 'aria-hidden': 'true', focusable: 'false' });
   const frame = svg('rect', { class: 'wa-frame', x: 14, y: 8, width: 92, height: 78, rx: 3 });
   const sill = svg('line', { class: 'wa-frame', x1: 8, y1: 90, x2: 112, y2: 90 });
   const pane = (x, w, cls = 'wa-pane') => svg('rect', { class: cls, x, y: 12, width: w, height: 70 });
@@ -259,11 +281,11 @@ export function renderAdviceCard(root, vm, text) {
   root.dataset.rule = advice.rule ?? '';
   root.replaceChildren();
 
-  // UI-1 위치 이름(지금 기준 위치) — 카드 맨 위
-  if (vm.home?.label) {
-    root.append(el('p', { class: 'advice-place' },
-      el('span', { 'aria-hidden': 'true', text: '⌂ ' }), vm.home.label));
-  }
+  // UI-5 위 띠 — ⌂ 위치 이름 · 오른쪽 "○시 기준"(판정 기준 시각, 아래 footer와 같은 값)
+  const topTime = hourLabel(vm.base_time);
+  root.append(el('div', { class: 'advice-band' },
+    el('p', { class: 'advice-place' }, el('span', { 'aria-hidden': 'true', text: '⌂ ' }), vm.home?.label ?? ''),
+    topTime ? el('span', { class: 'advice-time', text: fillTemplate(text.ui.cards.topTime, { time: topTime }) }) : null));
   // UI-1 창문 그림(aria-hidden, 뜻은 옆 큰 글씨가 전달) + ① 큰 글씨(행동) → ② 근거 배지(항상) → ③ 작은 글씨(이유)
   root.append(el('div', { class: 'advice-top' },
     el('div', { class: 'advice-art' }, windowArt(state)),
@@ -272,25 +294,11 @@ export function renderAdviceCard(root, vm, text) {
       el('div', { class: 'badges' }, badgeNodes(advice.badge, text)),
       el('div', { class: 'advice-sub' }, advice.sub.map((s) => el('p', { text: s }))))));
 
-  // UI-1 근처 측정소 공기 한 줄 — 칩(색·채움 모양) + 등급 글자(진한 색). 측정된 값이라 점선 위 칸으로 나눈다
-  if (text.stationLine) {
-    const sl = stationLineParts(vm.station, text);
-    root.append(el('p', { class: 'station-line', 'data-grade': sl.grade },
-      el('span', { class: 'station-line-label', text: `${sl.label} ` }),
-      gradeChip(sl.grade),
-      el('strong', { class: 'station-line-value', text: sl.value })));
-  }
+  // UI-5: 근처 측정소 공기 한 줄은 바로 아래 측정소 6타일 카드가 같은 값을 보여 주므로 지움(카드 3.2),
+  // 대기정체 줄은 아래 대기정체 카드로 옮김(카드 3.4)
 
   // 경보 조회만 실패하고 측정소는 확인됨 → "경보 정보 확인 불가" (PRD 8.4.1 '확인됨' 정의)
   if (vm.alert?.unknown) root.append(el('p', { class: 'advice-note', text: text.alertUnknown }));
-
-  // F-13 대기정체 한 줄(PRD 9장 S3 그림 "대기정체: 보통") — 예보값이라 판정(추정) 카드에 둔다. 없으면 "확인 불가"(PRD 10.4)
-  // 가상 시나리오처럼 stagnation 필드 자체가 없는 뷰는 그리지 않는다
-  if ('stagnation' in vm && text.stagnation) {
-    root.append(vm.stagnation
-      ? el('p', { class: 'stag-line', text: stagnationLineText(vm.stagnation, text.stagnation) })
-      : el('p', { class: 'advice-note', text: text.stagnation.unknown }));
-  }
 
   // ④ 기준 시각 · 참고용 + W-0이면 [왜?]
   const foot = el('div', { class: 'advice-foot' },
@@ -376,35 +384,44 @@ export function renderAlertBanner(root, vm, text) {
 // ---------- 측정소 카드 (F-11 — "측정된 값", 판정 카드와 분리) ----------
 
 
+// UI-5 6타일 카드(오른쪽 열 아래) — 머리: 제목 + 측정소 이름·거리 + "측정값 · ○시" 칩(측정값임을 밝힘, 추정과 분리)
+// 타일: 항목 이름 → 큰 등급 칩 → 등급 글자(--ink). 아래: 등급 범례 한 줄 · 측정 시각·출처 · 측정망 안내(F-01)
 export function renderStationCard(root, vm, text) {
   const st = vm.station;
   root.className = 'card station-card';
   const u = text.ui.cards;
-  root.replaceChildren(el('h2', { class: 'card-title', text: st?.name ? fillTemplate(u.stationTitle, { name: st.name }) : u.stationTitleBare }));
+  const t = text.ui.tiles;
+  root.replaceChildren();
+  const place = st?.name ? (st.km != null ? fillTemplate(t.place, { name: st.name, km: Math.round(st.km * 10) / 10 }) : fillTemplate(t.placeBare, { name: st.name })) : null;
+  const time = hourLabel(st?.time);
+  root.append(el('div', { class: 'tile-head' },
+    el('div', {}, el('h2', { class: 'card-title', text: t.title }), place ? el('p', { class: 'tile-place', text: place }) : null),
+    time ? el('span', { class: 'chip-measured', text: fillTemplate(t.chip, { time }) }) : null));
 
   // '확인 불가' 기준은 안내 카드와 같은 stationConfirmed (PRD 8.4.1 '확인됨' 정의 — 응답 + PM10·PM2.5 등급)
-  if (!stationConfirmed(st)) {
-    root.append(el('div', { class: 'badges' }, el('span', { class: 'badge badge-warn', text: text.badges.noStation })));
+  const { tiles, notice } = stationTiles(st, text);
+  if (notice) root.append(el('p', { class: 'tile-notice' }, el('span', { class: 'badge badge-warn', text: notice })));
+  if (tiles.length) {
+    root.append(el('ul', { class: 'tiles' }, tiles.map((x) => {
+      const chip = gradeChip(x.grade);
+      chip.setAttribute('width', '34');
+      chip.setAttribute('height', '34');
+      return el('li', { class: 'tile', 'data-grade': x.grade },
+        el('span', { class: 'tile-name', text: x.name }), chip, el('strong', { class: 'tile-level', text: x.level }));
+    })));
+    // 등급 범례 — 칩(색 + 채움 모양) + 에어코리아 등급 이름
+    root.append(el('ul', { class: 'grade-legend', 'aria-label': text.ui.why.gradeLegend },
+      GRADE_RANK.map((g) => el('li', {}, gradeChip(gradeKey(g)), ` ${g}`))));
   }
-  if (!st?.ok) {
-    root.append(el('p', { class: 'muted', text: u.stationFailed }));
-    return;
-  }
-  const list = el('dl', { class: 'grades' });
-  for (const k of ITEM_ORDER) {
-    const g = st.grades?.[k];
-    // UI-1 색은 칩(data-grade → --grade-*)에만, 등급 글자는 진한 기본 글자색
-    const key = gradeKey(g);
-    list.append(el('div', { class: 'grade-item' },
-      el('dt', { text: text.itemNames[k] ?? k }),
-      el('dd', { 'data-grade': key }, gradeChip(key), ` ${g ?? '—'}`)));
-  }
-  root.append(list);
+  // UI-5 R4: 응답이 없으면 위 배지(badges.noStation) 하나로 알린다 — 같은 뜻의 stationFailed 문장은 붙이지 않음(카드 3.3)
   // UI-3 측정 시각은 "… 측정"(공장 상세 패널과 같게), 저장 데이터는 "저장 자료"(바꿀 말 표)
-  if (st.time) {
+  if (st?.ok && st.time) {
     const kind = isStored(vm) ? u.kindStored : u.kindLive;
     root.append(el('p', { class: 'muted', text: fillTemplate(u.stationTime, { time: dayHourLabel(st.time), kind }) }));
   }
+  // F-01 도로변대기·항만 측정소 안내(PRD 10.6) — 문구 키가 없으면 생략
+  const mang = st?.roadside ? text.stationMangNote?.[st.mang] : null;
+  if (mang) root.append(el('p', { class: 'advice-note', text: mang }));
 }
 
 // ---------- 계산식·등급 구간 (F-UI2, PRD 9장 "계산식 펼치기", 8.3 (8)(9), 8.4) ----------

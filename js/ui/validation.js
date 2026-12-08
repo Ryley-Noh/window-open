@@ -4,7 +4,23 @@
 
 import { getJSON } from '../util/http.js';
 import { buildValidationView, roseGeometry } from '../core/validationView.js';
-import { fillTemplate } from './cards.js';
+import { fillTemplate, createFontScale, fontStorage } from './cards.js';
+
+// UI-5 B5 글자 크기 — 메인 화면과 같은 배율 값(브라우저 저장소 한 값, cards.js)을 쓴다. 문구는 text.ui.fontScale
+const fontScale = createFontScale(fontStorage());
+const applyFont = () => document.documentElement.style.setProperty('--font-scale', String(fontScale.value));
+applyFont();
+function wireFontButtons(rulesText) {
+  const now = document.getElementById('font-now');
+  const step = (dir) => {
+    fontScale.step(dir);
+    applyFont();
+    const tpl = rulesText?.ui?.fontScale?.now;
+    if (now && tpl) now.textContent = fillTemplate(tpl, { pct: Math.round(fontScale.value * 100) });
+  };
+  document.getElementById('font-down')?.addEventListener('click', () => step(-1));
+  document.getElementById('font-up')?.addEventListener('click', () => step(+1));
+}
 
 const SVG_NS = 'http://www.w3.org/2000/svg';
 const ROSE_SIZE = 240; // 장미 그림 한 변(px, 화면 배치용)
@@ -184,6 +200,7 @@ async function start() {
     getJSON('data/validation-R.json'),
     getJSON('config/rules.json'),
   ]);
+  wireFontButtons(rules.status === 'fulfilled' ? rules.value?.text : null);
   const t = rules.status === 'fulfilled' ? rules.value?.text?.validation : null;
   if (L.status !== 'fulfilled' || !t) {
     status.textContent = t?.loadFailed ?? status.dataset.failed;

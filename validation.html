@@ -9,8 +9,14 @@
   <script type="module" src="js/ui/validation.js"></script>
 </head>
 <body>
+  <!-- UI-5 B5 머리 띠 — 메인과 같은 토큰(어두운 띠)·글자 크기 버튼. 문구 = config/rules.json text.ui.fontScale -->
   <header class="topbar">
-    <p class="logo"><a id="v-back" class="v-back" href="index.html">← 창문 열래? 말래?</a></p>
+    <p class="logo"><a id="v-back" class="logo-link" href="index.html">← 창문 열래? 말래?</a></p>
+    <div class="font-scale" role="group" aria-label="글자 크기">
+      <button type="button" id="font-down" aria-label="가− 글자 작게">가−</button>
+      <button type="button" id="font-up" aria-label="가+ 글자 크게">가+</button>
+      <span id="font-now" class="sr-only" aria-live="polite"></span>
+    </div>
   </header>
 
   <main class="v-main">
