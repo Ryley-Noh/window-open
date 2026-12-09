@@ -96,10 +96,10 @@ test('UI1-STATION 확인됨 — 가장 나쁜 등급, 나쁨 미만이면 항목
 
 test('UI1-STATION 나쁨 이상 — 등급 + 항목 이름(시나리오 w1: PM2.5 나쁨)', NL, () => {
   const p = cards.mod.stationLineParts(demo('w1').station, TEXT);
-  assert.deepEqual(p, { grade: 'bad', label: TEXT.stationLine.label, value: fill(TEXT.stationLine.levelItem, { level: '나쁨', item: 'PM2.5' }) });
+  assert.deepEqual(p, { grade: 'bad', label: TEXT.stationLine.label, value: fill(TEXT.stationLine.levelItem, { level: '나쁨', item: '초미세먼지' }) }); // UI-6 itemNames 쉬운 이름
   const vb = cards.mod.stationLineParts(st({ pm10: '매우나쁨', pm25: '나쁨' }), TEXT);
   assert.equal(vb.grade, 'verybad');
-  assert.equal(vb.value, fill(TEXT.stationLine.levelItem, { level: '매우나쁨', item: 'PM10' }));
+  assert.equal(vb.value, fill(TEXT.stationLine.levelItem, { level: '매우나쁨', item: '미세먼지' })); // UI-6 itemNames 쉬운 이름
 });
 
 test('UI1-STATION 확인 불가 — none + text.stationLine.unknown(UI-3 D2 B — 배지·작은 글씨와 겹치지 않게 짧게)', NL, () => {
@@ -134,7 +134,7 @@ test('UI1-STATION 큰 글씨와 같은 편 — 측정소만으로 W-1이면 한 
 
 // ---------- UI1-TEXT ----------
 const FORBIDDEN = RULES.explain.forbidden;
-const ALLOWED = ['영향권·농도 예측 아님']; // check-ignore
+const ALLOWED = []; // UI-6 D2 — 범례 꼬리가 "퍼지는 범위 예측 아님"이 되어 허용 표현 없음(사람 12/9)
 const clean = (s) => ALLOWED.reduce((a, w) => a.split(w).join(''), String(s));
 
 test('UI1-TEXT text.stationLine·text.noticeBar 있음 + 금칙어 없음', () => {

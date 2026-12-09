@@ -58,8 +58,41 @@ export function fontStorage() {
   try { return globalThis.localStorage ?? null; } catch { return null; }
 }
 
-// 측정소 항목 순서(측정소 6타일·W-1 이음·"왜 그런가요?" 측정소 줄 공통)
-const ITEM_ORDER = ['pm10', 'pm25', 'o3', 'no2', 'so2', 'co'];
+// 측정소 항목 순서(측정소 6타일·W-1 이음·"왜 그런가요?" 측정소 줄·UI-6 처음 상태 6칸 공통)
+export const ITEM_ORDER = ['pm10', 'pm25', 'o3', 'no2', 'so2', 'co'];
+
+// ---------- UI-6 화면 표시용 작은 도우미 ----------
+
+// UI-6 바람 각도(VEC, 불어오는 쪽) → 16방위 이름 — 화면 표시용 변환(판정과 무관). 22.5° 칸, 경계(11.25° 등)는 다음 칸.
+// dirNames = config/rules.json text.validation.dirNames(16개). 값이 숫자가 아니거나 이름표가 16개가 아니면 null
+const DIR_COUNT = 16;
+const DIR_STEP = 360 / DIR_COUNT;
+export function windDirName(deg, dirNames) {
+  if (typeof deg !== 'number' || !Number.isFinite(deg) || !Array.isArray(dirNames) || dirNames.length !== DIR_COUNT) return null;
+  const i = Math.floor((((deg % 360) + 360) % 360 + DIR_STEP / 2) / DIR_STEP) % DIR_COUNT;
+  return dirNames[i];
+}
+
+// UI-6 1.3 발표용 줄(예시·시나리오)은 주소에 ?demo가 있을 때만
+export function isDemoMode(search) {
+  try { return new URLSearchParams(search ?? '').has('demo'); } catch { return false; }
+}
+
+// UI-6 펼치기 버튼 3개 — 한 번에 하나, 같은 버튼을 다시 누르면 닫힘. 반환 = 열 내용 id(없으면 null)
+export function nextFold(current, clicked) {
+  return current === clicked ? null : clicked;
+}
+
+// UI-6 펼치기 열기·닫기(DOM) — 버튼 button.fold-btn[data-fold]와 내용 .fold-panel(id). id가 null이면 모두 닫음.
+// 지도에서 사업장을 고르면 markFacilityRows가 "계산 과정 보기"를 이것으로 연다
+export function openFold(id) {
+  for (const b of document.querySelectorAll('button.fold-btn[data-fold]')) b.setAttribute('aria-expanded', String(b.dataset.fold === id));
+  for (const p of document.querySelectorAll('.fold-panel')) p.hidden = p.id !== id;
+  return id;
+}
+export function currentFold() {
+  return document.querySelector('button.fold-btn[aria-expanded="true"]')?.dataset.fold ?? null;
+}
 
 // 저장된 응답(실제 저장본·가상 시나리오)인지 — 실시간 연결 전까지는 모두 저장 데이터
 const isStored = (vm) => vm.source === 'snapshot' || vm.source === 'fallback';
@@ -111,13 +144,22 @@ export const displayPct = (v) => (v == null ? null : Math.max(0, Math.floor(v)))
 const EXACT_MAX_KM = 0.2; // PRD 8.5 "정확"(A, r ≤ 0.2km)
 const ORIGIN_LABEL = { manual: '직접 작성', vworld: '지적도 기준' }; // .claude/rules/ui.md 구역 출처 표시
 
-export function precisionLabel(f) {
-  if (f.score?.inside) return '구역 안';
+// 위치 정확도 종류 — inside | exact | approx(대략 ±r km, r_km 함께) | zone. UI-6 패널 쉬운 표기(panel.js panelPlace)도 이 결과를 쓴다
+export function precisionKind(f) {
+  if (f.score?.inside) return { kind: 'inside' };
   const circle = f.shapes?.find((s) => s.type === 'circle');
   if ((f.precision === 'A' || f.precision === 'B') && circle) {
-    if (f.precision === 'A' && circle.r_km <= EXACT_MAX_KM) return '정확';
-    return `대략 ±${circle.r_km}km`;
+    if (f.precision === 'A' && circle.r_km <= EXACT_MAX_KM) return { kind: 'exact' };
+    return { kind: 'approx', r_km: circle.r_km };
   }
+  return { kind: 'zone' };
+}
+
+export function precisionLabel(f) {
+  const p = precisionKind(f);
+  if (p.kind === 'inside') return '구역 안';
+  if (p.kind === 'exact') return '정확';
+  if (p.kind === 'approx') return `대략 ±${p.r_km}km`;
   const origin = f.shapes?.map((s) => ORIGIN_LABEL[s.origin]).find(Boolean);
   return origin ? `구역(${origin})` : '구역';
 }
@@ -162,18 +204,24 @@ export function gradeKey(name) {
 const STATION_LINE_ITEMS = ITEM_ORDER;
 export const GRADE_RANK = ['좋음', '보통', '나쁨', '매우나쁨']; // 에어코리아 등급 순서(좋음 → 매우나쁨) — UI-3 등급 범례도 같은 이름
 
-export function stationLineParts(station, text) {
-  const t = text.stationLine;
+// 6항목 중 가장 나쁜 등급(같으면 앞 항목) — { key, level } | null(고를 등급 없음). stationLineParts·UI-6 요약 "동네 공기" 칸 공통
+export function worstStationItem(station) {
   const grades = station?.grades ?? {};
   let worst = null;
   for (const k of STATION_LINE_ITEMS) {
     const r = GRADE_RANK.indexOf(grades[k]);
-    if (r >= 0 && (worst == null || r > worst.r)) worst = { k, r, level: grades[k] };
+    if (r >= 0 && (worst == null || r > worst.r)) worst = { key: k, r, level: grades[k] };
   }
+  return worst && { key: worst.key, level: worst.level };
+}
+
+export function stationLineParts(station, text) {
+  const t = text.stationLine;
+  const worst = worstStationItem(station);
   const bad = worst != null && BAD_GRADES.includes(worst.level);
   // 고를 수 있는 등급이 하나도 없으면(예상 밖 문자열만 — 검토 Codex 막음 1) 확인 불가와 같이 none
   if (worst == null || (!bad && !stationConfirmed(station))) return { grade: 'none', label: t.label, value: t.unknown };
-  const value = bad ? fillTemplate(t.levelItem, { level: worst.level, item: text.itemNames?.[worst.k] ?? worst.k }) : worst.level;
+  const value = bad ? fillTemplate(t.levelItem, { level: worst.level, item: text.itemNames?.[worst.key] ?? worst.key }) : worst.level;
   return { grade: gradeKey(worst.level), label: t.label, value };
 }
 
@@ -272,25 +320,68 @@ function badgeNodes(badge, text) {
 
 let whyCounter = 0;
 
+// UI-6 답 카드 위 띠 — ⌂ 위치 이름 · 오른쪽 "주변 10km · ○시 기준"(판정 기준 시각, 아래 footer와 같은 값). 시각이 없으면 오른쪽 없음
+function adviceBand(vm, text) {
+  const time = hourLabel(vm?.base_time);
+  return el('div', { class: 'advice-band' },
+    el('p', { class: 'advice-place' }, el('span', { 'aria-hidden': 'true', text: '⌂ ' }), vm?.home?.label ?? ''),
+    time && vm?.radius_km != null ? el('span', { class: 'advice-time', text: fillTemplate(text.ui.head.radiusTime, { radius: vm.radius_km, time }) }) : null);
+}
+
+// UI-6 큰 글씨 — 주소 후보로 고르면 포커스를 받는다(tabindex -1, UI-5 R1 대신)
+const headline = (s) => el('h2', { class: 'advice-headline', tabindex: '-1', text: s });
+
+// UI-6 1.1 처음 상태·불러오는 중 — 같은 칸에 "확인" 그림 + 기다림 문구(view = panel.js emptyView 결과). 배지 없음
+export function renderAdviceEmpty(root, view) {
+  root.dataset.advice = 'check';
+  root.dataset.rule = '';
+  root.replaceChildren(el('div', { class: 'advice-band advice-band-empty' }),
+    el('div', { class: 'advice-top' },
+      el('div', { class: 'advice-art' }, windowArt('check')),
+      el('div', { class: 'advice-main' }, headline(view.headline),
+        view.reason ? el('div', { class: 'advice-sub' }, el('p', { text: view.reason })) : null)));
+}
+
+// UI-6 답 카드 오른쪽 요약 3칸(바람 · 동네 공기 · 공기 머무름) — panel.js summaryTiles·emptyView 결과를 그리기만.
+// "동네 공기"는 측정값이라 흰 칸으로 따로 나누고 머리말로 밝힌다(AGENTS 3.4 D4 예외). 아이콘은 aria-hidden(뜻은 글자가 전달)
+const SUMMARY_ICON = {
+  wind: ['M3 8h10a3 3 0 1 0-3-3', 'M3 12h15a3 3 0 1 1-3 3', 'M3 16h7'],
+  stay: ['M4 7h16', 'M6 12h12', 'M8 17h8'],
+};
+function summaryIcon(t) {
+  if (t.key === 'air') {
+    const chip = gradeChip(t.grade ?? 'none');
+    chip.setAttribute('width', '18');
+    chip.setAttribute('height', '18');
+    return el('span', { class: 'summary-icon', 'data-grade': t.grade ?? 'none' }, chip);
+  }
+  const g = svg('svg', { viewBox: '0 0 24 24', width: 18, height: 18, 'aria-hidden': 'true', focusable: 'false' });
+  for (const d of SUMMARY_ICON[t.key] ?? []) g.append(svg('path', { d, fill: 'none', stroke: 'currentColor', 'stroke-width': 2, 'stroke-linecap': 'round' }));
+  return el('span', { class: 'summary-icon' }, g);
+}
+export function renderSummary(root, tiles) {
+  if (!root) return;
+  root.replaceChildren(...tiles.map((t) => el('li', { class: 'summary-tile', 'data-key': t.key, title: t.hint ?? null },
+    el('div', { class: 'summary-head' }, summaryIcon(t), el('span', { class: 'summary-title', text: t.title })),
+    el('strong', { class: 'summary-value', text: t.value ?? '—' }),
+    t.lines.map((s) => el('span', { class: 'summary-line', text: s })))));
+}
+
 export function renderAdviceCard(root, vm, text) {
   const { advice } = vm;
   const state = adviceState(vm);
   // UI-1 상태는 data 속성으로만(생김새는 CSS). 문구·배지·순서는 PRD 9.2·.claude/rules/ui.md 그대로
-  root.className = 'card advice-card';
+  // UI-6: root는 답 카드 왼쪽(#advice-body) — 오른쪽 요약 3칸(#summary)은 renderSummary가 그린다
   root.dataset.advice = state;
   root.dataset.rule = advice.rule ?? '';
   root.replaceChildren();
 
-  // UI-5 위 띠 — ⌂ 위치 이름 · 오른쪽 "○시 기준"(판정 기준 시각, 아래 footer와 같은 값)
-  const topTime = hourLabel(vm.base_time);
-  root.append(el('div', { class: 'advice-band' },
-    el('p', { class: 'advice-place' }, el('span', { 'aria-hidden': 'true', text: '⌂ ' }), vm.home?.label ?? ''),
-    topTime ? el('span', { class: 'advice-time', text: fillTemplate(text.ui.cards.topTime, { time: topTime }) }) : null));
+  root.append(adviceBand(vm, text));
   // UI-1 창문 그림(aria-hidden, 뜻은 옆 큰 글씨가 전달) + ① 큰 글씨(행동) → ② 근거 배지(항상) → ③ 작은 글씨(이유)
   root.append(el('div', { class: 'advice-top' },
     el('div', { class: 'advice-art' }, windowArt(state)),
     el('div', { class: 'advice-main' },
-      el('h2', { class: 'advice-headline', text: advice.headline }),
+      headline(advice.headline),
       el('div', { class: 'badges' }, badgeNodes(advice.badge, text)),
       el('div', { class: 'advice-sub' }, advice.sub.map((s) => el('p', { text: s }))))));
 
@@ -386,29 +477,43 @@ export function renderAlertBanner(root, vm, text) {
 
 // UI-5 6타일 카드(오른쪽 열 아래) — 머리: 제목 + 측정소 이름·거리 + "측정값 · ○시" 칩(측정값임을 밝힘, 추정과 분리)
 // 타일: 항목 이름 → 큰 등급 칩 → 등급 글자(--ink). 아래: 등급 범례 한 줄 · 측정 시각·출처 · 측정망 안내(F-01)
+// UI-6 측정소 6칸 — 46px 원(등급 옅은 바탕) 안 24px 등급 칩 → 등급 글자 → 항목 이름
+function tileList(tiles) {
+  return el('ul', { class: 'tiles' }, tiles.map((x) => {
+    const chip = gradeChip(x.grade);
+    chip.setAttribute('width', '24');
+    chip.setAttribute('height', '24');
+    return el('li', { class: 'tile', 'data-grade': x.grade },
+      el('span', { class: 'tile-ring', 'data-grade': x.grade }, chip),
+      el('strong', { class: 'tile-level', text: x.level }), el('span', { class: 'tile-name', text: x.name }));
+  }));
+}
+
+// UI-6 카드 머리 하나(지도·측정소·사업장 공통) — 제목 왼쪽 + 오른쪽 작은 칩·버튼(있으면)
+export function cardHead(title, right = null) {
+  return el('div', { class: 'card-head' }, el('h2', { class: 'card-title', text: title }), right);
+}
+
+// UI-6 1.1 처음 상태·불러오는 중 — 6칸 모두 none 칩 + 항목 이름(칸 높이 그대로). view = panel.js emptyView 결과
+export function renderStationEmpty(root, view, text) {
+  root.replaceChildren(cardHead(text.ui.tiles.title), el('p', { class: 'tile-place', text: ' ' }), tileList(view.tiles));
+}
+
 export function renderStationCard(root, vm, text) {
   const st = vm.station;
-  root.className = 'card station-card';
   const u = text.ui.cards;
   const t = text.ui.tiles;
   root.replaceChildren();
   const place = st?.name ? (st.km != null ? fillTemplate(t.place, { name: st.name, km: Math.round(st.km * 10) / 10 }) : fillTemplate(t.placeBare, { name: st.name })) : null;
   const time = hourLabel(st?.time);
-  root.append(el('div', { class: 'tile-head' },
-    el('div', {}, el('h2', { class: 'card-title', text: t.title }), place ? el('p', { class: 'tile-place', text: place }) : null),
-    time ? el('span', { class: 'chip-measured', text: fillTemplate(t.chip, { time }) }) : null));
+  root.append(cardHead(t.title, time ? el('span', { class: 'chip-measured', text: fillTemplate(t.chip, { time }) }) : null));
+  if (place) root.append(el('p', { class: 'tile-place', text: place }));
 
   // '확인 불가' 기준은 안내 카드와 같은 stationConfirmed (PRD 8.4.1 '확인됨' 정의 — 응답 + PM10·PM2.5 등급)
   const { tiles, notice } = stationTiles(st, text);
   if (notice) root.append(el('p', { class: 'tile-notice' }, el('span', { class: 'badge badge-warn', text: notice })));
   if (tiles.length) {
-    root.append(el('ul', { class: 'tiles' }, tiles.map((x) => {
-      const chip = gradeChip(x.grade);
-      chip.setAttribute('width', '34');
-      chip.setAttribute('height', '34');
-      return el('li', { class: 'tile', 'data-grade': x.grade },
-        el('span', { class: 'tile-name', text: x.name }), chip, el('strong', { class: 'tile-level', text: x.level }));
-    })));
+    root.append(tileList(tiles));
     // 등급 범례 — 칩(색 + 채움 모양) + 에어코리아 등급 이름
     root.append(el('ul', { class: 'grade-legend', 'aria-label': text.ui.why.gradeLegend },
       GRADE_RANK.map((g) => el('li', {}, gradeChip(gradeKey(g)), ` ${g}`))));
@@ -543,10 +648,13 @@ export function markFacilityRows(id, { reveal = false } = {}) {
   const rows = [...document.querySelectorAll('tr.row-focused')];
   const target = rows.find((r) => r.closest('#evidence')) ?? rows[0];
   for (let d = target?.closest('details'); d; d = d.parentElement?.closest('details')) d.open = true;
+  // UI-6 펼치기 버튼 3개 — 강조한 줄이 숨긴 펼침(.fold-panel) 안이면 그 펼침("계산 과정 보기")을 연다
+  const panel = target?.closest('.fold-panel');
+  if (panel?.hidden) openFold(panel.id);
 }
 
-// UI-3 접힌 곳(닫힌 <details>) 안에 있는 요소인지 — 포커스를 돌려줄 수 없는 곳(UI-2 재확인 참고)
-export const isFolded = (node) => !!node?.closest?.('details:not([open])');
+// UI-3 접힌 곳(닫힌 <details>, UI-6 숨긴 펼침) 안에 있는 요소인지 — 포커스를 돌려줄 수 없는 곳(UI-2 재확인 참고)
+export const isFolded = (node) => !!node?.closest?.('details:not([open]), .fold-panel[hidden]');
 
 // ---------- 판정 근거 표 (F-09, PRD 8.5) ----------
 

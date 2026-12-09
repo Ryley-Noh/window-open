@@ -53,7 +53,7 @@ const SAME = [
   ['cards.partsNote', {}, '점수 내역 = 풍향 + 거리 + 배출 수준 · 거리·Δ는 점수가 가장 높게 나온 대표점 기준'],
   // map.js
   ['map.legendSector', { phi: 29.7 }, '지금 바람이 불어오는 쪽(우리 집 기준 ±29.7°)'],
-  ['map.legendWind', { vec: 250, wsd: 3.2 }, '바람 250°에서 불어옴 · 3.2m/s · 영향권·농도 예측 아님'], // check-ignore
+  ['map.legendWind', { vec: 250, wsd: 3.2 }, '바람 250°에서 불어옴 · 3.2m/s · 퍼지는 범위 예측 아님'], // UI-6 D2 범례 꼬리
   ['map.legendAdjacent', {}, '인접 구간(옅게)'],
   ['map.legendHome', { label: '울산 울주군 온산읍 덕신리' }, '우리 집 (울산 울주군 온산읍 덕신리)'],
   ['map.legendRings', { rings: '5/10' }, ' · 거리 링 5/10km'],
@@ -62,7 +62,7 @@ const SAME = [
   ['map.labelAria', { member: 'A · 기준의 절반 안팎 · 대략 ±0.5km' }, 'A · 기준의 절반 안팎 · 대략 ±0.5km — 자세히 보기'],
   ['map.groupAria', { n: 2, list: 'A · x · y, B · x · y' }, '같은 위치 2곳: A · x · y, B · x · y — 목록 보기'],
   ['map.dotTitle', { name: 'A' }, 'A 대표점'],
-  ['map.fallback', {}, '지도를 불러오지 못했어요. 아래 표에서 같은 정보를 볼 수 있어요.'],
+  ['map.fallback', {}, '지도를 불러오지 못했어요. 계산 과정 보기의 표에서 같은 정보를 볼 수 있어요.'], // UI-6 P3(사람 12/9)
   ['map.home', {}, '⌂ 우리 집'],
   // main.js
   ['main.timeUnknown', {}, '시각 미상'],
@@ -74,12 +74,12 @@ const SAME = [
   ['main.snapWind', { time: '11/29 8시' }, '바람 11/29 8시 · 울산 남구 격자 값(모든 위치 공통)'],
   ['main.snapSky', { time: '11/29 9시' }, '하늘상태 11/29 9시 예보 · 울산 남구 격자 값(모든 위치 공통)'],
   ['main.noData', { name: '측정소' }, '측정소 자료 없음'],
-  ['main.liveBadge', {}, '지금 자료(기준 시각별)'],
+  ['main.liveBadge', {}, '실시간 자료'], // UI-6 3.1
   ['main.liveTime', { name: '바람', time: '12/7 14시', tail: ' 관측 · 격자 102, 84' }, '바람 12/7 14시 관측 · 격자 102, 84'],
   ['main.liveNcstTail', { nx: 102, ny: 84 }, ' 관측 · 격자 102, 84'],
   ['main.liveFcstTail', { nx: 102, ny: 84 }, ' 예보 · 격자 102, 84'],
   ['main.liveSnapshot', { name: '굴뚝', time: '11월 23일 23시 30분' }, '굴뚝 저장 자료(11월 23일 23시 30분)'],
-  ['main.noKey', {}, '실시간 키 없음 — 저장 자료로 보여 줍니다'],
+  ['main.noKey', {}, '지금 자료를 받지 못해 저장해 둔 자료로 보여 드려요'], // UI-6 3.1
   ['main.windError', {}, '바람 정보를 불러오지 못했어요'],
   ['main.stationDistance', { km: 1.2 }, '우리 집에서 약 1.2km'],
   ['main.placeHome', { label: '울산 남구 야음장생포동' }, '기준 위치: 울산 남구 야음장생포동'],
@@ -92,7 +92,7 @@ const SAME = [
   ['main.partial', {}, ' 일부 자료는 받지 못해 배지에 표시했어요.'],
   ['main.shown', { label: '울산 남구 야음장생포동', note: '' }, '울산 남구 야음장생포동 결과를 표시했어요.'],
   ['main.demoShown', { label: '가상 위치' }, '시나리오(가상 위치) 결과를 표시했어요.'],
-  ['main.demoBadge', {}, '가상 시나리오 — 사업장·측정값·경보는 시연용 가상 값'],
+  ['main.demoBadge', {}, '발표용 가상 예시예요 — 사업장·측정값은 실제가 아니에요'], // UI-6 3.1
   ['main.complexFallback', {}, '대형 단지'],
   ['main.addrCandidates', {}, '주소 후보'],
   ['main.addrSearching', {}, '주소를 찾는 중이에요…'],
@@ -122,14 +122,14 @@ test('UI3-SAME 옮긴 문장이 화면 코드에 하드코딩으로 남아 있�
 test('UI3-TEXT 바꿀 말 — 근거 배지 3개', () => {
   assert.equal(TEXT.badges.stackWind, '바람으로 판단했어요');
   // S1 A(사람 결정 12/7): W-1은 측정값 또는 경보라 둘 다 담는다(판정 코드 그대로)
-  assert.equal(TEXT.badges.measured, '측정소 공기·경보 때문이에요');
+  assert.equal(TEXT.badges.measured, '동네 공기 측정값 때문이에요'); // UI-6 3.2
   assert.equal(TEXT.badges.noStation, '측정소 공기는 확인하지 못했어요');
-  assert.equal(TEXT.badges.stationOk, '측정소 확인', '바꿀 말 표에 없는 배지는 그대로');
+  assert.equal(TEXT.badges.stationOk, '동네 공기도 확인했어요'); // UI-6 3.2
 });
 
-test('UI3-TEXT 바꿀 말 — "풍하" → "바람이 불어 가는 쪽"(높음·보통 reason, 뜻 그대로)', () => {
-  assert.equal(TEXT['높음'].reason, '지금 바람 기준, 주변 사업장에서 바람이 불어 가는 쪽에 놓일 가능성이 높아요');
-  assert.equal(TEXT['보통'].reason, '일부 사업장에서 바람이 불어 가는 쪽과 가까워요');
+test('UI3-TEXT 바꿀 말 — "풍하" 없음(높음·보통 reason — UI-6 3.2에서 더 쉬운 말로, 뜻 그대로)', () => {
+  assert.equal(TEXT['높음'].reason, '지금 바람으로 보면 주변 사업장 쪽에서 우리 집 쪽으로 불어올 수 있어요');
+  assert.equal(TEXT['보통'].reason, '지금 바람으로 보면 일부 사업장 쪽 바람이 우리 집 가까이로 올 수 있어요');
   assert.equal(TEXT['낮음'].reason, '지금은 주변 굴뚝 쪽 바람이 아니에요', '낮음 reason은 그대로');
   const all = JSON.stringify(TEXT);
   assert.ok(!all.includes('풍하'), 'text에 "풍하"가 남음');
@@ -137,9 +137,9 @@ test('UI3-TEXT 바꿀 말 — "풍하" → "바람이 불어 가는 쪽"(높음�
 
 test('UI3-TEXT 바꿀 말 — 대기정체 발표 시각은 "6시"(0 붙이지 않음, hourLabel과 같게)', need(cards, 'stagnationLineText'), () => {
   const f = cards.mod.stagnationLineText;
-  assert.equal(f({ level: '높음', issuedAt: '2026120606' }, TEXT.stagnation), '대기정체: 높음 · 6시 발표');
-  assert.equal(f({ level: '보통', issuedAt: '2026120618' }, TEXT.stagnation), '대기정체: 보통 · 18시 발표');
-  assert.equal(f({ level: '보통', issuedAt: '2026120600' }, TEXT.stagnation), '대기정체: 보통 · 0시 발표');
+  assert.equal(f({ level: '높음', issuedAt: '2026120606' }, TEXT.stagnation), '공기 머무름: 높음 · 6시 예보'); // UI-6 3.3
+  assert.equal(f({ level: '보통', issuedAt: '2026120618' }, TEXT.stagnation), '공기 머무름: 보통 · 18시 예보');
+  assert.equal(f({ level: '보통', issuedAt: '2026120600' }, TEXT.stagnation), '공기 머무름: 보통 · 0시 예보');
 });
 
 test('UI3-TEXT 바꿀 말 — 대략 위치 · 기준 대비 · 저장 자료 · 자료 없음 · "측정" 시각', () => {
@@ -148,7 +148,7 @@ test('UI3-TEXT 바꿀 말 — 대략 위치 · 기준 대비 · 저장 자료 ·
   assert.equal(UI.map?.listCols?.precision, '대략 위치');
   assert.equal(UI.map?.listCols?.pct, '기준 대비');
   assert.equal(fill(UI.cards?.sourceBadge, { time: '9시' }), '저장 자료(9시 기준)');
-  assert.equal(UI.main?.snapshotBadge, '저장 자료(측정 시각별)');
+  assert.equal(UI.main?.snapshotBadge, '저장해 둔 자료'); // UI-6 3.1
   assert.equal(UI.cards?.kindStored, '저장 자료');
   assert.equal(fill(UI.cards?.stationTime, { time: '11/29 9시', kind: '저장 자료' }), '11/29 9시 측정 · 에어코리아 저장 자료(확정 전 자료)');
   // 실시간에서 받지 못한 자료도 칸 이름은 "자료 없음"(바꿀 말 표)
@@ -165,7 +165,7 @@ test('UI3-TEXT 바꿀 말 — "배출 농도" 띄어쓰기(하단 바·면책 �
 // rules.json의 문자열 전부(깊이 무관)
 const strings = (o) => (typeof o === 'string' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(strings) : []);
 const FORBIDDEN = RULES.explain.forbidden;
-const ALLOWED = ['영향권·농도 예측 아님']; // check-ignore
+const ALLOWED = []; // UI-6 D2 — 범례 꼬리가 "퍼지는 범위 예측 아님"이 되어 허용 표현 없음(사람 12/9)
 const clean = (s) => ALLOWED.reduce((a, w) => a.split(w).join(''), String(s));
 
 test('UI3-TEXT text.ui 키 있음 + 금칙어 없음', () => {
@@ -185,7 +185,7 @@ test('UI3-TEXT text.ui 키 있음 + 금칙어 없음', () => {
 test('UI3-TEXT index.html 펼치기 제목·글자 크기 버튼 = rules.json 문구', () => {
   const html = read('index.html');
   const esc = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const summary = (id) => new RegExp(`<details[^>]*id="${id}"[^>]*>\\s*<summary[^>]*>([^<]*)</summary>`).exec(html)?.[1];
+  const summary = (id) => new RegExp(`<button[^>]*data-fold="${id}"[^>]*>([^<]*)</button>`).exec(html)?.[1]; // UI-6: <details> 대신 버튼 3개
   assert.equal(summary('fold-why'), UI.fold.why);
   assert.equal(summary('fold-calc'), UI.fold.calc);
   assert.match(html, new RegExp(`id="font-down"[^>]*aria-label="${esc(UI.fontScale.smaller)}"[^>]*>${esc(UI.fontScale.smallerLabel)}<`));
@@ -194,7 +194,7 @@ test('UI3-TEXT index.html 펼치기 제목·글자 크기 버튼 = rules.json �
   // F-10 하단 바는 접기 밖(항상 보임), F-08 배지는 답 카드 안(접기 밖)
   assert.ok(html.indexOf('class="notice-bar"') > html.lastIndexOf('</details>'), '하단 안내 바가 접기 안에 있음');
   const why = html.indexOf('id="fold-why"');
-  assert.ok(html.indexOf('id="advice-card"') < why && html.indexOf('class="col-map"') < why, '답 카드·지도는 첫 화면(접기 위)');
+  assert.ok(html.indexOf('id="advice-card"') < why && html.indexOf('col-map') > 0 && html.indexOf('col-map') < why, '답 카드·지도는 첫 화면(접기 위)');
   // 근거 표·지도 표·검증 링크는 "판정 계산 자세히" 안, 측정소 카드는 "왜 그런가요?" 안, AI 해설은 그 사이
   const calc = html.indexOf('id="fold-calc"');
   for (const id of ['evidence', 'map-list']) assert.ok(html.indexOf(`id="${id}"`) > calc, `#${id}가 판정 계산 자세히 밖`);
@@ -218,12 +218,12 @@ test('UI3-WHY 시나리오 6종 — 바람 · 측정소 공기 · 대기정체(�
   assert.deepEqual(w('w4'), [AWAY, '근처 측정소 공기: 보통']);
   assert.deepEqual(w('w0'), [AWAY, NO_ST]);
   assert.deepEqual(w('high'), ['점수가 가장 높은 사업장 A: 지금 바람이 그쪽에서 불어와요', '근처 측정소 공기: 보통']);
-  assert.deepEqual(w('w1'), [AWAY, '근처 측정소 공기: 나쁨 (PM2.5)']);
+  assert.deepEqual(w('w1'), [AWAY, '근처 측정소 공기: 나쁨 (초미세먼지)']);
   // S18(사람 결정 12/7): 경보로 W-1이면 이유에 경보 줄(시나리오의 모의 경보 이름 — main.js withAlertName과 같은 틀)
   const named = (d) => ({ ...d, alert: { ...d.alert, name: fill(TEXT.alert.name, { item: TEXT.alert.itemNames[d.alert.item] ?? d.alert.item, level: d.alert.level ?? TEXT.alert.levelUnknown }) } });
   assert.deepEqual(panel.mod.whyLines(named(demo('alert')), TEXT), [AWAY, '근처 측정소 공기: 보통', fill(TEXT.ui.why.alert, { name: named(demo('alert')).alert.name })]);
   // 정온: 방향 문장 대신 정온 안내, 대기정체 줄(6시 발표 — 0 붙이지 않음)
-  assert.deepEqual(w('calm'), ['바람이 거의 없어 방향 판정은 어려워요', '근처 측정소 공기: 보통', '대기정체: 높음 · 6시 발표']);
+  assert.deepEqual(w('calm'), ['바람이 거의 없어 어느 쪽에서 오는지 알기 어려워요', '근처 측정소 공기: 보통', '공기 머무름: 높음 · 6시 예보']);
 });
 
 // 예시 vm(직접 만든 고정값) — 구역 안·인접·사업장 없음·대기정체 확인 불가
@@ -242,11 +242,11 @@ test('UI3-WHY 예시 vm — 구역 안 · 인접 · 사업장 없음 · 대기�
     ['점수가 가장 높은 K단지: 우리 집이 이 구역 안에 있어요', '근처 측정소 공기: 좋음']);
   assert.deepEqual(w({ facilities: [fac('M', { align: 1, total: 4 })] }), ['점수가 가장 높은 M: 바람이 그쪽 옆에서 불어와요', '근처 측정소 공기: 좋음']);
   // top 표시가 없는 사업장만 있으면(반경 안 사업장 없음과 같음) 사업장 없음 문장
-  assert.deepEqual(w({ facilities: [fac('N', { align: 3 }, false)] }), ['반경 10km 안에 굴뚝 자동측정 사업장이 없어요', '근처 측정소 공기: 좋음']);
+  assert.deepEqual(w({ facilities: [fac('N', { align: 3 }, false)] }), ['우리 집 10km 안에는 굴뚝을 재는 사업장이 없어요', '근처 측정소 공기: 좋음']);
   assert.deepEqual(w({ stagnation: { level: '보통', issuedAt: '2026120718' } }),
-    ['반경 10km 안에 굴뚝 자동측정 사업장이 없어요', '근처 측정소 공기: 좋음', '대기정체: 보통 · 18시 발표']);
+    ['우리 집 10km 안에는 굴뚝을 재는 사업장이 없어요', '근처 측정소 공기: 좋음', '공기 머무름: 보통 · 18시 예보']);
   // 대기정체를 받지 못했으면(null) 줄을 만들지 않는다 — 답 카드의 "확인 불가" 줄이 이미 알린다
-  assert.deepEqual(w({ stagnation: null }), ['반경 10km 안에 굴뚝 자동측정 사업장이 없어요', '근처 측정소 공기: 좋음']);
+  assert.deepEqual(w({ stagnation: null }), ['우리 집 10km 안에는 굴뚝을 재는 사업장이 없어요', '근처 측정소 공기: 좋음']);
 });
 
 test('UI3-WHY 새 계산 없음 — 입력 vm을 바꾸지 않고, 관문 결과가 없는 사업장은 바람 줄을 빼고 나머지만', NW, () => {

@@ -3,14 +3,16 @@
 // 사업장은 핀이 아니라 원·구역으로 그린다. 지도와 같은 정보를 아래 목록 표로도 제공한다.
 import { destination, haversineKm } from '../core/geo.js';
 import { ADJACENT_EXTRA_DEG } from '../core/rules.js';
-import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate, facilityButton, FAC_NEUTRAL } from './cards.js'; // FAC_NEUTRAL: UI-2 기본 지도 사업장 색(값은 cards.js 한 곳, UI-3 S14)
+import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate, facilityButton, FAC_NEUTRAL, windDirName } from './cards.js'; // FAC_NEUTRAL: UI-2 기본 지도 사업장 색(값은 cards.js 한 곳, UI-3 S14)
 import { renderMapInfo } from './panel.js';
 
 const RING_KM = [5, 10];         // PRD 10.8 거리 링 5/10km (v0.8.2, 판정 거리 구간 8.3 (7) ②와 같은 값)
 const ARC_SEGMENTS = 16;         // PRD 10.8 호를 16등분해 꼭짓점 계산
-const SECTOR_OPACITY = 0.25;     // PRD 9.4 부채꼴 반투명 파랑(불투명도 0.25)
-const ADJ_OPACITY = 0.1;         // PRD 9.4 인접 구간 더 옅은 파랑(불투명도 0.1)
-const SECTOR_COLOR = '#2563eb';
+const SECTOR_OPACITY = 0.15;     // UI-6 2-1 바람 부채꼴 보라 #7c3aed 투명도 0.15(PRD 9.4 반투명 — 색 토큰은 B안, 보고서 PRD 반영 목록)
+const ADJ_OPACITY = 0.07;        // PRD 9.4 인접 구간은 더 옅게
+const SECTOR_COLOR = '#7c3aed';
+const START_FILL_OPACITY = 0.04;  // UI-6 D1 B 처음 지도 — 울산 사업장 대략 위치를 중립색 원 테두리로 옅게(이름표·부채꼴 없음)
+const START_STROKE_OPACITY = 0.55;
 const KAKAO_WAIT_MS = 5000;      // SDK 준비를 기다리는 최대 시간 — 넘으면 표만 보여 준다
 
 const FAC_STROKE = 2;             // 사업장 도형 테두리 굵기(화면 표시용)
@@ -154,7 +156,7 @@ export function focusLabel(id) {
   return focusLabelOn(focusState, id);
 }
 
-// UI-5 범례 항목(순수 함수) — 기본은 한 줄 3개: 지금 바람이 불어오는 쪽 · 영향권·농도 예측 아님 / 우리 집 / 사업장(대략 위치).
+// UI-5 범례 항목(순수 함수) — 기본은 한 줄 3개: 지금 바람이 불어오는 쪽 (퍼지는 범위 예측 아님) / 우리 집 / 사업장(대략 위치).
 // "지도 자세히"를 켜면 예전 범례(허용각·바람 방향·인접 구간·거리 링·구역 조회 중 안내·배출 수준 5종).
 // 구역 실패 문장(siteFailed)은 범례에 두지 않는다 — "왜 그런가요?"와 근거 표 아래(UI-5 3.1)
 // 반환 [{ kind: sector|calm|wind|adjacent|home|facility|note|level, text, levelKey? }]
@@ -183,12 +185,14 @@ export function legendItems(vm, text, detailOn) {
   return items;
 }
 
-// UI-5 지도 오른쪽 위 작은 바람 상자 — 범례(자세히)의 바람 줄과 같은 값. 화살표는 바람이 가는 쪽(VEC + 180°, PRD 8.3 (3)).
+// UI-5 지도 오른쪽 위 작은 바람 알약 — 화살표는 바람이 가는 쪽(VEC + 180°, PRD 8.3 (3)). UI-6: 각도 대신 16방위 이름(windDirName — 화면 표시용).
 // 정온이면 mapInfo.calm(화살표 없음), 바람 자료가 없으면 null(상자 숨김)
 export function windBoxText(vm, text) {
   if (vm?.windError || !vm?.wind) return null;
   if (vm.wind.calm) return { text: text.mapInfo.calm, rotate: null };
-  return { text: fillTemplate(text.ui.map.windBox, { vec: vm.wind.vec, wsd: vm.wind.wsd }), rotate: (vm.wind.vec + 180) % 360 };
+  const dir = windDirName(vm.wind.vec, text.validation?.dirNames);
+  if (!dir) return null;
+  return { text: fillTemplate(text.ui.map.windBox, { dir, wsd: vm.wind.wsd }), rotate: (vm.wind.vec + 180) % 360 };
 }
 
 export function renderWindBox(box, vm, text) {
@@ -404,9 +408,119 @@ function drawLabels(maps, facilities, focusedId, onLabel, text) {
   }
 }
 
+// UI-6 지도 위 안내(처음 상태) — 글자가 있으면 보이고, 없으면 숨김
+function setHint(msg) {
+  const hint = document.getElementById('map-hint');
+  if (!hint) return;
+  hint.textContent = msg ?? '';
+  hint.hidden = !msg;
+}
+
+// 카카오맵 준비 — 지도 객체는 하나만 만들고(처음 상태 ↔ 결과 모두 같은 객체로 이동, UI-6 1.2) 크기가 바뀌면 relayout
+// fallback: SDK를 못 쓸 때 문구 — 판정 결과 지도는 표 안내가 있는 text.ui.map.fallback, 판정 없는 지도는 fallbackPlain(표가 없음, UI-6 R6)
+async function ensureMap(mapEl, center, level, text, isCurrent, fallback = text.ui.map.fallback) {
+  let maps;
+  try {
+    maps = await kakaoReady();
+  } catch (e) {
+    if (!isCurrent()) return null;
+    console.warn(e.message);
+    // 대체 문구가 지도 DOM을 지우므로 다음에 SDK가 준비되면 지도를 새로 만든다
+    drawn = [];
+    map = null;
+    focusState.map = null;
+    mapEl.replaceChildren();
+    const p = document.createElement('p');
+    p.className = 'map-fallback';
+    p.textContent = fallback;
+    mapEl.append(p);
+    mapEl.setAttribute('aria-label', fallback); // P3 #map은 role="img"라 안의 글자는 읽히지 않는다 — 같은 문구를 이름으로
+    return null;
+  }
+  if (!isCurrent()) return null;
+  if (!map) {
+    mapEl.replaceChildren(); // 이전 실패 때 넣은 대체 문구를 지운다
+    map = new maps.Map(mapEl, { center: new maps.LatLng(center.lat, center.lng), level });
+    // UI-1 컨테이너 크기가 바뀌면(격자 폭·창 크기·숨김 → 보임) 다시 맞춘다 — 지도가 잘리거나 회색으로 남지 않게
+    // 지도를 다시 만들면(SDK 실패 뒤 재시도) 앞 옵저버는 끊는다(검토: 누적 방지)
+    if (typeof ResizeObserver === 'function') {
+      resizeObs?.disconnect();
+      const m = map;
+      resizeObs = new ResizeObserver(() => { if (map === m && mapEl.clientWidth > 0) m.relayout(); });
+      resizeObs.observe(mapEl);
+    }
+  }
+  return maps;
+}
+
+// 앞 그림(도형·이름표·강조·자세히 층)을 모두 지운다
+function clearDrawn() {
+  drawn.forEach((o) => o.setMap(null));
+  drawn = [];
+  labelDrawn.forEach((o) => o.setMap(null));
+  labelDrawn = [];
+  detailObjs = { rings: [], ringLabels: [], adjacent: [] };
+  facShapes = [];
+  focusState.entries = new Map();
+  focusState.focused = null;
+  focusState.relabel = null;
+}
+
+// UI-6 판정 없는 지도 — ① 처음 상태(D1 B): 울산 전체(text.ui.map.initialView) + 사업장 대략 위치를 중립색 원 테두리로 옅게
+// (이름표·부채꼴·누르기 없음) + 지도 위 안내(startHint) ② 바람 자료 없음: 우리 집 표시만(UI-5 R3 — 지도 칸은 남김).
+// opts: { facilities: [{ shapes }], home: { lat, lng } | null, hint: 문구 | null }. 판정·점수와 무관(그리기만)
+export async function renderPlainMap(mapEl, legendEl, { facilities = [], home = null, hint = null } = {}, text, isCurrent = () => true) {
+  const u = text.ui.map;
+  lastLegend = null; // "지도 더 보기"를 눌러도 앞 결과 범례를 다시 그리지 않게
+  // UI-6 R10 판정 없는 지도에는 켤 층이 없다 — 자세히 상태를 끄고 시작(다음 결과도 기본 보기로). 버튼 눌림 상태는 main.js showJudgeParts
+  detail = false;
+  legendEl.classList.remove('is-detail');
+  document.querySelector('.map-wrap')?.classList.remove('is-detail');
+  // UI-6 R6 표가 없는 지도 — 화면 읽기 프로그램에 "표에 있어요"라고 하지 않는다
+  mapEl.setAttribute('aria-label', home ? u.ariaHome : u.ariaStart);
+  const li = (cls, glyph, label) => {
+    const item = document.createElement('li');
+    const sw = document.createElement('span');
+    sw.className = cls;
+    sw.setAttribute('aria-hidden', 'true');
+    sw.textContent = glyph;
+    item.append(sw, ' ', label);
+    return item;
+  };
+  legendEl.replaceChildren(...(home ? [li('lg-home', '⌂', u.legendHomeShort)] : []),
+    ...(facilities.length ? [li('lg-zone lg-neutral', '', u.legendFacilityShort)] : []));
+  const attrib = document.getElementById('map-attrib');
+  if (attrib) { attrib.hidden = true; attrib.textContent = ''; }
+  renderWindBox(document.getElementById('map-wind'), null, text);
+  infoState.byId = new Map();
+  showInfo(null);
+  document.getElementById('map-list')?.replaceChildren();
+  setHint(hint);
+  const view = home ? { lat: home.lat, lng: home.lng, level: 8 } : u.initialView;
+  const maps = await ensureMap(mapEl, view, view.level, text, isCurrent, u.fallbackPlain);
+  if (!maps) return;
+  clearDrawn();
+  focusState.map = map;
+  const L = (p) => new maps.LatLng(p.lat, p.lng);
+  const keep = (o) => { o.setMap(map); drawn.push(o); return o; };
+  const style = { strokeWeight: 1.5, strokeColor: FAC_NEUTRAL, strokeOpacity: START_STROKE_OPACITY, fillColor: FAC_NEUTRAL, fillOpacity: START_FILL_OPACITY };
+  for (const f of facilities) {
+    for (const s of f.shapes ?? []) {
+      if (s.type === 'circle') keep(new maps.Circle({ center: L(s), radius: s.r_km * 1000, ...style }));
+      else if (s.rings?.length) keep(new maps.Polygon({ path: s.rings.map((r) => r.map(L)), ...style }));
+    }
+  }
+  if (home) overlay(maps, L(home), 'map-home', u.home);
+  map.relayout();
+  map.setLevel(view.level);
+  map.setCenter(L(view));
+}
+
 // isCurrent: 이 그리기가 아직 마지막 요청인지 (SDK를 기다리는 사이 다른 예시를 누르면 그리지 않음)
 // onLabel(id): F-UI2 사업장 이름표를 눌렀을 때(main.js가 표 줄 강조·스크롤)
 export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => true, { onLabel } = {}) {
+  setHint(null); // UI-6 처음 상태 안내는 결과가 오면 지운다
+  mapEl.setAttribute('aria-label', text.ui.map.ariaResult); // UI-6 R6 결과 지도는 계산 과정 보기의 표가 같은 내용
   renderLegend(legendEl, vm, text);
   renderWindBox(document.getElementById('map-wind'), vm, text); // UI-5 지도 위 작은 바람 상자(SDK 실패해도 글자는 보임)
   infoState.vm = vm;
@@ -420,46 +534,13 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
   focusState.focused = null;
   focusState.relabel = null;
 
-  let maps;
-  try {
-    maps = await kakaoReady();
-  } catch (e) {
-    if (!isCurrent()) return;
-    console.warn(e.message);
-    // 대체 문구가 지도 DOM을 지우므로 다음에 SDK가 준비되면 지도를 새로 만든다
-    drawn = [];
-    map = null;
-    focusState.map = null;
-    mapEl.replaceChildren();
-    const p = document.createElement('p');
-    p.className = 'map-fallback';
-    p.textContent = text.ui.map.fallback;
-    mapEl.append(p);
-    return;
-  }
-  if (!isCurrent()) return;
-  const L = (p) => new maps.LatLng(p.lat, p.lng);
   const home = { lat: vm.home.lat, lng: vm.home.lng };
-
-  if (!map) {
-    mapEl.replaceChildren(); // 이전 실패 때 넣은 대체 문구를 지운다
-    map = new maps.Map(mapEl, { center: L(home), level: 8 });
-    // UI-1 컨테이너 크기가 바뀌면(한 줄 흐름 폭·창 크기·숨김 → 보임) 다시 맞춘다 — 지도가 잘리거나 회색으로 남지 않게
-    // 지도를 다시 만들면(SDK 실패 뒤 재시도) 앞 옵저버는 끊는다(검토: 누적 방지)
-    if (typeof ResizeObserver === 'function') {
-      resizeObs?.disconnect();
-      const m = map;
-      resizeObs = new ResizeObserver(() => { if (map === m && mapEl.clientWidth > 0) m.relayout(); });
-      resizeObs.observe(mapEl);
-    }
-  }
+  // UI-6 1.2 처음 상태에서 만든 같은 지도 객체를 그대로 쓰고, 아래 setBounds로 우리 집 쪽으로 옮긴다(새로 만들지 않음)
+  const maps = await ensureMap(mapEl, home, 8, text, isCurrent);
+  if (!maps) return;
+  const L = (p) => new maps.LatLng(p.lat, p.lng);
+  clearDrawn();
   focusState.map = map;
-  drawn.forEach((o) => o.setMap(null));
-  drawn = [];
-  labelDrawn.forEach((o) => o.setMap(null));
-  labelDrawn = [];
-  detailObjs = { rings: [], ringLabels: [], adjacent: [] };
-  facShapes = [];
   const keep = (o) => { o.setMap(map); drawn.push(o); return o; };
 
   // 거리 링 (선택 반경 이하만) — UI-2 "지도 자세히"에서만 보임(applyDetail)

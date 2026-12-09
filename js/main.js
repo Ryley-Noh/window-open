@@ -29,11 +29,11 @@ import { fetchStagnationItem } from './api/kmaLifeIndex.js';
 import { stagIssueTimes, pickStagnation } from './core/stagnation.js';
 import { alertState, kstYear } from './core/alert.js';
 import { fetchTms } from './api/tms.js';
-import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderStationCard, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct, isFolded, createFontScale, fontStorage, applyLevelColors, siteFailedText } from './ui/cards.js';
+import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderAdviceEmpty, renderSummary, renderStationCard, renderStationEmpty, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct, isFolded, createFontScale, fontStorage, applyLevelColors, siteFailedText, isDemoMode, nextFold, openFold, currentFold } from './ui/cards.js';
 import { buildExplainInput, resolveExplain } from './core/explain.js';
 import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
-import { renderMap, renderWindBox, focusFacility, focusLabel, setMapDetail, mapDetail } from './ui/map.js';
-import { createPanelState, renderPanel, renderWhy, renderBottomCards } from './ui/panel.js';
+import { renderMap, renderPlainMap, focusFacility, focusLabel, setMapDetail, mapDetail } from './ui/map.js';
+import { createPanelState, renderPanel, renderWhy, renderTopCard, summaryTiles, emptyView } from './ui/panel.js';
 import { buildSite, toZone } from './core/sites.js';
 import { fetchComplexParcels, loadVworldKey } from './api/vworld.js';
 
@@ -504,25 +504,89 @@ function renderLiveBadge(root, times, plan, grid, text) {
   }
 }
 
-// 결과 영역 공통 — 지도·근거를 보이거나 숨긴다(바람이 없으면 판정 결과를 그리지 않음)
-// .col-map·.card는 CSS display가 있어 hidden 속성이 덮이므로 style.display로 숨긴다
+// UI-6 펼치기 버튼 3개(왜 그런가요? · AI 해설 보기 · 계산 과정 보기) — 판정 결과가 있을 때만 보인다.
+// 숨길 때(처음 상태·불러오는 중·바람 오류 — UI-5 R2)는 열린 내용도 닫는다. 지도 칸은 늘 남는다(UI-6 1.2, UI-5 R3)
 function showJudgeParts(show) {
-  // UI-3 "판정 계산 자세히"(근거 표·지도 표)와 "왜 그런가요?"(쉬운 말 이유) 펼치기도 함께.
-  // UI-5 R2: 측정소 카드는 첫 화면 6타일로 옮겨 "왜 그런가요?"에 남는 것이 없으므로 펼치기째 숨긴다
-  for (const node of [$('fold-calc'), document.querySelector('.col-map'), $('explain-card'), $('fold-why')]) if (node) node.style.display = show ? '' : 'none';
+  for (const b of document.querySelectorAll('button.fold-btn[data-fold]')) b.hidden = !show;
+  if (!show) openFold(null);
+  const detailBtn = $('map-detail'); // "지도 더 보기"는 판정 결과 지도에서만(처음 지도·바람 오류 지도에는 켤 층이 없음)
+  if (detailBtn) detailBtn.hidden = !show;
+  // UI-6 R10 숨길 때 눌림 상태도 푼다(지도 쪽 자세히 상태는 renderPlainMap이 끔) — 다음 결과가 기본 보기로 시작
+  if (!show && detailBtn) detailBtn.setAttribute('aria-pressed', 'false');
+}
+
+// UI-6 내용이 바뀔 때 짧은 페이드(CSS .is-fresh, 움직임 줄이기 설정이면 없음)
+function fresh(...nodes) {
+  for (const n of nodes) {
+    if (!n) continue;
+    n.classList.remove('is-fresh');
+    void n.offsetWidth; // 같은 class를 다시 붙여도 애니메이션이 다시 돌게
+    n.classList.add('is-fresh');
+  }
+}
+
+// UI-6 1.2 판정 중 — 칸 크기는 그대로, aria-busy
+function setBusy(on) {
+  const r = $('result');
+  if (on) r.setAttribute('aria-busy', 'true');
+  else r.removeAttribute('aria-busy');
+}
+
+// UI-6 1.1 처음 상태(주소 고르기 전)·1.2 불러오는 중 — 같은 칸에 기다림 문구(emptyView). 앞 결과의 선택·패널·해설은 버린다
+function renderWaiting(text, loading) {
+  const view = emptyView(text, loading);
+  facilityLink.reset();
+  panelState.sync(null);
+  panelView = null;
+  $('source-badge').replaceChildren();
+  $('source-times')?.replaceChildren();
+  renderAlertBanner($('alert-banner'), {}, text);
+  renderAdviceEmpty($('advice-body'), view);
+  renderSummary($('summary'), view.summary);
+  renderStationEmpty($('station-card'), view, text);
+  renderTopCard($('top-card'), null, text, view.top);
+  showJudgeParts(false);
+  fresh($('advice-card'), $('station-card'), $('top-card'));
+}
+
+// UI-6 1.1 처음 지도 — 울산 전체(initialView) + 사업장 대략 위치(중립색 테두리, 메모리에 있는 구역 포함) + 지도 위 안내(startHint)
+async function renderStartMap(text, isCurrent) {
+  let facilities = [];
+  try {
+    const snap = await loadSnapshot();
+    facilities = attachSites(snap.facilities, siteState.zones)
+      .map((f) => ({ shapes: (f.shapes ?? []).filter((sh) => sh.type === 'circle' || (sh.type === 'site' && sh.rings?.length)) }));
+  } catch (e) {
+    console.warn('처음 지도 — 사업장 위치를 읽지 못함(지도만 보임):', e?.message ?? e);
+  }
+  if (!isCurrent()) return;
+  renderPlainMap($('map'), $('map-legend'), { facilities, hint: text.ui.map.startHint }, text, isCurrent);
+}
+
+// UI-6 처음 상태로(페이지를 열 때·울산 밖 주소·읽기 실패 R3) — 결과 칸은 숨기지 않고 내용만 기다림으로(F-01 검토 A: 앞 결과는 지운다)
+// startSeq: 처음 상태를 그린 요청 번호 — 구역이 늦게 와도 그사이 다른 요청이 시작됐으면 처음 지도를 다시 그리지 않는다(R5)
+let startSeq = -1;
+function showStart(text) {
+  const seq = requestSeq;
+  startSeq = seq;
+  lastPlace = null;
+  renderWaiting(text, false);
+  renderStartMap(text, () => seq === requestSeq && lastPlace == null);
 }
 
 // F-07 결정 B — 바람이 없으면 "바람 정보를 불러오지 못했어요"만. 창문 문구는 내지 않는다. 측정소 카드는 그대로
-function renderWindError(vm, text) {
-  const card = $('advice-card');
-  card.className = 'card advice-card';
-  // UI-1 미룬 R12 — 앞 결과의 창문 그림 상태가 남지 않게(data 속성으로 꾸밀 때 대비)
-  delete card.dataset.advice;
-  delete card.dataset.rule;
+// UI-6: 지도 칸은 남기고(우리 집 표시만) 요약 "바람" 칸에 오류 문구(UI-5 R3)
+function renderWindError(vm, text, isCurrent = () => true) {
+  const body = $('advice-body');
+  // UI-1 미룬 R12 — 앞 결과의 창문 그림 상태가 남지 않게
+  delete body.dataset.advice;
+  delete body.dataset.rule;
   const h = document.createElement('h2');
   h.className = 'advice-headline';
+  h.tabIndex = -1;
   h.textContent = text.ui.main.windError;
-  card.replaceChildren(h);
+  body.replaceChildren(h);
+  renderSummary($('summary'), summaryTiles(vm, text));
   renderAlertBanner($('alert-banner'), vm, text); // F-12 경보는 바람과 무관하게 띄운다
   // UI-2 앞 결과의 선택·패널·정보 상자를 버린다(숨긴 지도 영역의 패널이 Esc·포커스 복원에 남지 않게, Codex 2차 고칠 것 1)
   facilityLink.reset();
@@ -532,12 +596,12 @@ function renderWindError(vm, text) {
   if (info) { info.hidden = true; info.replaceChildren(); }
   explainGen++; // 진행 중인 해설 요청이 이 화면에 그려지지 않게(검토 S1). 해설 카드는 아래 showJudgeParts로 숨김
   explainShown = null;
-  // UI-5: 측정소 6타일은 첫 화면(측정소 이름·거리·측정망 안내 포함) — "왜 그런가요?"를 따로 열지 않아도 보인다(F-07 결정 B)
+  // UI-5: 측정소 6타일은 첫 화면(측정소 이름·거리·측정망 안내 포함) — 펼치지 않아도 보인다(F-07 결정 B)
   renderStationCard($('station-card'), vm, text);
-  // 아래 3칸: 바람 = 오류 문구, 상위 3곳 = 숨김, 대기정체 = 그대로. 지도 위 바람 상자는 숨김
-  renderBottomCards({ wind: $('wind-card'), top: $('top-card'), stag: $('stag-card') }, vm, text);
-  renderWindBox($('map-wind'), vm, text);
+  renderTopCard($('top-card'), vm, text); // 판정이 없으므로 오류 문구
   showJudgeParts(false);
+  renderPlainMap($('map'), $('map-legend'), { home: vm.home }, text, isCurrent);
+  fresh($('advice-card'), $('station-card'), $('top-card'));
 }
 
 // F-01 근거 표 위 한 줄 — 판정에 쓴 위치·바람 격자·측정소(이름·거리)
@@ -654,9 +718,11 @@ function renderAll(vm, text, isCurrent) {
   const detailBtn = $('map-detail');
   if (detailBtn && text.mapDetailToggle) detailBtn.textContent = text.mapDetailToggle;
   renderAlertBanner($('alert-banner'), vm, text); // F-12 안내 카드 위 경보 배너(PRD 8.4.1)
-  renderAdviceCard($('advice-card'), vm, text);
+  renderAdviceCard($('advice-body'), vm, text); // UI-6 답 카드 왼쪽
+  renderSummary($('summary'), summaryTiles(vm, text)); // UI-6 답 카드 오른쪽 요약 3칸(바람·동네 공기·공기 머무름)
   renderStationCard($('station-card'), vm, text); // UI-5 측정소 6타일(이름·거리·측정망 안내 포함)
-  renderBottomCards({ wind: $('wind-card'), top: $('top-card'), stag: $('stag-card') }, vm, text); // UI-5 아래 3칸
+  renderTopCard($('top-card'), vm, text); // UI-6 오른쪽 열 "지금 살펴볼 사업장"
+  fresh($('advice-card'), $('station-card'), $('top-card'));
   renderWhy($('why-body'), vm, text); // UI-3 "왜 그런가요?" 쉬운 말 이유(+ UI-5 구역 안내)
   renderEvidence($('evidence'), vm, text);
   // F-LIVE reviewer R5 — 실시간 바람과 저장 굴뚝 자료를 섞었으면 근거 표 위에 한 줄(12/03 사람 결정)
@@ -789,31 +855,38 @@ async function runExplain(vm, text, gen) {
   }
 }
 
-// UI-5 시작 카드 ↔ 결과 — 결과가 나오면 시작 카드를 숨기고(첫 화면에 답·지도), 결과를 숨기면 시작 카드를 다시 보인다.
-// 머리 띠 이름(#home-link)은 페이지를 처음 상태로 연다(사람 결정 12/7)
-function showResult(on) {
-  $('result').hidden = !on;
-  const start = $('start');
-  if (start) start.hidden = on;
+// UI-6 답 카드 큰 글씨로 포커스(주소 후보로 골랐을 때 — 후보 목록이 닫혀 포커스가 사라지지 않게, UI-5 R1 대신)
+function focusHeadline() {
+  $('advice-body')?.querySelector('.advice-headline')?.focus({ preventScroll: true });
 }
 
 function pressed(button) {
   document.querySelectorAll('[data-example], [data-demo]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
 }
 
-// 위치(예시 또는 검색한 울산 주소) — PRD 9.3 S1 → S3. 키가 있으면 지금 자료(F-LIVE), 없으면 저장 자료(F-REAL)
+// 위치(예시 또는 검색한 울산 주소) — PRD 9.3. 키가 있으면 지금 자료(F-LIVE), 없으면 저장 자료(F-REAL)
 // place = { label, lat, lng }. 격자·측정소는 resolvePlace로 계산(F-01)
-async function showPlace(place, button) {
+// UI-6 1.2: 페이지 이동·스크롤 없이 같은 칸이 "불러오는 중" → 결과로 바뀐다. focus면 결과를 그린 뒤 답 카드 큰 글씨로
+async function showPlace(place, button, { focus = false } = {}) {
   const seq = ++requestSeq;
   const isCurrent = () => seq === requestSeq;
   cancelExplain();
   setStatus(STATUS_LOADING);
+  setBusy(true);
   pressed(button);
+  loadRules().then((r) => { if (isCurrent()) { renderWaiting(r.text, true); if (focus) focusHeadline(); } }).catch(() => {});
   const [rulesRes, snapRes, cfgRes, stationsRes, areasRes] = await Promise.allSettled([loadRules(), loadSnapshot(), loadDataGoKrConfig(), loadStations(), loadAreas()]);
   if (!isCurrent()) return;
   if (rulesRes.status !== 'fulfilled' || snapRes.status !== 'fulfilled') {
     setStatus(STATUS_LOAD_FAILED);
+    setBusy(false);
     console.error(rulesRes.reason ?? snapRes.reason);
+    // UI-6 R3 "불러오는 중"이 남지 않게 처음 상태로(규칙 문구가 있을 때만 — 없으면 그릴 문구가 없어 상태 줄 안내만)
+    if (rulesRes.status === 'fulfilled') {
+      showStart(rulesRes.value.text);
+      pressed(null); // P2 처음 상태에는 고른 예시가 없다
+      if (focus) focusHeadline(); // P2 큰 글씨가 새로 그려져 포커스가 body로 빠지지 않게
+    }
     return;
   }
   const text = rulesRes.value.text;
@@ -849,18 +922,18 @@ async function showPlace(place, button) {
     if (plan.badges.some((b) => b.kind !== 'live')) note = text.ui.main.partial;
   }
 
-  showResult(true);
-  renderBadges($('source-badge'), $('source-times'));
-  paintPlace(vm, text, isCurrent);
   // F-27 구역이 나중에 오면 API를 다시 부르지 않고 이 입력으로 다시 판정한다(refreshForSites)
   lastPlace = { seq, ex, data: placeData, phiCfg, text };
+  setBusy(false);
+  paintPlace(vm, text, isCurrent);
+  renderBadges($('source-badge'), $('source-times'));
   setStatus(fillTemplate(text.ui.main.shown, { label: ex.label, note }));
-  window.scrollTo({ top: 0 }); // UI-5 시작 카드를 숨겼으므로 맨 위(머리 띠 + 결과 첫 화면)
+  if (focus) focusHeadline();
 }
 
 function paintPlace(vm0, text, isCurrent) {
   const vm = withAlertName(vm0, text);
-  if (vm.windError) renderWindError(vm, text);
+  if (vm.windError) renderWindError(vm, text, isCurrent);
   else renderAll({ ...vm, advice: buildAdvice(vm, text) }, text, isCurrent);
 }
 
@@ -870,9 +943,11 @@ async function showDemo(key, button) {
   const isCurrent = () => seq === requestSeq;
   cancelExplain();
   setStatus(STATUS_DEMO_LOADING);
+  setBusy(true);
   pressed(button);
   const [rulesRes, demoRes] = await Promise.allSettled([loadRules(), getJSON(DEMOS[key])]);
   if (!isCurrent()) return;
+  setBusy(false);
   if (rulesRes.status !== 'fulfilled' || demoRes.status !== 'fulfilled') {
     setStatus(STATUS_LOAD_FAILED);
     console.error(rulesRes.reason ?? demoRes.reason);
@@ -885,13 +960,12 @@ async function showDemo(key, button) {
   const demo = withAlertName({ ...demo0, facilities: (demo0.facilities ?? []).map((f) => ({ id: f.label, ...f })) }, text);
   const vm = { ...demo, advice: buildAdvice(demo, text) };
 
-  showResult(true);
+  lastPlace = null; // 시나리오에는 구역 다시 판정이 없다
+  renderAll(vm, text, isCurrent);
   renderSourceBadge($('source-badge'), vm, text);
   $('source-times')?.replaceChildren(); // 시나리오는 기준 시각이 배지 하나("저장 자료(○시 기준)")뿐
   $('source-badge').prepend(badge(text.ui.main.demoBadge, 'badge badge-warn'));
-  renderAll(vm, text, isCurrent);
   setStatus(fillTemplate(text.ui.main.demoShown, { label: vm.home.label }));
-  window.scrollTo({ top: 0 }); // UI-5 시작 카드를 숨겼으므로 맨 위
 }
 
 // ---------- 대형 단지 구역 (F-27, PRD v0.8.4 10.2.8) ----------
@@ -909,7 +983,14 @@ function siteView() {
 // 구역 조회가 끝나면 지금 화면의 위치 결과만 다시 판정·그리기(같은 입력, API 다시 부르지 않음)
 function refreshForSites() {
   const lp = lastPlace;
-  if (!lp || lp.seq !== requestSeq || $('result').hidden) return;
+  // UI-6 처음 상태(결과 없음)면 처음 지도에 받은 구역을 옅게 다시 그린다
+  if (!lp && startSeq === requestSeq) {
+    const seq = requestSeq; // R5 — 그리기 전에 다른 요청이 시작되면 그리지 않는다
+    const isCurrent = () => seq === requestSeq && startSeq === seq;
+    loadRules().then((r) => { if (isCurrent()) renderStartMap(r.text, isCurrent); }).catch(() => {});
+    return;
+  }
+  if (!lp || lp.seq !== requestSeq) return;
   const isCurrent = () => lp.seq === requestSeq;
   const vm = buildRealView(lp.ex, lp.data, lp.phiCfg);
   paintPlace(vm, lp.text, isCurrent);
@@ -984,6 +1065,14 @@ document.querySelectorAll('[data-demo]').forEach((btn) => {
   btn.addEventListener('click', () => showDemo(btn.dataset.demo, btn));
 });
 
+// UI-6 1.3 발표용 줄(예시 3곳 + 가상 시나리오 6개) — 주소에 ?demo가 있을 때만(일반 화면에는 두지 않음, 사람 결정 12/8 D6)
+if (isDemoMode(location.search)) $('demo-row').hidden = false;
+
+// UI-6 펼치기 버튼 3개 — 한 번에 하나, 같은 버튼을 다시 누르면 닫힘. 내용·동작은 그대로(지도에서 고르면 markFacilityRows가 "계산 과정 보기"를 연다)
+for (const b of document.querySelectorAll('button.fold-btn[data-fold]')) {
+  b.addEventListener('click', () => openFold(nextFold(currentFold(), b.dataset.fold)));
+}
+
 // ---------- 주소 검색 (F-01, PRD 10.8) ----------
 // 12/3 사람 결정: 도로명 주소(ROAD_ADDR)만 후보. 울산 밖이면 안내만. 검색어·좌표는 저장하지 않는다.
 // 안내 문구는 config/rules.json text.addressRoadOnly·addressUlsanOnly·addressUnavailable·addressSearchFailed·addressNotFound(사람 승인).
@@ -992,19 +1081,36 @@ document.querySelectorAll('[data-demo]').forEach((btn) => {
 const addrInput = $('addr');
 const addrForm = addrInput.form;
 const addrButton = addrForm.querySelector('button[type="submit"]');
-// 안내 문구(눈에 보이는 줄)와 후보 목록 — index.html은 고치지 않고 여기서 만든다
+// 안내 문구(눈에 보이는 줄)와 후보 목록 — UI-6: 입력칸 아래 떠 있는 상자 #addr-out 안(화면을 밀지 않음)
 const addrMsg = document.createElement('p');
 addrMsg.className = 'note';
 addrMsg.setAttribute('role', 'status');
-const addrList = document.createElement('div');
-addrList.className = 'examples';
-addrList.setAttribute('role', 'group');
-// UI-5: 입력칸은 머리 띠 안 — 안내 줄·후보 목록은 머리 띠 바로 아래 #addr-out(없으면 예전처럼 폼 뒤)
+const addrList = document.createElement('ul');
+addrList.className = 'addr-list';
 const addrOut = $('addr-out');
-if (addrOut) addrOut.append(addrMsg, addrList);
-else addrForm.after(addrMsg, addrList);
-// 후보 목록 이름은 rules.json을 읽은 뒤(UI-3 text.ui.main.addrCandidates). 못 읽으면 role=group만
+addrOut.append(addrMsg, addrList);
+// 후보 목록 이름은 rules.json을 읽은 뒤(UI-3 text.ui.main.addrCandidates)
 loadRules().then((r) => addrList.setAttribute('aria-label', r.text.ui.main.addrCandidates)).catch(() => {});
+
+// 떠 있는 상자 — 안내나 후보가 있을 때만 열림. Esc·바깥 누르기로 닫힘(UI-6 2절)
+function syncAddrOut() {
+  addrOut.hidden = !addrMsg.textContent && !addrList.childElementCount;
+}
+function closeAddrOut() {
+  addrMsg.textContent = '';
+  addrList.replaceChildren();
+  syncAddrOut();
+}
+addrOut.closest('.search-wrap')?.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape' || addrOut.hidden) return;
+  const inList = addrOut.contains(document.activeElement);
+  closeAddrOut();
+  if (inList) addrInput.focus();
+  e.stopPropagation();
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!addrOut.hidden && !e.target.closest?.('.search-wrap')) closeAddrOut();
+});
 
 // key: text의 주소 문구 키, 또는 text.ui.main의 키(addrSearching·addrCount — UI-3에서 옮김)
 async function addrText(key) {
@@ -1018,36 +1124,46 @@ async function addrText(key) {
 
 function showAddrMsg(msg) {
   addrMsg.textContent = msg;
+  syncAddrOut();
 }
 
-// 후보를 고르면: 울산이 아니면 안내 후 멈춤, 울산이면 그 위치로 판정
-// 울산 밖: 진행 중인 판정을 무효로 하고(requestSeq) 이전 위치 결과를 숨긴다 — 앞 결과가 이 주소 결과처럼 보이지 않게(F-01 검토 A)
+// 후보를 고르면: 후보 상자를 닫고, 울산이 아니면 안내 후 처음 상태로, 울산이면 그 위치로 판정(포커스는 답 카드 큰 글씨로)
+// 울산 밖: 진행 중인 판정을 무효로 하고(requestSeq) 앞 결과를 지운다 — 앞 결과가 이 주소 결과처럼 보이지 않게(F-01 검토 A).
+// UI-6: 칸은 숨기지 않고 처음 상태(1.1)로 되돌린다
 async function pickCandidate(c) {
+  addrList.replaceChildren();
   if (!isUlsan(c)) {
-    const seq = ++requestSeq;
+    ++requestSeq;
+    const seq = requestSeq;
     const sSeq = searchSeq;
     pressed(null);
     cancelExplain();
-    showResult(false);
+    setBusy(false);
     setStatus('');
-    const msg = await addrText('addressUlsanOnly');
-    if (seq === requestSeq && sSeq === searchSeq) showAddrMsg(msg); // 문구를 받은 뒤에 다시 확인(검토 C)
+    addrInput.focus();
+    const [msg, rules] = await Promise.all([addrText('addressUlsanOnly'), loadRules().catch(() => null)]);
+    if (seq !== requestSeq || sSeq !== searchSeq) return; // 문구를 받은 뒤에 다시 확인(검토 C)
+    if (rules) showStart(rules.text);
+    showAddrMsg(msg);
     return;
   }
   showAddrMsg('');
   // AI 해설 입력에는 동 단위만(PRD 11.2) — 도로명·건물번호가 든 label은 화면에만
   const area = [c.region1, c.region2, c.region3].filter(Boolean).join(' ') || null;
-  showPlace({ label: c.label, area, sgg: c.region2 ?? null, lat: c.lat, lng: c.lng }, null);
+  showPlace({ label: c.label, area, sgg: c.region2 ?? null, lat: c.lat, lng: c.lng }, null, { focus: true });
 }
 
 function renderCandidates(candidates) {
   addrList.replaceChildren(...candidates.map((c) => {
+    const li = document.createElement('li');
     const b = document.createElement('button');
     b.type = 'button';
     b.textContent = c.label;
     b.addEventListener('click', () => pickCandidate(c));
-    return b;
+    li.append(b);
+    return li;
   }));
+  syncAddrOut();
 }
 
 let searchSeq = 0; // 마지막 검색 결과만 그린다
@@ -1087,12 +1203,22 @@ addrForm.addEventListener('submit', (e) => {
   onSearch(); // 버튼과 Enter 모두
 });
 
-// SDK·services가 준비되면 입력칸을 켠다. 없으면 안내만 — 예시는 계속 동작
+// SDK·services가 준비되면 입력칸을 켠다. 없으면 머리 띠 아래 줄에 안내 + "예시 위치로 보기" 실제 예시 3곳(UI-6 1.3)
 addressSearchAvailable().then(async (ok) => {
   if (!ok) {
-    showAddrMsg(await addrText('addressUnavailable'));
+    $('addr-fallback-msg').textContent = await addrText('addressUnavailable');
+    loadRules().then((r) => $('addr-fallback').setAttribute('aria-label', r.text.ui.demo.fallbackLabel)).catch(() => {});
+    $('addr-fallback').hidden = false;
     return;
   }
   addrInput.disabled = false;
   addrButton.disabled = false;
+});
+
+// UI-6 1.1 처음 연 상태 — 결과 칸은 늘 보이고, 내용은 기다림 문구 + 처음 지도(주소 없이). rules.json을 못 읽으면 상태 줄로 알림
+loadRules().then((r) => {
+  if (requestSeq === 0) showStart(r.text);
+}).catch((e) => {
+  setStatus(STATUS_LOAD_FAILED);
+  console.error(e);
 });

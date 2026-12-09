@@ -305,7 +305,7 @@ for (const [name, mk] of Object.entries(SCENARIOS)) {
 test('EXPL-6b 템플릿 내용 — 상황별 문장', needTpl('buildExplainInput', 'fillTemplate'), () => {
   const fill = (k) => { const { input } = build(SCENARIOS[k]()); return E.fillTemplate(input, TEMPLATES, { itemNames: TEXT.itemNames }); };
   const all = (o) => [o.summary, o.measured_vs_estimated, ...o.things_to_check].join(' ');
-  assert.match(fill('W-1').summary, /○○동 측정소의 PM2\.5이\(가\) '나쁨'으로 측정돼/);
+  assert.match(fill('W-1').summary, /○○동 측정소의 초미세먼지 등급이 '나쁨'으로 측정돼/); // UI-6 itemNames 쉬운 이름 + 조사 없는 틀(사람 12/9)
   assert.match(fill('W-1').summary, /'낮음'/);
   assert.match(fill('W-4').summary, /열어도 좋아요/);
   assert.match(fill('W-4').summary, /15시/);

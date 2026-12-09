@@ -36,11 +36,11 @@ test('FORMULA-2 가산 없음 — 사업장 최고 2 = 2 → 낮음 (대기정�
 test('FORMULA-3 측정소 가산 — 사업장 최고 4 + 측정소 SO₂ 나쁨 1 = 5 → 보통 (NO₂는 좋음이라 쓰지 않음)', N, () => {
   const station = { ok: true, grades: { ...ST_OK.grades, so2: '나쁨' } };
   const r = f(vm({ grade: '보통', total: 5, max_s: 4, bonus: { stagnation: 0, station: 1, stationItems: ['so2'] }, station, advice: W3 }));
-  assert.equal(r.line, '사업장 최고 4 + 측정소 SO₂ 나쁨 1 = 5 → 보통');
+  assert.equal(r.line, '사업장 최고 4 + 측정소 아황산가스 나쁨 1 = 5 → 보통'); // UI-6 itemNames 쉬운 이름
   // 둘 다 나쁨 이상이면 둘 다 적되 가산은 1
   const both = { ok: true, grades: { ...ST_OK.grades, no2: '매우나쁨', so2: '나쁨' } };
   const r2 = f(vm({ grade: '보통', total: 5, max_s: 4, bonus: { stagnation: 0, station: 1, stationItems: ['no2', 'so2'] }, station: both, advice: W3 }));
-  assert.equal(r2.line, '사업장 최고 4 + 측정소 NO₂ 매우나쁨·SO₂ 나쁨 1 = 5 → 보통');
+  assert.equal(r2.line, '사업장 최고 4 + 측정소 이산화질소 매우나쁨·아황산가스 나쁨 1 = 5 → 보통');
 });
 
 test('FORMULA-4 calm — 바람이 거의 없어 사업장 점수 0 + 대기정체 보통 0 = 0 → 낮음', N, () => {
@@ -69,7 +69,7 @@ test('FORMULA-W W-1·W-0이면 계산식 뒤에 창문 안내 규칙을 잇는�
   const W1 = { rule: 'W-1', headline: TEXT.w1 };
   const pm = { ok: true, grades: { ...ST_OK.grades, pm25: '나쁨' } };
   const w1 = f(vm({ grade: '낮음', total: 2, max_s: 2, station: pm, advice: W1 }));
-  assert.equal(w1.line, `사업장 최고 2 = 2 → 낮음 · 측정소 PM2.5 나쁨 → W-1 측정값 기준으로 "${TEXT.w1}"`);
+  assert.equal(w1.line, `사업장 최고 2 = 2 → 낮음 · 측정소 초미세먼지 나쁨 → W-1 측정값 기준으로 "${TEXT.w1}"`);
   // 경보만(측정소는 보통 이하) → 경보 이름
   const alert = { active: true, name: '초미세먼지(PM2.5) 주의보' };
   const wa = f(vm({ grade: '낮음', total: 0, max_s: 0, alert, advice: W1 }));
@@ -77,7 +77,7 @@ test('FORMULA-W W-1·W-0이면 계산식 뒤에 창문 안내 규칙을 잇는�
   // 둘 다 + 여러 항목(PRD 9장 항목 이름 순서)
   const two = { ok: true, grades: { ...ST_OK.grades, pm10: '매우나쁨', so2: '나쁨' } };
   const wb = f(vm({ grade: '보통', total: 4, max_s: 3, bonus: { stagnation: 0, station: 1, stationItems: ['so2'] }, station: two, alert, advice: W1 }));
-  assert.ok(wb.line.endsWith(` → 보통 · 측정소 PM10 매우나쁨·SO₂ 나쁨 · 초미세먼지(PM2.5) 주의보 발령 중 → W-1 측정값 기준으로 "${TEXT.w1}"`), wb.line);
+  assert.ok(wb.line.endsWith(` → 보통 · 측정소 미세먼지 매우나쁨·아황산가스 나쁨 · 초미세먼지(PM2.5) 주의보 발령 중 → W-1 측정값 기준으로 "${TEXT.w1}"`), wb.line);
   // W-0은 그대로(정온 + W-0 문장도 그대로 — 사람 결정 12/6)
   const w0 = f(vm({ grade: '낮음', total: 1, max_s: 1, station: { ok: false, grades: {} }, advice: { rule: 'W-0', headline: TEXT.w0Low } }));
   assert.equal(w0.line, `사업장 최고 1 = 1 → 낮음 → W-0 측정소 값 확인 불가로 "${TEXT.w0Low}"`);
@@ -85,7 +85,7 @@ test('FORMULA-W W-1·W-0이면 계산식 뒤에 창문 안내 규칙을 잇는�
   assert.ok(!f(vm({ total: 2, max_s: 2 })).line.includes('→ W-'));
   // 규칙 이름 경로에도 잇는다
   const cs = f(vm({ reasonKey: 'calmStagnant', grade: '보통', total: 1, max_s: 0, bonus: { stagnation: 1, station: 0, stationItems: [] }, ...stag('높음'), station: pm, advice: W1 }));
-  assert.ok(cs.line.endsWith(`→ 보통 · 측정소 PM2.5 나쁨 → W-1 측정값 기준으로 "${TEXT.w1}"`), cs.line);
+  assert.ok(cs.line.endsWith(`→ 보통 · 측정소 초미세먼지 나쁨 → W-1 측정값 기준으로 "${TEXT.w1}"`), cs.line);
 });
 
 test('FORMULA-BAND 구간 줄 숫자 = GRADE_DEFAULTS (화면에 6·3을 직접 쓰지 않음)', N, () => {

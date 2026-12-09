@@ -4,6 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>창문 열래? 말래?</title>
+  <!-- UI-6 글꼴 Pretendard(OFL, jsDelivr — 판 고정). 막히면 system-ui로 그대로 보인다 -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
   <link rel="stylesheet" href="css/style.css">
   <!-- 카카오맵 JS SDK (PRD 10.8). JavaScript 키는 브라우저에 공개되며 등록 도메인으로 제한한다.
        등록 도메인: http://localhost:5500 (이후 GitHub Pages 주소 추가). SDK가 안 불러와지면 지도 대신 표만 보인다 -->
@@ -11,126 +13,123 @@
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
-  <!-- UI-5 머리 띠(시작·결과 공통): 창문 아이콘 + 이름(누르면 처음 화면) + 주소 입력 + 반경 + 글자 크기 + 판정 기준(검증 화면) -->
+  <!-- UI-6 머리 띠(흰 바탕): 창문 아이콘 + 이름(누르면 처음 상태) + 주소 입력·찾기(후보·안내는 입력칸 아래 떠 있는 상자) + 글자 크기 + 어떻게 판단하나요?(검증 화면) -->
   <header class="topbar">
     <h1 class="logo">
       <!-- 문구 = config/rules.json text.ui.head.homeLink(ui5.test.mjs가 같은지 검사) -->
       <a href="./" id="home-link" class="logo-link" aria-label="창문 열래? 말래? 처음 화면으로">
-        <svg class="logo-icon" viewBox="0 0 24 24" width="26" height="26" aria-hidden="true" focusable="false"><rect x="3.5" y="3" width="17" height="17" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="3" x2="12" y2="20" stroke="currentColor" stroke-width="2"/><line x1="3.5" y1="11.5" x2="20.5" y2="11.5" stroke="currentColor" stroke-width="2"/><line x1="1.5" y1="21.5" x2="22.5" y2="21.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span class="logo-mark" aria-hidden="true"><svg class="logo-icon" viewBox="0 0 24 24" width="20" height="20" focusable="false"><rect x="3.5" y="3" width="17" height="17" rx="1.5" fill="none" stroke="currentColor" stroke-width="2"/><line x1="12" y1="3" x2="12" y2="20" stroke="currentColor" stroke-width="2"/><line x1="3.5" y1="11.5" x2="20.5" y2="11.5" stroke="currentColor" stroke-width="2"/></svg></span>
         <span>창문 열래? 말래?</span>
       </a>
     </h1>
-    <form class="search" onsubmit="return false">
-      <label for="addr" class="sr-only">주소</label>
-      <input id="addr" type="text" placeholder="도로명 주소 입력(예: 삼산로 274)" disabled>
-      <button type="submit" disabled>검색</button>
-    </form>
-    <!-- 반경 = text.ui.head.radius (F-03 반경 선택 전까지 10km 고정, main.js RADIUS_KM) -->
-    <span class="head-radius">반경 10km</span>
+    <div class="search-wrap">
+      <form class="search" onsubmit="return false">
+        <label for="addr" class="sr-only">주소</label>
+        <input id="addr" type="text" placeholder="우리 집 도로명 주소 (예: 삼산로 274)" autocomplete="off" aria-controls="addr-out" disabled>
+        <button type="submit" disabled>찾기</button>
+      </form>
+      <!-- 주소 검색 안내 줄·후보 목록(main.js가 채움) — 입력칸 아래 떠 있는 상자(화면을 밀지 않음). Esc·바깥을 누르면 닫힘 -->
+      <div id="addr-out" class="addr-out" hidden></div>
+    </div>
     <!-- UI-3 글자 크기(90·100·115·130%) — 문구 = config/rules.json text.ui.fontScale(ui3.test.mjs가 같은지 검사) -->
     <div class="font-scale" role="group" aria-label="글자 크기">
       <button type="button" id="font-down" aria-label="가− 글자 작게">가−</button>
       <button type="button" id="font-up" aria-label="가+ 글자 크게">가+</button>
       <span id="font-now" class="sr-only" aria-live="polite"></span>
     </div>
-    <a class="head-link" href="validation.html">판정 기준</a>
+    <a class="head-link" href="validation.html">어떻게 판단하나요?</a>
   </header>
-  <!-- 주소 검색 안내 줄·후보 목록(main.js가 채움) — 머리 띠 바로 아래 -->
-  <div id="addr-out" class="addr-out"></div>
+  <!-- UI-6 1.3 발표용 줄 — 주소에 ?demo가 있을 때만 보인다(main.js). 실제 예시 3곳 + 가상 시나리오 6개(W-번호는 title에만) -->
+  <div id="demo-row" class="demo-row examples" role="group" aria-label="발표용 예시" hidden>
+    <span class="examples-label">발표용 예시:</span>
+    <!-- F-REAL 예시 위치(동 단위) — 저장된 실제 응답으로 계산 -->
+    <button type="button" data-example="yaeum" aria-pressed="false">남구 야음장생포동</button>
+    <button type="button" data-example="deoksin" aria-pressed="false">온산읍 덕신리</button>
+    <button type="button" data-example="eonyang" aria-pressed="false">언양읍</button>
+    <!-- F-UI 가상 시나리오 — 쉬운 이름 = config/rules.json text.ui.demo.scenarios(ui6.test.mjs가 같은지 검사) -->
+    <button type="button" class="demo-scenario" data-demo="w4" aria-pressed="false" title="낮음·측정소 확인(W-4)">공기도 바람도 좋을 때</button>
+    <button type="button" class="demo-scenario" data-demo="w0" aria-pressed="false" title="측정소 확인 불가(W-0)">측정소 값을 못 받았을 때</button>
+    <button type="button" class="demo-scenario" data-demo="high" aria-pressed="false" title="높음(W-2)">바람이 사업장 쪽에서 올 때</button>
+    <button type="button" class="demo-scenario" data-demo="w1" aria-pressed="false" title="측정소 나쁨(W-1)">측정소 공기가 나쁠 때</button>
+    <button type="button" class="demo-scenario" data-demo="alert" aria-pressed="false" title="모의 경보(W-1)">경보가 내렸을 때(모의)</button>
+    <button type="button" class="demo-scenario" data-demo="calm" aria-pressed="false" title="정온·대기정체(판정 보통, W-3)">바람이 거의 없을 때</button>
+  </div>
+  <!-- /demo-row -->
+  <!-- UI-6 1.3 주소 검색을 못 쓸 때(카카오 SDK·services 없음)만 — 안내 + 실제 예시 3곳 -->
+  <div id="addr-fallback" class="demo-row examples" role="group" aria-label="예시 위치로 보기" hidden>
+    <span id="addr-fallback-msg" class="examples-label"></span>
+    <button type="button" data-example="yaeum" aria-pressed="false">남구 야음장생포동</button>
+    <button type="button" data-example="deoksin" aria-pressed="false">온산읍 덕신리</button>
+    <button type="button" data-example="eonyang" aria-pressed="false">언양읍</button>
+  </div>
 
   <main>
-    <!-- S1 시작 (PRD 9.2) — 가운데 카드 하나. 결과가 나오면 숨기고, 머리 띠 이름을 누르면 다시 보인다 -->
-    <section id="start" class="start" aria-labelledby="start-title">
-      <div class="start-card">
-        <h2 id="start-title" class="start-title">지금, 우리 집 창문 열어도 될까?</h2>
-        <!-- F-REAL 예시 위치(동 단위) — 저장된 실제 응답으로 계산 -->
-        <div class="examples" role="group" aria-label="예시 위치(저장된 실제 데이터)">
-          <span class="examples-label">예시:</span>
-          <button type="button" data-example="yaeum" aria-pressed="false">남구 야음장생포동</button>
-          <button type="button" data-example="deoksin" aria-pressed="false">온산읍 덕신리</button>
-          <button type="button" data-example="eonyang" aria-pressed="false">언양읍</button>
-        </div>
-        <!-- F-UI 가상 시나리오 — 실제 예시와 분리(F-REAL 결정 4) -->
-        <details class="scenarios">
-          <summary>시나리오 보기(가상 사업장 · 판정 설명용)</summary>
-          <div class="examples" role="group" aria-label="가상 시나리오">
-            <button type="button" data-demo="w4" aria-pressed="false">낮음·측정소 확인(W-4)</button>
-            <button type="button" data-demo="w0" aria-pressed="false">측정소 확인 불가(W-0)</button>
-            <button type="button" data-demo="high" aria-pressed="false">높음(W-2)</button>
-            <button type="button" data-demo="w1" aria-pressed="false">측정소 나쁨(W-1)</button>
-            <button type="button" data-demo="alert" aria-pressed="false">모의 경보(W-1)</button>
-            <button type="button" data-demo="calm" aria-pressed="false">정온·대기정체(판정 보통)</button>
-          </div>
-        </details>
-        <!-- F-28UI S6 검증 결과로 가는 링크(문구 = rules.json text.validation.link) -->
-        <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
-      </div>
-    </section>
-
     <p id="status" class="sr-only" role="status" aria-live="polite"></p>
 
-    <!-- S3 결과 (UI-5 대시보드형): 자료 종류 배지 → 경보 배너 → [답 카드 + 측정소 6타일 | 지도] → 바람·상위 3곳·대기정체 3칸
-         → 펼치기("왜 그런가요?") → AI 해설 → 펼치기("판정 계산 자세히" — 자료 기준 시각 칩·근거 표·지도 표·검증 링크).
-         좁은 화면(< 900px)은 DOM 순서대로 답 카드가 지도보다 먼저. 면책 짧은 줄은 화면 아래 안내 띠(F-10) -->
-    <section id="result" class="result" hidden aria-label="결과">
-      <!-- F-19 저장 자료·실시간 표시와 자료 경고는 첫 화면 -->
+    <!-- S3 한 화면 (UI-6 B안 · 밝은 날씨 앱형): 처음부터 보이고, 주소를 고르면 페이지 이동 없이 같은 칸의 내용만 바뀐다.
+         12칸 격자 — 자료 배지·경보 배너(전체 폭) → 답 카드(12: 왼쪽 7 답 · 오른쪽 5 요약 3칸) → 지도(8) | 측정소·사업장(4)
+         → 펼치기 버튼 3개(4·4·4) → 펼친 내용(전체 폭, 한 번에 하나). 좁은 화면(< 900px)은 답 → 측정소 → 지도 → 사업장 → 버튼 -->
+    <section id="result" class="result" aria-label="결과">
+      <!-- F-19 저장 자료·실시간 표시와 자료 경고 -->
       <div id="source-badge" class="source-badge"></div>
       <!-- F-12 경보 배너 — 미세먼지·오존 경보·주의보 발령 중일 때만 (PRD 8.4.1, 안내 카드 위) -->
       <div id="alert-banner" class="alert-banner" role="alert" hidden></div>
-      <div class="dash">
-        <div class="col-side">
-          <article id="advice-card" class="card advice-card"></article>
-          <!-- F-11 측정된 값 — 안내 카드 바로 옆(아래), 추정과 다른 카드 -->
-          <article id="station-card" class="card station-card"></article>
+      <!-- 답 카드 — 왼쪽 창문 안내(F-08), 오른쪽 요약 3칸(바람·동네 공기(측정값, 흰 칸 + 머리말)·공기 머무름) -->
+      <article id="advice-card" class="card advice-card">
+        <div id="advice-body" class="advice-body"></div>
+        <ul id="summary" class="summary" aria-label="지금 요약"></ul>
+      </article>
+      <section class="card map-card col-map" aria-labelledby="map-title">
+        <div class="card-head">
+          <h2 id="map-title" class="card-title">우리 집 주변 지도</h2>
+          <button type="button" id="map-detail" class="map-detail-btn" aria-pressed="false">지도 더 보기</button>
         </div>
-        <div class="col-map card map-card">
-          <!-- UI-2 지도 감싸개: 지도 + 오른쪽 위 바람 상자(UI-5) + 왼쪽 아래 정보 상자 + 오른쪽 위 공장 상세 패널(누름) -->
-          <div class="map-wrap">
-            <div id="map" class="map" role="img" aria-label="우리 집 주변 사업장 대략 위치와 바람이 불어오는 쪽 지도. 같은 내용은 아래 표에 있어요."></div>
-            <p id="map-wind" class="map-wind" hidden></p>
-            <p id="map-info" class="map-info" hidden></p>
-            <aside id="fac-panel" class="fac-panel" aria-labelledby="fac-panel-title" hidden></aside>
-          </div>
-          <div class="map-foot">
-            <ul id="map-legend" class="legend" aria-label="지도 범례"></ul>
-            <button type="button" id="map-detail" class="map-detail-btn" aria-pressed="false">지도 자세히</button>
-          </div>
-          <p id="map-attrib" class="map-attrib" hidden></p>
+        <!-- UI-2 지도 감싸개: 지도 + 오른쪽 위 바람 상자 + 처음 안내 + 왼쪽 아래 정보 상자 + 오른쪽 위 공장 상세 패널(누름) -->
+        <div class="map-wrap">
+          <div id="map" class="map" role="img" aria-label="울산 사업장 대략 위치 지도. 주소를 고르면 바람이 불어오는 쪽과 함께 표로도 보여 드려요."></div>
+          <p id="map-wind" class="map-wind" hidden></p>
+          <p id="map-hint" class="map-hint" hidden></p>
+          <p id="map-info" class="map-info" hidden></p>
+          <aside id="fac-panel" class="fac-panel" aria-labelledby="fac-panel-title" hidden></aside>
         </div>
+        <ul id="map-legend" class="legend" aria-label="지도 범례"></ul>
+        <p id="map-attrib" class="map-attrib" hidden></p>
+      </section>
+      <div class="col-side">
+        <!-- F-11 측정된 값 — 추정(답 카드)과 다른 카드 -->
+        <article id="station-card" class="card station-card"></article>
+        <!-- 지금 살펴볼 사업장 3곳 — 근거 표와 같은 top -->
+        <section id="top-card" class="card top-card"></section>
       </div>
-      <!-- UI-5 아래 카드 3칸 — 바람(관측)·점수가 높은 사업장 3곳(근거 표 top)·대기정체(예보) -->
-      <div class="mini-cards">
-        <section id="wind-card" class="card mini-card"></section>
-        <section id="top-card" class="card mini-card"></section>
-        <section id="stag-card" class="card mini-card"></section>
-      </div>
-      <!-- UI-3 2단계 — 쉬운 말 이유(+ 구역 안내). 제목 = text.ui.fold.why -->
-      <details id="fold-why" class="fold">
-        <summary>왜 그런가요?</summary>
-        <div class="fold-body">
-          <div id="why-body" class="card why-card"></div>
+      <!-- UI-6 펼치기 버튼 3개(한 번에 하나) — 결과가 있을 때만. 제목 = text.ui.fold -->
+      <button type="button" class="fold-btn" data-fold="fold-why" aria-expanded="false" aria-controls="fold-why" hidden>왜 그런가요?</button>
+      <button type="button" class="fold-btn" data-fold="fold-explain" aria-expanded="false" aria-controls="fold-explain" hidden>AI 해설 보기</button>
+      <button type="button" class="fold-btn" data-fold="fold-calc" aria-expanded="false" aria-controls="fold-calc" hidden>계산 과정 보기</button>
+      <div id="fold-area" class="fold-area">
+        <!-- UI-3 2단계 — 쉬운 말 이유(+ 구역 안내) -->
+        <div id="fold-why" class="fold-panel card" role="region" aria-label="왜 그런가요?" hidden>
+          <div id="why-body" class="why-card"></div>
         </div>
-      </details>
-      <!-- F-15 AI 해설 (버튼을 눌렀을 때만 호출, 실패하면 기본 해설) -->
-      <article id="explain-card" class="card explain-card" aria-live="polite"></article>
-      <!-- UI-3 3단계 — 자료 기준 시각 칩(UI-5)·근거 표(F-09·F-UI2 그대로)·지도에 표시한 사업장 표·검증 링크. 제목 = text.ui.fold.calc -->
-      <details id="fold-calc" class="fold">
-        <summary>판정 계산 자세히</summary>
-        <div class="fold-body">
+        <!-- F-15 AI 해설 (버튼을 눌렀을 때만 호출, 실패하면 기본 해설) -->
+        <div id="fold-explain" class="fold-panel card" role="region" aria-label="AI 해설 보기" hidden>
+          <article id="explain-card" class="explain-card" aria-live="polite"></article>
+        </div>
+        <!-- UI-3 3단계 — 자료 기준 시각 칩·근거 표(F-09·F-UI2 그대로)·지도에 표시한 사업장 표·검증 링크 -->
+        <div id="fold-calc" class="fold-panel card" role="region" aria-label="계산 과정 보기" hidden>
           <div id="source-times" class="source-times"></div>
-          <section id="evidence" class="card evidence"></section>
+          <section id="evidence" class="evidence"></section>
           <!-- UI-2 지도에 표시한 사업장 표(지도 내용은 표로도, PRD 13장) -->
           <details id="map-list" class="map-list"></details>
           <p class="validation-link"><a href="validation.html">이 판정 규칙, 실제로 맞았을까? →</a></p>
         </div>
-      </details>
+      </div>
     </section>
   </main>
 
   <!-- PRD 9.5 면책·안내 문구(전문). 하단 안내 바 [자세히]가 여기로 온다 -->
   <footer id="disclaimer" class="disclaimer" tabindex="-1">
     <p>이 서비스는 공공데이터를 바탕으로 한 <strong>참고용 정보</strong>입니다. 창문 안내는 주변 굴뚝과 바람 방향으로 계산한 결과이며, 가까운 측정소의 공기 상태가 '나쁨' 이상이면 측정값을 우선해 안내합니다. 측정소 값을 확인하지 못하면 '창문 열어도 좋아요'라고 안내하지 않습니다. 건강 상태에 따른 판단은 하지 않습니다. 굴뚝 측정값은 굴뚝 출구의 배출 농도이며 우리 동네 공기 중 농도가 아닙니다. 실시간 측정자료는 확정 절차를 거치지 않은 자료로 법적 증빙자료로 사용할 수 없습니다. 바람 방향 판정은 단순 계산이며 실제 오염물질 확산을 예측하지 않습니다. <strong>사업장 위치는 공개 인허가 자료 등을 바탕으로 한 대략적인 위치이며, 실제 굴뚝 위치와 다를 수 있습니다.</strong></p>
-    <p>실시간 키가 없을 때는 저장해 둔 실제 응답(굴뚝 11/23, 바람·측정소 11/29)으로 계산하며, 이때 저장 자료의 바람은 울산 남구 격자 값 하나를 모든 위치에 씁니다. 예시 좌표는 동 단위 대표 위치입니다. '시나리오 보기'의 사업장 A·B·D와 단지 C는 가상 사업장입니다. 그중 측정소 나쁨·모의 경보·정온 시나리오의 측정값·경보·대기정체는 시연용 가상(모의) 값입니다.</p>
+    <p>실시간 키가 없을 때는 저장해 둔 실제 응답(굴뚝 11/23, 바람·측정소 11/29)으로 계산하며, 이때 저장 자료의 바람은 울산 남구 격자 값 하나를 모든 위치에 씁니다. 예시 좌표는 동 단위 대표 위치입니다. 발표용 가상 예시의 사업장 A·B·D와 단지 C는 가상 사업장입니다. 그중 측정소 나쁨·모의 경보·정온 예시의 측정값·경보·대기정체는 시연용 가상(모의) 값입니다.</p>
   </footer>
 
   <!-- UI-1 하단 고정 안내 바(F-10, PRD 9.5 — 스크롤 없이 항상 보임). 문구 = config/rules.json text.noticeBar(ui1.test.mjs가 같은지 검사) -->

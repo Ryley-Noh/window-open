@@ -4,43 +4,43 @@
   "text": {
     "높음": {
       "headline": "지금은 닫아 두는 걸 권해요",
-      "reason": "지금 바람 기준, 주변 사업장에서 바람이 불어 가는 쪽에 놓일 가능성이 높아요"
+      "reason": "지금 바람으로 보면 주변 사업장 쪽에서 우리 집 쪽으로 불어올 수 있어요"
     },
     "보통": {
       "headline": "환기는 짧게 하는 걸 권해요",
-      "reason": "일부 사업장에서 바람이 불어 가는 쪽과 가까워요"
+      "reason": "지금 바람으로 보면 일부 사업장 쪽 바람이 우리 집 가까이로 올 수 있어요"
     },
     "낮음": {
       "headline": "창문 열어도 좋아요",
       "reason": "지금은 주변 굴뚝 쪽 바람이 아니에요"
     },
     "reasons": {
-      "noFacility": "반경 {radius}km 안에 굴뚝 자동측정 사업장이 없어요",
+      "noFacility": "우리 집 {radius}km 안에는 굴뚝을 재는 사업장이 없어요",
       "calmStagnant": "바람이 약하고 대기가 정체돼 주변 배출원의 영향을 받기 쉬운 조건이에요"
     },
-    "calmNote": "바람이 거의 없어 방향 판정은 어려워요",
+    "calmNote": "바람이 거의 없어 어느 쪽에서 오는지 알기 어려워요",
     "w1": "닫아 두는 걸 권해요",
     "w1ReasonMeasured": "근처 {station} 측정소의 {item} 등급이 '{level}'으로 측정됐어요",
     "w1ReasonAlert": "{alertName} 발령 중이에요",
     "itemNames": {
-      "pm10": "PM10",
-      "pm25": "PM2.5",
-      "o3": "O₃",
-      "no2": "NO₂",
-      "so2": "SO₂",
-      "co": "CO"
+      "pm10": "미세먼지",
+      "pm25": "초미세먼지",
+      "o3": "오존",
+      "no2": "이산화질소",
+      "so2": "아황산가스",
+      "co": "일산화탄소"
     },
     "w0Low": "굴뚝 쪽 바람은 아니에요",
     "w0LowCalm": "바람이 거의 없어요",
     "w0LowCalmReason": "방향 판정이 어렵고, 측정소 공기 상태도 확인하지 못했어요",
     "noStation": "측정소 공기 상태는 확인하지 못했어요",
     "w0Why": "근처 측정소 값을 불러오지 못해 미세먼지가 '나쁨'인지 확인하지 못했어요. 정부 행동요령은 바깥 미세먼지가 '나쁨' 이상이면 창문 환기를 자제하라고 해서, 확인되기 전에는 '열어도 좋아요'라고 안내하지 않아요. 굴뚝 쪽 바람이 아니라는 판정은 그대로예요.",
-    "badges": { "stackWind": "바람으로 판단했어요", "measured": "측정소 공기·경보 때문이에요", "noStation": "측정소 공기는 확인하지 못했어요", "stationOk": "측정소 확인" },
-    "footer": "({time} 기준 · 참고용 · 농도 예측 아님)",
+    "badges": { "stackWind": "바람으로 판단했어요", "measured": "동네 공기 측정값 때문이에요", "noStation": "측정소 공기는 확인하지 못했어요", "stationOk": "동네 공기도 확인했어요" },
+    "footer": "({time} 기준 · 참고용)",
     "alertUnknown": "경보 정보 확인 불가",
     "stationLine": { "label": "근처 측정소 공기:", "levelItem": "{level} ({item})", "unknown": "확인 못 함" },
     "noticeBar": { "text": "참고용 정보예요(건강 상태는 판단하지 않아요). 굴뚝 배출 농도는 우리 집 공기 농도가 아니고, 사업장 위치는 대략적이에요. 실시간 굴뚝 자료는 확정 전 자료예요.", "more": "자세히" },
-    "mapDetailToggle": "지도 자세히",
+    "mapDetailToggle": "지도 더 보기",
     "mapInfo": {
       "match": "지금 바람이 그쪽에서 불어와요",
       "adjacent": "바람이 그쪽 옆에서 불어와요",
@@ -52,10 +52,11 @@
     "panel": {
       "measuredAt": "{time} 측정",
       "colItem": "항목",
-      "colStd": "배출 허용 기준",
-      "colValue": "농도",
-      "colPct": "기준 대비",
-      "multiStack": "배출구 {n}개 중 항목마다 가장 높은 값",
+      "colStd": "허용 기준",
+      "colValue": "지금 값",
+      "colPct": "기준의 몇 %",
+      "multiStack": "굴뚝 {n}개 중 항목마다 가장 높은 값",
+      "approx": "위치는 대략 {r}km 안쪽이에요",
       "noData": "측정 자료가 없어요",
       "demoNoData": "가상 사업장이라 측정 자료가 없어요",
       "outletNote": "굴뚝 출구 농도예요 — 우리 집 공기 농도가 아니에요",
@@ -66,25 +67,30 @@
     },
     "ui": {
       "$comment": "UI-3 화면 문구(하드코딩에서 옮김). 위치 표기·배출 수준 이름은 AI 해설 입력과 같은 값이라 코드에 둠(UI-3 보고서 D1)",
-      "fold": { "why": "왜 그런가요?", "calc": "판정 계산 자세히" },
+      "fold": { "why": "왜 그런가요?", "explain": "AI 해설 보기", "calc": "계산 과정 보기" },
       "why": {
         "wind": "점수가 가장 높은 {name}: {sentence}",
         "windAway": "지금 바람은 주변 사업장 쪽에서 오지 않아요",
         "station": "{label} {value}",
         "alert": "{name} 발령 중이에요",
-        "nearTitle": "점수가 높은 사업장 3곳",
+        "nearTitle": "지금 살펴볼 사업장",
         "gradeLegend": "측정소 공기 등급",
         "measuredAria": "측정값(측정소 공기·경보)"
       },
-      "head": { "radius": "반경 {km}km", "criteria": "판정 기준", "homeLink": "창문 열래? 말래? 처음 화면으로" },
-      "tiles": { "title": "근처 측정소 공기", "place": "{name} 측정소 · 우리 집에서 약 {km}km", "placeBare": "{name} 측정소", "chip": "측정값 · {time}" },
+      "head": { "radiusTime": "주변 {radius}km · {time} 기준", "criteria": "어떻게 판단하나요?", "homeLink": "창문 열래? 말래? 처음 화면으로" },
+      "tiles": { "title": "근처 측정소 공기", "place": "{name} 측정소 · 우리 집에서 약 {km}km", "placeBare": "{name} 측정소", "chip": "{time} 측정" },
+      "summary": { "wind": "바람", "air": "동네 공기", "stay": "공기 머무름", "waiting": "주소를 고르면 보여요", "airUnknown": "확인하지 못했어요", "stayHint": "높을수록 공기가 잘 안 흩어져요" },
+      "empty": { "headline": "우리 집 주소를 넣어 주세요", "reason": "주소를 고르면 지금 창문을 열어도 될지 알려 드려요", "loading": "불러오는 중이에요…" },
+      "demo": {
+        "label": "발표용 예시:",
+        "fallbackLabel": "예시 위치로 보기",
+        "scenarios": { "w4": "공기도 바람도 좋을 때", "w0": "측정소 값을 못 받았을 때", "high": "바람이 사업장 쪽에서 올 때", "w1": "측정소 공기가 나쁠 때", "alert": "경보가 내렸을 때(모의)", "calm": "바람이 거의 없을 때" }
+      },
       "bottom": {
-        "windTitle": "바람",
-        "windSpeed": "{wsd} m/s",
-        "windFrom": "바람 {vec}°에서 불어옴",
+        "windSpeed": "초속 {wsd}m",
+        "windFrom": "{dir}쪽에서 불어와요",
         "windObserved": "{time} 관측",
-        "windTail": "바람이 바뀌면 판정도 바뀌어요",
-        "stagTitle": "대기정체"
+        "windTail": "바람이 바뀌면 판정도 바뀌어요"
       },
       "fontScale": { "group": "글자 크기", "smaller": "가− 글자 작게", "larger": "가+ 글자 크게", "smallerLabel": "가−", "largerLabel": "가+", "now": "글자 크기 {pct}%" },
       "cards": {
@@ -117,7 +123,7 @@
       },
       "map": {
         "legendSector": "지금 바람이 불어오는 쪽(우리 집 기준 ±{phi}°)",
-        "legendWind": "바람 {vec}°에서 불어옴 · {wsd}m/s · 영향권·농도 예측 아님",
+        "legendWind": "바람 {vec}°에서 불어옴 · {wsd}m/s · 퍼지는 범위 예측 아님",
         "legendAdjacent": "인접 구간(옅게)",
         "legendHome": "우리 집 ({label})",
         "legendRings": " · 거리 링 {rings}km",
@@ -127,10 +133,17 @@
         "labelAria": "{member} — 자세히 보기",
         "groupAria": "같은 위치 {n}곳: {list} — 목록 보기",
         "dotTitle": "{name} 대표점",
-        "fallback": "지도를 불러오지 못했어요. 아래 표에서 같은 정보를 볼 수 있어요.",
+        "fallback": "지도를 불러오지 못했어요. 계산 과정 보기의 표에서 같은 정보를 볼 수 있어요.",
+        "fallbackPlain": "지도를 불러오지 못했어요.",
+        "ariaStart": "울산 사업장 대략 위치 지도. 주소를 고르면 바람이 불어오는 쪽과 함께 표로도 보여 드려요.",
+        "ariaHome": "우리 집 위치 지도. 바람 정보를 불러오지 못해 사업장 표는 없어요.",
+        "ariaResult": "우리 집 주변 사업장 대략 위치와 바람이 불어오는 쪽 지도. 같은 내용은 계산 과정 보기의 표에 있어요.",
         "home": "⌂ 우리 집",
-        "windBox": "바람 {vec}°에서 불어옴 · {wsd}m/s",
-        "legendSectorShort": "지금 바람이 불어오는 쪽 · 영향권·농도 예측 아님",
+        "windBox": "{dir}쪽에서 불어와요 · 초속 {wsd}m",
+        "legendSectorShort": "지금 바람이 불어오는 쪽 (퍼지는 범위 예측 아님)",
+        "title": "우리 집 주변 지도",
+        "startHint": "주소를 넣으면 우리 집 기준으로 보여 드려요",
+        "initialView": { "lat": 35.50, "lng": 129.27, "level": 9 },
         "legendHomeShort": "우리 집",
         "legendFacilityShort": "사업장(대략 위치)",
         "labelMore": "{name} 외 {n}곳"
@@ -138,17 +151,17 @@
       "main": {
         "timeUnknown": "시각 미상",
         "sourceNames": { "tms": "굴뚝", "ncst": "바람", "air": "측정소", "fcst": "하늘상태" },
-        "snapshotBadge": "저장 자료(측정 시각별)",
+        "snapshotBadge": "저장해 둔 자료",
         "snapTime": "{name} {time}",
         "snapWind": "바람 {time} · 울산 남구 격자 값(모든 위치 공통)",
         "snapSky": "하늘상태 {time} 예보 · 울산 남구 격자 값(모든 위치 공통)",
         "noData": "{name} 자료 없음",
-        "liveBadge": "지금 자료(기준 시각별)",
+        "liveBadge": "실시간 자료",
         "liveTime": "{name} {time}{tail}",
         "liveNcstTail": " 관측 · 격자 {nx}, {ny}",
         "liveFcstTail": " 예보 · 격자 {nx}, {ny}",
         "liveSnapshot": "{name} 저장 자료({time})",
-        "noKey": "실시간 키 없음 — 저장 자료로 보여 줍니다",
+        "noKey": "지금 자료를 받지 못해 저장해 둔 자료로 보여 드려요",
         "windError": "바람 정보를 불러오지 못했어요",
         "stationDistance": "우리 집에서 약 {km}km",
         "placeHome": "기준 위치: {label}",
@@ -161,7 +174,7 @@
         "partial": " 일부 자료는 받지 못해 배지에 표시했어요.",
         "shown": "{label} 결과를 표시했어요.{note}",
         "demoShown": "시나리오({label}) 결과를 표시했어요.",
-        "demoBadge": "가상 시나리오 — 사업장·측정값·경보는 시연용 가상 값",
+        "demoBadge": "발표용 가상 예시예요 — 사업장·측정값은 실제가 아니에요",
         "complexFallback": "대형 단지",
         "addrCandidates": "주소 후보",
         "addrSearching": "주소를 찾는 중이에요…",
@@ -177,8 +190,9 @@
       "demoTag": "모의 경보 · 시연용"
     },
     "stagnation": {
-      "line": "대기정체: {level} · {hour}시 발표",
-      "unknown": "대기정체지수 확인 불가"
+      "line": "공기 머무름: {level} · {hour}시 예보",
+      "hour": "{hour}시 예보",
+      "unknown": "공기 머무름 정도는 확인하지 못했어요"
     },
     "formula": {
       "maxS": "사업장 최고 {maxS}",
@@ -204,7 +218,7 @@
     },
     "addressRoadOnly": "도로명 주소를 끝까지 입력해 주세요(예: 삼산로 274)",
     "addressUlsanOnly": "지금은 울산 지역만 볼 수 있어요",
-    "addressUnavailable": "주소 검색을 쓸 수 없어요 — 아래 예시를 눌러 보세요",
+    "addressUnavailable": "주소 검색을 쓸 수 없어요 — 예시 위치로 볼 수 있어요",
     "addressSearchFailed": "주소를 찾지 못했어요. 잠시 뒤 다시 검색해 주세요.",
     "addressNotFound": "그 주소를 찾지 못했어요. 도로명과 건물번호를 확인해 주세요.",
     "siteLoading": "대형 단지 구역(지적도)을 불러오는 중이에요 — 그동안은 대략 범위(원)로 판정해요",

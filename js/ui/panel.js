@@ -4,7 +4,7 @@
 // 단위·평균 주기는 기술문서·포털 출력 항목에 없어(api-facts 1절, 12/7) 쓰지 않는다. 문구는 config/rules.json text.panel·text.mapInfo
 import { TMS_ITEMS } from '../core/tmsParse.js';
 import { ALIGN_MATCH, ALIGN_ADJACENT } from '../core/rules.js';
-import { levelStyle, precisionLabel, fillTemplate, displayPct, stationLineParts, stagnationLineText, facilityButton, dayHourLabel, siteFailedText } from './cards.js';
+import { levelStyle, precisionLabel, fillTemplate, displayPct, stationLineParts, stagnationLineText, facilityButton, dayHourLabel, siteFailedText, windDirName, worstStationItem, ITEM_ORDER, cardHead, precisionKind } from './cards.js';
 
 const CLEANSYS_URL = 'https://www.cleansys.or.kr/index.do'; // 카드 UI-2 3절 원문 링크
 
@@ -78,15 +78,25 @@ export function whyItems(vm, text) {
   return lines;
 }
 
-// ---------- UI-5 아래 카드 3칸 (바람 · 점수가 높은 사업장 3곳 · 대기정체) — vm 값만 옮긴다(새 계산 없음) ----------
+// UI-6 R7 "왜 그런가요?" 안 안내 줄 — 요약 칸 title에만 있던 두 문장을 터치·키보드 사용자도 보게(사람 결정 12/9).
+// 바람 꼬리 "바람이 바뀌면 판정도 바뀌어요"(PRD 4장 F)는 바람 자료가 있을 때, 공기 머무름 설명(stayHint)은 값이 있을 때만
+export function whyNotes(vm, text) {
+  const notes = [];
+  if (!(vm?.windError || !vm?.wind)) notes.push(text.ui.bottom.windTail);
+  if (vm?.stagnation) notes.push(text.ui.summary.stayHint);
+  return notes;
+}
 
-// 바람 카드 — 큰 글자 풍속, 작은 글자 방향(정온이면 calmNote) · 관측 시각 · "바람이 바뀌면 판정도 바뀌어요"(PRD 4장 F).
-// 바람 자료가 없으면(windError) 오류 문구만
+// ---------- UI-5 바람·사업장·대기정체 데이터 → UI-6 답 카드 요약 3칸·"지금 살펴볼 사업장" 카드 — vm 값만 옮긴다(새 계산 없음) ----------
+
+// 바람 — 큰 글자 풍속, 작은 글자 방향(16방위 이름, 정온이면 calmNote) · 관측 시각 · "바람이 바뀌면 판정도 바뀌어요"(PRD 4장 F).
+// 방위 이름은 windDirName(화면 표시용 변환, 각도 숫자는 3단계에만 — UI-6 3.3). 바람 자료가 없으면(windError) 오류 문구만
 export function windCardData(vm, text) {
   const b = text.ui.bottom;
   if (vm?.windError || !vm?.wind) return { big: null, lines: [text.ui.main.windError] };
   const w = vm.wind;
-  const lines = [w.calm ? text.calmNote : fillTemplate(b.windFrom, { vec: w.vec })];
+  const dir = windDirName(w.vec, text.validation?.dirNames);
+  const lines = [w.calm ? text.calmNote : dir ? fillTemplate(b.windFrom, { dir }) : null].filter(Boolean);
   const time = dayHourLabel(vm.base_time);
   if (time) lines.push(fillTemplate(b.windObserved, { time }));
   lines.push(b.windTail);
@@ -112,38 +122,62 @@ export function topCardData(vm, text) {
   };
 }
 
-// 대기정체 카드 — 큰 글자 단계, 작은 글자 기존 한 줄(발표 시각 포함). 없음·실패·필드 없음은 "확인 불가"(PRD 10.4)
+// 공기 머무름(대기정체) — 큰 글자 단계, 작은 글자 "{hour}시 예보"(발표 시각, 형식이 다르면 뺌).
+// 없음·실패·필드 없음은 "공기 머무름 정도는 확인하지 못했어요"(PRD 10.4)
 export function stagCardData(vm, text) {
   const s = vm?.stagnation;
   if (!s) return { big: null, line: text.stagnation.unknown };
-  return { big: s.level ?? null, line: stagnationLineText(s, text.stagnation) };
+  const m = /^\d{8}(\d{2})$/.exec(s.issuedAt ?? '');
+  return { big: s.level ?? null, line: m ? fillTemplate(text.stagnation.hour, { hour: String(Number(m[1])) }) : null };
 }
 
-// 아래 카드 3칸 그리기 — 상위 3곳 이름은 근거 표와 같은 fac-link 버튼(표 ↔ 지도 · 패널 연결 그대로)
-export function renderBottomCards({ wind, top, stag }, vm, text) {
-  const b = text.ui.bottom;
-  const fillCard = (root, title, data) => {
-    if (!root) return;
-    root.replaceChildren(el('h2', { class: 'card-title', text: title }));
-    if (data.big) root.append(el('p', { class: 'mini-big', text: data.big }));
-    for (const s of data.lines) root.append(el('p', { class: 'mini-line', text: s }));
-  };
-  fillCard(wind, b.windTitle, windCardData(vm, text));
+// UI-6 답 카드 오른쪽 요약 3칸 — 바람(초속·16방위·관측 시각) · 동네 공기(측정값: 6항목 중 가장 나쁜 등급 + 그 항목 이름,
+// 답 카드·"왜 그런가요?"와 같은 stationLineParts 규칙 — 확인 불가면 "확인하지 못했어요") · 공기 머무름(단계 + 예보 시각).
+// 반환 [{ key, title, value(없으면 null → 화면 "—"), lines: [], hint?(칸 title), grade?(동네 공기 칩) }]
+export function summaryTiles(vm, text) {
+  const u = text.ui.summary;
+  const w = windCardData(vm, text);
+  const ok = !(vm?.windError || !vm?.wind);
+  const wind = { key: 'wind', title: u.wind, value: w.big, lines: ok ? w.lines.slice(0, -1) : w.lines, hint: ok ? text.ui.bottom.windTail : null };
+  const sl = stationLineParts(vm?.station, text);
+  const worst = sl.grade === 'none' ? null : worstStationItem(vm?.station);
+  const air = worst
+    ? { key: 'air', title: u.air, value: worst.level, lines: [text.itemNames?.[worst.key] ?? worst.key], grade: sl.grade }
+    : { key: 'air', title: u.air, value: u.airUnknown, lines: [], grade: 'none' };
   const sd = stagCardData(vm, text);
-  fillCard(stag, b.stagTitle, { big: sd.big, lines: [sd.line] });
-  if (!top) return;
-  const td = topCardData(vm, text);
-  top.hidden = !td;
-  if (!td) { top.replaceChildren(); return; }
-  top.replaceChildren(el('h2', { class: 'card-title', text: text.ui.why.nearTitle }));
-  if (!td.items.length) { top.append(el('p', { class: 'mini-line', text: td.empty })); return; }
-  top.append(el('ol', { class: 'top-list' }, td.items.map((x) => el('li', {},
-    x.id ? facilityButton({ id: x.id, label: x.label }) : el('span', { text: x.label }),
-    el('span', { class: 'top-meta' },
+  const stay = { key: 'stay', title: u.stay, value: sd.big, lines: sd.line ? [sd.line] : [], hint: u.stayHint };
+  return [wind, air, stay];
+}
+
+// UI-6 1.1 처음 상태(주소 고르기 전) · 1.2 불러오는 중 — 같은 칸에 기다림 문구만(칸 크기 그대로)
+// 반환 { headline, reason, summary: 요약 3칸(값 "—"), tiles: 측정소 6칸(none), top: 사업장 카드 문구 }
+const WAIT_VALUE = '—';
+export function emptyView(text, loading = false) {
+  const u = text.ui;
+  const wait = loading ? u.empty.loading : u.summary.waiting;
+  return {
+    headline: loading ? u.empty.loading : u.empty.headline,
+    reason: loading ? null : u.empty.reason,
+    summary: ['wind', 'air', 'stay'].map((key) => ({ key, title: u.summary[key], value: WAIT_VALUE, lines: [wait], grade: key === 'air' ? 'none' : undefined })),
+    tiles: ITEM_ORDER.map((key) => ({ key, name: text.itemNames?.[key] ?? key, grade: 'none', level: WAIT_VALUE })),
+    top: wait,
+  };
+}
+
+// UI-6 오른쪽 열 "지금 살펴볼 사업장" 카드 — 근거 표와 같은 top 3곳(topCardData), 이름은 같은 fac-link 버튼(표 ↔ 지도 · 패널 연결 그대로).
+// message가 있으면(처음 상태·불러오는 중·바람 오류) 그 문구만
+export function renderTopCard(root, vm, text, message = null) {
+  if (!root) return;
+  root.replaceChildren(cardHead(text.ui.why.nearTitle));
+  const td = message == null ? topCardData(vm, text) : null;
+  if (!td) { root.append(el('p', { class: 'top-empty', text: message ?? text.ui.main.windError })); return; }
+  if (!td.items.length) { root.append(el('p', { class: 'top-empty', text: td.empty })); return; }
+  root.append(el('ol', { class: 'top-list' }, td.items.map((x) => el('li', {},
+    el('div', { class: 'top-name' },
       el('span', { class: `lv lv-${x.levelKey}`, 'aria-hidden': 'true', text: x.glyph }),
       el('span', { class: 'sr-only', text: `${x.levelName} · ` }),
-      x.distance ? ` ${x.distance}` : ''),
-    x.wind ? el('span', { class: 'top-wind', text: x.wind }) : null))));
+      x.id ? facilityButton({ id: x.id, label: x.label }) : el('span', { text: x.label })),
+    el('span', { class: 'top-meta', text: [x.distance, x.wind].filter(Boolean).join(' · ') })))));
 }
 
 // UI-2 패널 열림 상태 — 열린 사업장 id 하나. sync는 표 ↔ 지도 선택(F-UI2 createFacilityLink)을 따라가고,
@@ -210,9 +244,16 @@ function el(tag, attrs = {}, ...children) {
 // "2026-11-23 23:30" → "23:30"
 const hhmm = (t) => /(\d{2}:\d{2})$/.exec(t ?? '')?.[1] ?? null;
 
-// 정보 상자·패널 첫 줄 — 대략 위치 · 우리 집에서 거리(근거 표와 같은 대표점 값) · 바람 문장
-export function infoParts(f, vm, text) {
-  const parts = [precisionLabel(f)];
+// UI-6 3.4 사업장 상세 패널의 위치 표기 — 원(A·B, "대략 ±r km")이면 쉬운 말 "위치는 대략 r km 안쪽이에요"(text.panel.approx),
+// 구역·정확·구역 안은 precisionLabel 그대로. precisionLabel 자체(근거 표·AI 해설 입력)는 바꾸지 않는다
+export function panelPlace(f, text) {
+  const p = precisionKind(f);
+  return p.kind === 'approx' && text?.panel?.approx ? fillTemplate(text.panel.approx, { r: p.r_km }) : precisionLabel(f);
+}
+
+// 정보 상자·패널 첫 줄 — 대략 위치 · 우리 집에서 거리(근거 표와 같은 대표점 값) · 바람 문장. easy(UI-6): 패널은 쉬운 위치 표기
+export function infoParts(f, vm, text, { easy = false } = {}) {
+  const parts = [easy ? panelPlace(f, text) : precisionLabel(f)];
   if (f.score?.distance_km != null) parts.push(fillTemplate(text.mapInfo.distance, { km: f.score.distance_km }));
   const w = windSentence(f, vm.wind, text);
   if (w) parts.push(w);
@@ -255,7 +296,7 @@ export function renderPanel(root, f, vm, text, { onClose } = {}) {
   const closeBtn = el('button', { type: 'button', class: 'panel-close', 'aria-label': `${t.close}: ${f.label}`, text: '×' });
   if (onClose) closeBtn.addEventListener('click', onClose);
   root.append(el('span', { class: 'panel-grip', 'aria-hidden': 'true' }), el('div', { class: 'panel-head' }, title, closeBtn));
-  root.append(el('p', { class: 'panel-info', text: infoParts(f, vm, text).join(' · ') }));
+  root.append(el('p', { class: 'panel-info', text: infoParts(f, vm, text, { easy: true }).join(' · ') }));
 
   const stacks = f.tms?.stacks;
   if (!stacks) {
@@ -291,7 +332,9 @@ export function renderWhy(root, vm, text) {
   // 바람·대기정체(추정·예보)와 측정소·경보(측정값)를 다른 목록으로 — 측정값 목록은 점선 위 칸(S3 A). 측정값 목록 이름(B4)
   const items = whyItems(vm, text);
   const list = (kind, cls, label) => el('ul', { class: cls, 'aria-label': label }, items.filter((x) => x.kind === kind).map((x) => el('li', { text: x.text })));
-  root.replaceChildren(list('estimated', 'why-lines'), list('measured', 'why-lines why-measured', text.ui.why.measuredAria));
+  // R7 안내 줄은 추정 목록 바로 아래(바람·공기 머무름 설명) — 측정값 칸(점선)과 섞지 않는다
+  const notes = whyNotes(vm, text).map((t) => el('p', { class: 'advice-note', text: t }));
+  root.replaceChildren(list('estimated', 'why-lines'), ...notes, list('measured', 'why-lines why-measured', text.ui.why.measuredAria));
   const site = siteFailedText(vm.sites, text);
   if (site) root.append(el('p', { class: 'advice-note', text: site }));
 }

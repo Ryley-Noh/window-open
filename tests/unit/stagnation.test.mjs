@@ -108,7 +108,7 @@ const cardsMod = await load('js/ui/cards.js');
 const RULES_STAG = JSON.parse(readFileSync(new URL('../../config/rules.json', import.meta.url), 'utf8')).text.stagnation;
 const nl = need(cardsMod, 'stagnationLineText');
 test('STAG-LINE-1 rules.json 틀로 "대기정체: 높음 · 18시 발표"', nl, () => {
-  assert.equal(cardsMod.mod.stagnationLineText({ level: '높음', issuedAt: '2026120618' }, RULES_STAG), '대기정체: 높음 · 18시 발표');
+  assert.equal(cardsMod.mod.stagnationLineText({ level: '높음', issuedAt: '2026120618' }, RULES_STAG), '공기 머무름: 높음 · 18시 예보'); // UI-6 3.3 쉬운 말
 });
 // UI-3 바꿀 말(사람 승인 카드): 발표 시각은 0을 붙이지 않는다 — "06시 발표" → "6시 발표"(hourLabel과 같은 표기)
 test('STAG-LINE-2 18시 직후 앞 발표(6시)로 폴백 → pickStagnation 결과 그대로 "6시 발표"', { ...ni, ...nl, ...need(m, 'pickStagnation') }, () => {
@@ -118,12 +118,12 @@ test('STAG-LINE-2 18시 직후 앞 발표(6시)로 폴백 → pickStagnation 결
   const item = { date: prev, h3: '25', h6: '50', h9: '75', h12: '75', h15: '100' };
   const st = S.pickStagnation(item, now);
   assert.equal(st.issuedAt, '2026120606');
-  assert.equal(cardsMod.mod.stagnationLineText(st, RULES_STAG), `대기정체: ${st.level} · 6시 발표`);
+  assert.equal(cardsMod.mod.stagnationLineText(st, RULES_STAG), `공기 머무름: ${st.level} · 6시 예보`);
 });
 test('STAG-LINE-3 발표 시각이 없거나 형식이 다르면 시각 부분만 빼고 "대기정체: 보통"', nl, () => {
   const f = cardsMod.mod.stagnationLineText;
-  assert.equal(f({ level: '보통' }, RULES_STAG), '대기정체: 보통');
-  assert.equal(f({ level: '보통', issuedAt: '2026-12-06' }, RULES_STAG), '대기정체: 보통');
+  assert.equal(f({ level: '보통' }, RULES_STAG), '공기 머무름: 보통');
+  assert.equal(f({ level: '보통', issuedAt: '2026-12-06' }, RULES_STAG), '공기 머무름: 보통');
 });
 test('STAG-LINE-4 틀 약속: rules.json line을 \' · \'로 나누면 {hour}는 한 조각에만, {level}은 다른 조각에 (사람 결정 12/7, 검토 C-1)', () => {
   const parts = String(RULES_STAG.line).split(' · ');

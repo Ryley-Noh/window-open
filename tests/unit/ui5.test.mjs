@@ -2,7 +2,7 @@
 // UI5-TILES: stationTiles(station, text) — 측정소 6타일(순서·등급 키·자료 없음·확인 불가). 새 계산 없음
 // UI5-CARDS: 아래 3카드 데이터 — windCardData·topCardData·stagCardData(vm 값만, 정온·바람 오류·없음 포함)
 // UI5-PLACE: 자료 기준 시각 칩은 "판정 계산 자세히" 안, #source-badge는 첫 화면, 구역 안내 문장은 정해진 두 곳에만,
-//            지도 범례 기본 3개 + "영향권·농도 예측 아님", 답 카드에서 측정소 한 줄·대기정체 줄을 뺌
+//            지도 범례 기본 3개 + "퍼지는 범위 예측 아님"(UI-6 D2), 답 카드에서 측정소 한 줄·대기정체 줄을 뺌
 // UI5-TEXT: 새 문구 키 있음 + 금칙어 없음, 머리 띠 문구 = rules.json(하단 띠는 UI1-TEXT 그대로)
 // UI5-TARGET: 지도 사업장 버튼에 누르기 영역 클래스(24×24px 이상)
 // UI5-B: 여유 항목 B2(이름표 "외 {n}곳" → rules.json)·B4(whyItems kind, 측정값 목록 aria-label)
@@ -88,9 +88,9 @@ test('UI5-CARDS 바람 — 풍속(큰 글자) · 방향 · 관측 시각 · 꼬�
   const vm = demo('w4');
   assert.deepEqual(panel.mod.windCardData(vm, TEXT), {
     big: fill(B.windSpeed, { wsd: 3.2 }),
-    lines: [fill(B.windFrom, { vec: 340 }), OBS(vm), B.windTail],
+    lines: [fill(B.windFrom, { dir: '북북서' }), OBS(vm), B.windTail], // UI-6 3.3 각도 → 16방위 이름
   });
-  assert.equal(fill(B.windSpeed, { wsd: 3.2 }), '3.2 m/s');
+  assert.equal(fill(B.windSpeed, { wsd: 3.2 }), '초속 3.2m');
   assert.equal(OBS(vm), '11/29 15시 관측');
 });
 
@@ -130,13 +130,13 @@ test('UI5-CARDS 상위 3곳 — 사업장 없음 문장, 바람 오류면 null(�
   assert.equal(panel.mod.topCardData({ windError: true }, TEXT), null);
 });
 
-test('UI5-CARDS 대기정체 — 단계(큰 글자) + stagnationLineText, 없음·실패·필드 없음은 확인 불가', NC, () => {
-  assert.deepEqual(panel.mod.stagCardData(demo('calm'), TEXT), { big: '높음', line: '대기정체: 높음 · 6시 발표' });
+test('UI5-CARDS 대기정체 — 단계(큰 글자) + 예보 시각(UI-6), 없음·실패·필드 없음은 확인 불가', NC, () => {
+  assert.deepEqual(panel.mod.stagCardData(demo('calm'), TEXT), { big: '높음', line: '6시 예보' }); // UI-6 3.3 요약 칸 작은 글씨
   const unknown = { big: null, line: TEXT.stagnation.unknown };
   assert.deepEqual(panel.mod.stagCardData({ stagnation: null }, TEXT), unknown);
   assert.deepEqual(panel.mod.stagCardData(demo('w4'), TEXT), unknown);
   assert.deepEqual(panel.mod.stagCardData({ windError: true, stagnation: { level: '보통', issuedAt: '2026120718' } }, TEXT),
-    { big: '보통', line: '대기정체: 보통 · 18시 발표' }, '바람 오류여도 대기정체는 보인다');
+    { big: '보통', line: '18시 예보' }, '바람 오류여도 대기정체는 보인다');
 });
 
 test('UI5-CARDS 입력 vm을 바꾸지 않음', NC, () => {
@@ -162,9 +162,10 @@ test('UI5-PLACE 자료 기준 시각 칩(#source-times)은 "판정 계산 자세
 
 test('UI5-PLACE 그리드 — 답 카드가 지도보다 먼저(좁은 화면 순서), 측정소 타일은 답 카드 다음·펼치기 밖, 아래 3카드는 펼치기 위', () => {
   const why = at('id="fold-why"');
-  assert.ok(at('id="advice-card"') < at('class="col-map'), '답 카드가 지도보다 뒤');
+  assert.ok(at('id="advice-card"') < at('col-map'), '답 카드가 지도보다 뒤');
   assert.ok(at('id="station-card"') > at('id="advice-card"') && at('id="station-card"') < why, '측정소 타일 카드 자리');
-  for (const id of ['wind-card', 'top-card', 'stag-card']) assert.ok(at(`id="${id}"`) > 0 && at(`id="${id}"`) < why, `#${id} 자리`);
+  // UI-6: 바람·대기정체 카드는 답 카드 안 요약 3칸(#summary)으로, 상위 3곳은 오른쪽 열 #top-card로 옮김
+  for (const id of ['summary', 'top-card']) assert.ok(at(`id="${id}"`) > 0 && at(`id="${id}"`) < why, `#${id} 자리`);
   assert.ok(at('id="explain-card"') > why && at('id="explain-card"') < at('id="fold-calc"'), 'AI 해설은 두 펼치기 사이');
   assert.ok(at('id="map-wind"') > at('class="map-wrap') && at('id="map-wind"') < at('id="map-legend"'), '지도 위 바람 상자');
 });
@@ -173,9 +174,8 @@ test('UI5-PLACE 머리 띠 — 주소 입력·검색·반경·글자 크기·판
   const head = /<header[^>]*class="topbar"[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? '';
   for (const s of ['id="addr"', 'type="submit"', 'id="font-down"', 'id="font-up"', 'href="validation.html"', '<h1']) assert.ok(head.includes(s), `머리 띠에 ${s} 없음`);
   assert.ok(/<label[^>]*for="addr"/.test(head), '주소 입력 label');
-  const start = /<section[^>]*class="start"[^>]*>([\s\S]*?)<\/section>/.exec(html)?.[1] ?? '';
-  assert.ok(start.includes('data-example="deoksin"') && start.includes('<details class="scenarios'), '시작 본문 예시·시나리오');
-  assert.ok(!start.includes('id="addr"'), '시작 본문에 입력칸이 중복');
+  // UI-6: 시작 본문 없음 — 입력칸은 머리 띠에 하나뿐, 예시·시나리오는 발표용 줄(?demo, UI6-DEMO가 검사)
+  assert.equal((html.match(/id="addr"/g) ?? []).length, 1, '입력칸이 중복');
 });
 
 test('UI5-PLACE 구역 안내 문장(siteFailed)은 "왜 그런가요?"와 근거 표 아래 두 곳에서만 — 지도 범례에는 없음', () => {
@@ -197,11 +197,11 @@ test('UI5-PLACE siteFailedText — 조회 끝 + 실패 단지가 있을 때만',
 });
 
 const NL = need(mapMod, 'legendItems');
-test('UI5-PLACE 지도 범례 기본 3개 — 우리 집 · 지금 바람이 불어오는 쪽 · 영향권·농도 예측 아님 · 사업장(대략 위치)', NL, () => { // check-ignore
+test('UI5-PLACE 지도 범례 기본 3개 — 우리 집 · 지금 바람이 불어오는 쪽 (퍼지는 범위 예측 아님) · 사업장(대략 위치)', NL, () => {
   const items = mapMod.mod.legendItems(demo('w4'), TEXT, false);
   assert.equal(items.length, 3);
   assert.deepEqual(items.map((x) => x.text), [UI.map.legendSectorShort, UI.map.legendHomeShort, UI.map.legendFacilityShort]);
-  assert.ok(items[0].text.includes('지금 바람이 불어오는 쪽') && items[0].text.includes('영향권·농도 예측 아님')); // check-ignore
+  assert.ok(items[0].text.includes('지금 바람이 불어오는 쪽') && items[0].text.includes('퍼지는 범위 예측 아님')); // UI-6 D2 · R2(사람 12/9)
   // 정온 — 부채꼴이 없으므로 정온 안내가 그 자리
   assert.deepEqual(mapMod.mod.legendItems(demo('calm'), TEXT, false).map((x) => x.text), [TEXT.calmNote, UI.map.legendHomeShort, UI.map.legendFacilityShort]);
 });
@@ -222,8 +222,8 @@ test('UI5-PLACE 지도 범례 — 구역 조회 중 안내·배출 수준 5종�
 
 const NB = need(mapMod, 'windBoxText');
 test('UI5-PLACE 지도 위 바람 상자 — 범례(자세히)와 같은 값, 화살표는 바람이 가는 쪽, 정온은 mapInfo.calm', NB, () => {
-  assert.deepEqual(mapMod.mod.windBoxText(demo('w4'), TEXT), { text: fill(UI.map.windBox, { vec: 340, wsd: 3.2 }), rotate: 160 });
-  assert.equal(fill(UI.map.windBox, { vec: 340, wsd: 3.2 }), '바람 340°에서 불어옴 · 3.2m/s');
+  assert.deepEqual(mapMod.mod.windBoxText(demo('w4'), TEXT), { text: fill(UI.map.windBox, { dir: '북북서', wsd: 3.2 }), rotate: 160 });
+  assert.equal(fill(UI.map.windBox, { dir: '북북서', wsd: 3.2 }), '북북서쪽에서 불어와요 · 초속 3.2m'); // UI-6 3.3 각도 → 16방위
   assert.deepEqual(mapMod.mod.windBoxText(demo('calm'), TEXT), { text: TEXT.mapInfo.calm, rotate: null });
   assert.equal(mapMod.mod.windBoxText({ windError: true }, TEXT), null);
 });
@@ -239,14 +239,14 @@ test('UI5-PLACE 답 카드에 측정소 한 줄·대기정체 줄을 그리지 �
 // ---------- UI5-TEXT ----------
 const strings = (o) => (typeof o === 'string' ? [o] : o && typeof o === 'object' ? Object.values(o).flatMap(strings) : []);
 const FORBIDDEN = RULES.explain.forbidden;
-const ALLOWED = ['영향권·농도 예측 아님']; // check-ignore
+const ALLOWED = []; // UI-6 D2 — 범례 꼬리가 "퍼지는 범위 예측 아님"이 되어 허용 표현 없음(사람 12/9)
 const clean = (s) => ALLOWED.reduce((a, w) => a.split(w).join(''), String(s));
 
 test('UI5-TEXT 새 키 있음 + 금칙어 없음', () => {
   const want = {
-    head: ['radius', 'criteria', 'homeLink'],
+    head: ['radiusTime', 'criteria', 'homeLink'], // UI-6: 반경은 답 카드 머리 "주변 10km · ○시 기준"
     tiles: ['title', 'place', 'placeBare', 'chip'],
-    bottom: ['windTitle', 'windSpeed', 'windFrom', 'windObserved', 'windTail', 'stagTitle'],
+    bottom: ['windSpeed', 'windFrom', 'windObserved', 'windTail'], // UI-6: 칸 제목은 text.ui.summary
   };
   for (const [g, keys] of Object.entries(want)) for (const k of keys) assert.equal(typeof UI[g]?.[k], 'string', `text.ui.${g}.${k}`);
   for (const k of ['windBox', 'legendSectorShort', 'legendHomeShort', 'legendFacilityShort', 'labelMore']) assert.equal(typeof UI.map[k], 'string', `text.ui.map.${k}`);
@@ -258,9 +258,9 @@ test('UI5-TEXT 새 키 있음 + 금칙어 없음', () => {
   }
 });
 
-test('UI5-TEXT 머리 띠 문구 = rules.json(반경·판정 기준·처음으로)', () => {
+test('UI5-TEXT 머리 띠 문구 = rules.json(판정 기준·처음으로)', () => {
   const head = /<header[^>]*class="topbar"[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? '';
-  assert.ok(head.includes(`>${fill(UI.head.radius, { km: 10 })}<`), '반경 10km');
+  assert.ok(!head.includes('head-radius'), 'UI-6: 반경은 머리 띠에서 뺌');
   const esc = (t) => String(t).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   assert.match(head, new RegExp(`href="validation.html"[^>]*>${esc(UI.head.criteria)}<`));
   assert.match(head, new RegExp(`aria-label="${esc(UI.head.homeLink)}"`));
