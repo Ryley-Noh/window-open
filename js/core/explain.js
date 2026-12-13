@@ -151,18 +151,77 @@ export function validateExplain(output, input, { forbidden = [], openWords = [],
 
 // ---------- 실명 되돌리기 (12/5 사람 결정, 방식 A) ----------
 
+// UI-10 1 — 이름 마지막 글자의 받침: 'none' | 'rieul'(ㄹ) | 'other' | null(알 수 없음)
+// 끝의 공백·")"·"]"는 건너뛴다("OCI(주)" → "주"). ㈜는 "주"로 읽는다. 숫자·영문은 읽는 소리 기준
+const DIGIT_FINAL = { 0: 'other', 1: 'rieul', 2: 'none', 3: 'other', 4: 'none', 5: 'none', 6: 'other', 7: 'rieul', 8: 'rieul', 9: 'none' };
+export function finalConsonant(name) {
+  const s = String(name ?? '').replace(/[\s)\]]+$/, '');
+  const ch = s.slice(-1);
+  if (!ch) return null;
+  if (ch === '㈜') return 'none';
+  const code = ch.charCodeAt(0);
+  if (code >= 0xac00 && code <= 0xd7a3) {
+    const jong = (code - 0xac00) % 28;
+    return jong === 0 ? 'none' : jong === 8 ? 'rieul' : 'other';
+  }
+  if (ch >= '0' && ch <= '9') return DIGIT_FINAL[ch];
+  if (/[A-Za-z]/.test(ch)) {
+    const u = ch.toUpperCase();
+    return u === 'L' || u === 'R' ? 'rieul' : u === 'M' || u === 'N' ? 'other' : 'none';
+  }
+  return null;
+}
+
+// UI-10 1 — 조사 짝 [받침 없음, 받침 있음]. 로/으로는 받침이 ㄹ이면 "로"
+const JOSA_PAIRS = [['라고', '이라고'], ['랑', '이랑'], ['로', '으로'], ['가', '이'], ['는', '은'], ['를', '을'], ['와', '과']];
+const JOSA_LIST = JOSA_PAIRS.flat().sort((a, b) => b.length - a.length); // 긴 것 먼저(이라고 → 이)
+const JOSA_RE = `(?:${JOSA_LIST.join('|')})`;
+
+// 라벨 바로 뒤 글자들(rest)에서 조사 찾기 — 뒤에 한글이 바로 이어지면 조사가 아님("가장"). 단 로·으로 + 부터·서는 조사
+function josaAt(rest) {
+  for (const j of JOSA_LIST) {
+    if (!rest.startsWith(j)) continue;
+    const after = rest.slice(j.length);
+    if (!/^[가-힣]/.test(after)) return j;
+    if ((j === '로' || j === '으로') && /^(부터|서)/.test(after)) return j;
+  }
+  return '';
+}
+
+// 조사를 받침에 맞는 쪽으로. 받침을 알 수 없으면 그대로
+function fitJosa(josa, kind) {
+  if (!josa || !kind) return josa;
+  const pair = JOSA_PAIRS.find((p) => p.includes(josa));
+  if (pair[0] === '로' && kind === 'rieul') return '로';
+  return kind === 'none' ? pair[0] : pair[1];
+}
+
 // 출력의 label → 실명. 긴 라벨 먼저. 뒤에 영문·숫자가 이어지거나("사업장 AB") 앞에 한글·영문·숫자가 붙으면("미사업장 A")
 // 라벨이 아닌 것으로 보고 바꾸지 않는다(검토 S8). 한 번에 바꿔 실명 속 글자를 다시 바꾸지 않는다
+// UI-10 1: 라벨 바로 뒤 조사는 실명 마지막 글자 받침에 맞춘다(모델은 "A"에 맞춰 "가·는·를"을 붙임)
 export function restoreNames(output, nameMap = {}) {
   const labels = Object.keys(nameMap).filter(Boolean).sort((a, b) => b.length - a.length);
   if (!labels.length) return { ...output, things_to_check: [...(output.things_to_check ?? [])] };
-  const re = new RegExp(`(?<![가-힣A-Za-z0-9])(?:${labels.map(escapeRe).join('|')})(?![A-Za-z0-9])`, 'g');
-  const swap = (s) => String(s).replace(re, (m) => nameMap[m] ?? m);
+  const re = new RegExp(`(?<![가-힣A-Za-z0-9])(${labels.map(escapeRe).join('|')})(?![A-Za-z0-9])(${JOSA_RE})?`, 'g');
+  const swap = (s) => String(s).replace(re, (m, label, part = '', offset, str) => {
+    const name = nameMap[label];
+    if (name == null) return m;
+    const josa = part ? josaAt(str.slice(offset + label.length)) : '';
+    return name + fitJosa(josa, finalConsonant(name)) + part.slice(josa.length);
+  });
   return {
     summary: swap(output.summary),
     measured_vs_estimated: swap(output.measured_vs_estimated),
     things_to_check: (output.things_to_check ?? []).map(swap),
   };
+}
+
+// UI-10 2 — "확인할 일"은 행동만: 끝(마침표·느낌표·공백 제거 뒤)이 "세요"인 항목만 남긴다.
+// 남는 것이 없으면 원래 목록 그대로(빈 칸을 만들지 않음 — 형식 검사 THINGS_MIN 유지). 검사(validateExplain)와 별개
+export function keepActions(things = []) {
+  const list = [...things];
+  const acts = list.filter((t) => String(t).replace(/[\s.!?]+$/, '').endsWith('세요'));
+  return acts.length ? acts : list;
 }
 
 // ---------- 기본 해설 (PRD 11.5 템플릿) ----------
@@ -283,7 +342,11 @@ export function resolveExplain({ raw = null, error = null, input, nameMap = {}, 
   if (!reason) {
     const mapped = Object.values(nameMap).filter((n) => n && !(n in nameMap));
     const v = validateExplain(raw, input, { ...cfg, realNames: [...(cfg.realNames ?? []), ...mapped] });
-    if (v.ok) return { source: 'ai', reason: null, output: restoreNames(v.output, nameMap) };
+    // UI-10 2: 검사 통과 뒤 상태 설명 항목을 빼고(keepActions) 실명으로 되돌린다
+    if (v.ok) {
+      const acted = { ...v.output, things_to_check: keepActions(v.output.things_to_check) };
+      return { source: 'ai', reason: null, output: restoreNames(acted, nameMap) };
+    }
     reason = v.reason;
   }
   const tpl = fillTemplate(input, cfg.templates, { itemNames: cfg.itemNames });
