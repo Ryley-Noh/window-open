@@ -80,7 +80,7 @@
       "head": { "radiusTime": "주변 {radius}km · {time} 기준", "criteria": "어떻게 판단하나요?", "homeLink": "창문 열래? 말래? 처음 화면으로" },
       "tiles": { "title": "근처 측정소 공기", "place": "{name} 측정소 · 우리 집에서 약 {km}km", "placeBare": "{name} 측정소", "chip": "{time} 측정" },
       "summary": { "wind": "바람", "air": "동네 공기", "stay": "공기 머무름", "waiting": "주소를 고르면 보여요", "airUnknown": "확인하지 못했어요", "stayHint": "높을수록 공기가 잘 안 흩어져요" },
-      "empty": { "headline": "우리 집 주소를 넣어 주세요", "reason": "주소를 고르면 지금 창문을 열어도 될지 알려 드려요", "loading": "불러오는 중이에요…" },
+      "empty": { "headline": "우리 집 주소를 넣어 주세요", "reason": "울산 지역 주소를 고르면 지금 창문을 열어도 될지 알려 드려요", "loading": "불러오는 중이에요…" },
       "demo": {
         "label": "발표용 예시:",
         "fallbackLabel": "예시 위치로 보기",
@@ -142,7 +142,7 @@
         "windBox": "{dir}쪽에서 불어와요 · 초속 {wsd}m",
         "legendSectorShort": "지금 바람이 불어오는 쪽 (퍼지는 범위 예측 아님)",
         "title": "우리 집 주변 지도",
-        "startHint": "주소를 넣으면 우리 집 기준으로 보여 드려요",
+        "startHint": "지금은 울산 지역만 볼 수 있어요. 주소를 넣으면 우리 집 기준으로 보여 드려요",
         "initialView": { "lat": 35.50, "lng": 129.27, "level": 9 },
         "legendHomeShort": "우리 집",
         "legendFacilityShort": "사업장(대략 위치)",

@@ -22,10 +22,12 @@
         <span>창문 열래? 말래?</span>
       </a>
     </h1>
+    <!-- UI-7: 지금은 울산만 서비스(PRD 3장) — 로고 옆 작은 칩. 좁은 화면에서는 머리 띠가 줄바꿈되어 넘치지 않음 -->
+    <span class="region-chip">울산 지역</span>
     <div class="search-wrap">
       <form class="search" onsubmit="return false">
         <label for="addr" class="sr-only">주소</label>
-        <input id="addr" type="text" placeholder="우리 집 도로명 주소 (예: 삼산로 274)" autocomplete="off" aria-controls="addr-out" disabled>
+        <input id="addr" type="text" placeholder="울산 우리 집 도로명 주소 (예: 삼산로 274)" autocomplete="off" aria-controls="addr-out" disabled>
         <button type="submit" disabled>찾기</button>
       </form>
       <!-- 주소 검색 안내 줄·후보 목록(main.js가 채움) — 입력칸 아래 떠 있는 상자(화면을 밀지 않음). Esc·바깥을 누르면 닫힘 -->

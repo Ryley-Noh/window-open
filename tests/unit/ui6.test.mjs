@@ -47,7 +47,7 @@ test('UI6-FLOW emptyView — 처음 상태: 답 카드·요약 3칸·측정소 6
   assert.equal(v.headline, UI.empty.headline);
   assert.equal(v.reason, UI.empty.reason);
   assert.equal(v.headline, '우리 집 주소를 넣어 주세요');
-  assert.equal(v.reason, '주소를 고르면 지금 창문을 열어도 될지 알려 드려요');
+  assert.equal(v.reason, '울산 지역 주소를 고르면 지금 창문을 열어도 될지 알려 드려요'); // UI-7에서 바뀜
   assert.deepEqual(v.summary.map((s) => s.key), ['wind', 'air', 'stay']);
   assert.deepEqual(v.summary.map((s) => s.title), [UI.summary.wind, UI.summary.air, UI.summary.stay]);
   for (const s of v.summary) {
@@ -81,7 +81,7 @@ test('UI6-FLOW main.js — 처음 지도(initialView)·지도 위 안내·불러
   assert.ok(/startHint/.test(main) || /startHint/.test(read('js/ui/map.js')), '지도 위 안내(startHint) 없음');
   assert.ok(/\.advice-headline[\s\S]{0,80}focus\(/.test(main), '답 카드 큰 글씨로 포커스 옮기기 없음');
   assert.deepEqual(UI.map.initialView, { lat: 35.5, lng: 129.27, level: 9 });
-  assert.equal(UI.map.startHint, '주소를 넣으면 우리 집 기준으로 보여 드려요');
+  assert.equal(UI.map.startHint, '지금은 울산 지역만 볼 수 있어요. 주소를 넣으면 우리 집 기준으로 보여 드려요'); // UI-7에서 바뀜
 });
 
 // ---------- UI6-DIR ----------
@@ -352,7 +352,7 @@ test('UI6-TEXT 1·2단계 문구에 W-·°·m/s·Δ·허용각이 없음', () =>
 
 test('UI6-TEXT index.html 머리 띠 — 입력칸 안내·[찾기]·어떻게 판단하나요?, 반경 글자는 머리 띠에서 뺌', () => {
   const head = /<header[^>]*class="topbar"[^>]*>([\s\S]*?)<\/header>/.exec(html)?.[1] ?? '';
-  assert.match(head, /id="addr"[^>]*placeholder="우리 집 도로명 주소 \(예: 삼산로 274\)"/);
+  assert.match(head, /id="addr"[^>]*placeholder="울산 우리 집 도로명 주소 \(예: 삼산로 274\)"/);
   assert.match(head, /<button type="submit"[^>]*>찾기<\/button>/);
   assert.ok(head.includes(`>${UI.head.criteria}<`), '어떻게 판단하나요?');
   assert.ok(!head.includes('head-radius'), '머리 띠에 반경');
