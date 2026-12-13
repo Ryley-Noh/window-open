@@ -10,6 +10,7 @@
 //       대기정체 → judge 지역 가산·calmStagnant, 경보 → decideWindowAdvice W-1 + 배너. 실패하면 가산 0·"확인 불가"(PRD 10.4, 8.4.1)
 // F-27(PRD v0.8.4 10.2.8): 페이지가 열리면 대형 단지 4곳(data/complexes.json)의 연속지적도를 브이월드에서 받아(JSONP, js/api/vworld.js)
 //       메모리에서만 구역을 만든다(약관 제19조 ⑥ — 저장하지 않음). 오기 전·실패한 단지는 원으로 판정하고, 오면 다시 판정한다.
+// UI-7: 같은 때 울산 시도 경계도 1회 받아(메모리만) 지도의 울산 밖을 덮는다. 받기 전·실패면 울산 범위 상자 덮개. 그림만 — 판정과 무관.
 // 판정·점수·φ는 js/core가 계산하고, 여기서는 표시용 반올림과 모양 맞추기만 한다.
 import { getJSON, getText, loadDataGoKrConfig } from './util/http.js';
 import { judge, decideWindowAdvice } from './core/grade.js';
@@ -32,10 +33,10 @@ import { fetchTms } from './api/tms.js';
 import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderAdviceEmpty, renderSummary, renderStationCard, renderStationEmpty, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct, isFolded, createFontScale, fontStorage, applyLevelColors, siteFailedText, isDemoMode, nextFold, openFold, currentFold } from './ui/cards.js';
 import { buildExplainInput, resolveExplain } from './core/explain.js';
 import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
-import { renderMap, renderPlainMap, focusFacility, focusLabel, setMapDetail, mapDetail } from './ui/map.js';
+import { renderMap, renderPlainMap, focusFacility, focusLabel, setMapDetail, mapDetail, setMapMask } from './ui/map.js';
 import { createPanelState, renderPanel, renderWhy, renderTopCard, summaryTiles, emptyView } from './ui/panel.js';
-import { buildSite, toZone } from './core/sites.js';
-import { fetchComplexParcels, loadVworldKey } from './api/vworld.js';
+import { buildSite, toZone, sidoBoundary, maskRings } from './core/sites.js';
+import { fetchComplexParcels, loadVworldKey, fetchSidoFeatures } from './api/vworld.js';
 
 // F-UI 가상 시나리오 (판정 결과가 파일에 들어 있음)
 const DEMOS = {
@@ -1083,6 +1084,37 @@ async function startSites() {
 }
 
 startSites();
+
+// ---------- 울산 밖 지도 덮개 (UI-7, PRD 9.4.1·10.2.8·13장) ----------
+// 처음엔 울산 범위 상자 덮개, 시도 경계가 오면 경계 덮개 + 경계선으로 바꿔 그린다(판정·결과는 다시 그리지 않음 — 그림만).
+// 경계 좌표는 이 함수 안 변수와 지도 객체(map.js)에만 있다 — 파일·브라우저 저장소·http.js 캐시에 두지 않는다(약관 제19조 ⑥).
+async function startMask() {
+  let u;
+  try {
+    u = (await loadRules()).text.ui.map;
+  } catch {
+    return; // 규칙을 못 읽으면 화면 전체가 오류 안내 — 덮개 없이 둔다
+  }
+  const m = u.mask;
+  const spec = (boundary) => ({ rings: maskRings(boundary, u.ulsanBox, m.outerBox), outline: boundary, box: u.ulsanBox, maxLevel: u.maxLevel, opacity: m.opacity });
+  setMapMask(spec(null)); // 2.1 상자 덮개(경계를 받기 전·못 받으면 그대로)
+  const key = await loadVworldKey();
+  if (!key) { console.info('울산 경계: 조회 안 함(브이월드 키 없음) — 상자 덮개'); return; }
+  const t0 = performance.now();
+  try {
+    const features = await fetchSidoFeatures({ key, domain: location.origin, point: m.sidoPoint, timeoutMs: m.timeoutMs });
+    const b = sidoBoundary(features, { nameIncludes: m.sidoName, simplifyM: m.simplifyM, minAreaKm2: m.minAreaKm2 });
+    // 개수·걸린 시간만 남긴다(키·좌표 없음)
+    const st = b.stats ?? {};
+    if (b.error) { console.warn(`울산 경계를 쓰지 않음(${b.error}) — 상자 덮개`); return; }
+    console.info(`울산 경계: 조각 ${st.kept}/${st.pieces} · 꼭짓점 ${st.keptVertices}(원래 ${st.vertices}) · ${Math.round(performance.now() - t0)}ms`);
+    setMapMask(spec(b.rings));
+  } catch (e) {
+    console.warn('울산 경계 조회 실패 — 상자 덮개:', typeof e?.code === 'string' ? e.code : 'UNKNOWN');
+  }
+}
+
+startMask();
 
 document.querySelectorAll('[data-example]').forEach((btn) => {
   btn.addEventListener('click', () => showPlace(EXAMPLES[btn.dataset.example], btn));

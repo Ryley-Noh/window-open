@@ -335,3 +335,56 @@ export function maxBoundaryGapM(ringA, ringB, stepM = 10) {
   const one = (from, to) => Math.max(...dense(from).map((p) => boundaryDistanceM(p, to)));
   return Math.max(one(ringA, ringB), one(ringB, ringA));
 }
+
+// ---------- UI-7 울산 밖 지도 덮개 (그림만 — 판정 입력 아님) ----------
+// 시도 경계(브이월드 LT_C_ADSIDO_INFO, docs/api-facts.md 11.1절)도 연속지적도와 같이 앱 실행 때 받아 메모리에서만 쓴다(약관 제19조 ⑥).
+
+// 부호 있는 넓이(x = 경도, y = 위도 그대로 — 방향 판단용). 양수 = 반시계
+function signedArea(ring) {
+  let a = 0;
+  for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; a += p.lng * q.lat - q.lng * p.lat; }
+  return a / 2;
+}
+const withSign = (ring, positive) => ((signedArea(ring) > 0) === positive ? ring.slice() : ring.slice().reverse());
+
+// 상자 { south, west, north, east } → 반시계 링(남서 → 남동 → 북동 → 북서)
+const boxRing = (b) => [{ lat: b.south, lng: b.west }, { lat: b.south, lng: b.east }, { lat: b.north, lng: b.east }, { lat: b.north, lng: b.west }];
+
+// UI-7 2절 시도 경계 응답(features) 검사 → { rings: [[{lat,lng}]] 넓이 큰 순, stats } | { error, stats }
+// 응답이 1건이 아니면 'count', 이름(properties.ctp_kor_nm, 📄)에 cfg.nameIncludes가 없으면 'name'(사람 결정 12/11 — 포함 검사),
+// 조각마다 바깥 링을 cfg.simplifyM [m]로 단순화(Douglas–Peucker, simplifyRing)한 뒤 cfg.minAreaKm2 미만은 버림(사람 결정 12/11),
+// 남은 조각이 없으면 'no-rings'. 실패하면 화면은 울산 범위 상자 덮개(UI-7 2.1). stats에는 개수만(좌표 없음)
+export function sidoBoundary(features, cfg) {
+  const name = cfg?.nameIncludes;
+  if (typeof name !== 'string' || !name) throw new TypeError('sites: cfg.nameIncludes가 없음');
+  const simplifyM = needNum(cfg, 'simplifyM');
+  const minAreaKm2 = needNum(cfg, 'minAreaKm2');
+  const list = Array.isArray(features) ? features : [];
+  if (list.length !== 1) return { error: 'count', stats: { features: list.length } };
+  const nm = list[0]?.properties?.ctp_kor_nm;
+  if (typeof nm !== 'string' || !nm.includes(name)) return { error: 'name', stats: { features: 1 } };
+  const pieces = featureRings(list[0]);
+  let vertices = 0;
+  for (const r of pieces) vertices += r.length;
+  const kept = pieces.map((r) => simplifyRing(r, simplifyM))
+    .filter((r) => r.length >= 3)
+    .map((r) => ({ r, a: polygonAreaKm2(r) }))
+    .filter((x) => x.a >= minAreaKm2)
+    .sort((x, y) => y.a - x.a)
+    .map((x) => x.r);
+  const stats = { features: 1, pieces: pieces.length, kept: kept.length, vertices, keptVertices: kept.reduce((a, r) => a + r.length, 0) };
+  if (!kept.length) return { error: 'no-rings', stats };
+  return { rings: kept, stats };
+}
+
+// UI-7 2절 구멍 뚫린 덮개 다각형의 링 목록 [바깥, ...구멍]. 바깥 = outerBox(한반도를 덮는 큰 사각형, 시계 방향),
+// 구멍 = 울산 경계 조각들(없으면 울산 범위 상자 box — 2.1). 구멍은 반시계로 맞춰 바깥과 방향이 반대(카카오 Polygon 구멍). 입력은 바꾸지 않음
+export function maskRings(boundaryRings, box, outerBox) {
+  const holes = Array.isArray(boundaryRings) && boundaryRings.length ? boundaryRings : [boxRing(box)];
+  return [withSign(boxRing(outerBox), false), ...holes.map((r) => withSign(r, true))];
+}
+
+// UI-7 1절 지도 중심 되돌림 — 상자 안(경계 포함)이면 그대로, 밖이면 상자 위 가장 가까운 점(위도·경도 각각 자르기)
+export function clampToBox(p, box) {
+  return { lat: Math.min(box.north, Math.max(box.south, p.lat)), lng: Math.min(box.east, Math.max(box.west, p.lng)) };
+}

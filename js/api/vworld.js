@@ -1,5 +1,6 @@
 // @fixture none (약관 제19조 ⑥ — 브이월드 응답은 저장할 수 없어 fixture를 두지 않는다. 응답 검사는 js/core/sites.js readPage를 가짜 응답으로 테스트, SITE-6)
 // js/api/vworld.js — 브이월드 2D 데이터 API 연속지적도(LP_PA_CBND_BUBUN) JSONP 조회 (PRD v0.8.4 10.2.8, F-27 방식 D)
+//   + UI-7 광역시도 경계(LT_C_ADSIDO_INFO, docs/api-facts.md 11.1절) 1회 — 울산 밖 지도 덮개용(그림만, 메모리만)
 // 브라우저 fetch는 CORS로 막히고 JSONP(callback)만 된다(V-15 ✅). JSONP는 앱 안에서 이 파일 한 곳에만 둔다(.claude/rules/api.md 예외).
 //   - 요청마다 고유 콜백 이름, 시간 초과, 끝나면 <script>와 전역 콜백을 지운다
 //   - 응답은 readPage(js/core/sites.js)로 검사한 뒤 쓴다. 오류는 코드만 돌려준다(error.text·URL·키를 싣지 않음)
@@ -11,6 +12,7 @@ import { createLimiter } from '../util/limit.js';
 
 const ENDPOINT = 'https://api.vworld.kr/req/data';
 const LAYER = 'LP_PA_CBND_BUBUN';
+const SIDO_LAYER = 'LT_C_ADSIDO_INFO'; // UI-7 api-facts 11.1절 ✅
 const PAGE_SIZE = 1000; // 문서 최대(api-facts 11절)
 // 시간 초과·오류 뒤 남겨 둔 빈 전역 콜백을 지우기까지 기다리는 시간(검토 B2, 사람 결정 12/4 — 60초)
 const LATE_CALLBACK_MS = 60000;
@@ -66,9 +68,9 @@ function jsonp(url, timeoutMs) {
   });
 }
 
-function requestUrl({ key, domain, box, page }) {
+function requestUrl({ key, domain, box, page, layer = LAYER }) {
   const q = new URLSearchParams({
-    service: 'data', version: '2.0', request: 'GetFeature', data: LAYER,
+    service: 'data', version: '2.0', request: 'GetFeature', data: layer,
     format: 'json', errorFormat: 'json', crs: 'EPSG:4326',
     geomFilter: box, size: String(PAGE_SIZE), page: String(page),
   });
@@ -120,4 +122,13 @@ export async function fetchComplexParcels(complexes, { key, domain, params, requ
     ? { complex: complexes[i], ok: true, features: s.value }
     : { complex: complexes[i], ok: false, code: typeof s.reason?.code === 'string' ? s.reason.code : 'UNKNOWN' }));
   return { results, calls: count.calls, stopped: stop.code };
+}
+
+// UI-7 2절 광역시도 경계 1회 — geomFilter=POINT(경도 위도)(api-facts 11.1절 ✅: 점을 품은 시도 1건, JSONP 1회로 모두 받음)
+// 반환: 응답 features 배열(메모리만 — 검사·단순화는 main.js가 js/core/sites.js sidoBoundary로). NOT_FOUND면 빈 배열
+// 오류는 코드만(readPage와 같은 코드 | TIMEOUT | NETWORK | BAD_RESPONSE) — 실패하면 화면은 울산 범위 상자 덮개(2.1)
+// request(url, timeoutMs)는 시험용 주입점(node 테스트) — 앱은 넘기지 않아 JSONP를 쓴다
+export async function fetchSidoFeatures({ key, domain, point, timeoutMs, request = jsonp }) {
+  const url = requestUrl({ key, domain, box: `POINT(${point.lng} ${point.lat})`, page: 1, layer: SIDO_LAYER });
+  return readPage(await request(url, timeoutMs)).features;
 }

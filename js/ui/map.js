@@ -5,6 +5,7 @@ import { destination, haversineKm } from '../core/geo.js';
 import { ADJACENT_EXTRA_DEG } from '../core/rules.js';
 import { levelStyle, precisionLabel, LEVEL_ORDER, fillTemplate, facilityButton, FAC_NEUTRAL, windDirName } from './cards.js'; // FAC_NEUTRAL: UI-2 기본 지도 사업장 색(값은 cards.js 한 곳, UI-3 S14)
 import { renderMapInfo } from './panel.js';
+import { clampToBox } from '../core/sites.js';
 
 const RING_KM = [5, 10];         // PRD 10.8 거리 링 5/10km (v0.8.2, 판정 거리 구간 8.3 (7) ②와 같은 값)
 const ARC_SEGMENTS = 16;         // PRD 10.8 호를 16등분해 꼭짓점 계산
@@ -14,6 +15,16 @@ const SECTOR_COLOR = '#7c3aed';
 const START_FILL_OPACITY = 0.04;  // UI-6 D1 B 처음 지도 — 울산 사업장 대략 위치를 중립색 원 테두리로 옅게(이름표·부채꼴 없음)
 const START_STROKE_OPACITY = 0.55;
 const KAKAO_WAIT_MS = 5000;      // SDK 준비를 기다리는 최대 시간 — 넘으면 표만 보여 준다
+
+// UI-7 울산 밖 덮개·울산 경계선(카드 1장 색·굵기, 불투명도는 rules.json ui.map.mask.opacity) — 그림만, 판정과 무관
+const MASK_COLOR = '#f3f6fb';
+const OUTLINE_COLOR = '#6d28d9';
+const OUTLINE_WEIGHT = 2;
+const OUTLINE_OPACITY = 0.8;
+// 그리는 순서(zIndex): 지도 바탕·거리 링(기본) < 덮개 < 경계선 < 부채꼴·사업장(사람 결정 12/11 — 거리 링은 덮개 아래)
+const Z_MASK = 1;
+const Z_OUTLINE = 2;
+const Z_ABOVE = 3;
 
 const FAC_STROKE = 2;             // 사업장 도형 테두리 굵기(화면 표시용)
 const FAC_STROKE_FOCUS = 5;       // F-UI2 표에서 고른 사업장 테두리 — 색만으로 강조하지 않도록 굵기를 함께 바꾼다
@@ -38,7 +49,13 @@ let lastLegend = null;            // { legendEl, vm, text } — 토글 때 범�
 export const LABEL_MERGE_KM = 0;
 
 let map = null;
+let mapsRef = null;   // 준비된 kakao.maps — 덮개가 늦게 와도(setMapMask) 다시 그릴 때 쓴다
 let resizeObs = null; // UI-1 지도 컨테이너 크기 감시(relayout) — 지도 하나에 하나
+// UI-7 덮개 상태(메모리만 — 경계 좌표를 저장하지 않음, 약관 제19조 ⑥). clearDrawn과 따로 두어 결과를 다시 그려도 남는다
+// maskSpec: { rings: [바깥, ...구멍](sites.js maskRings), outline: [[{lat,lng}]] | null(상자 덮개), box, maxLevel, opacity }
+let maskSpec = null;
+let maskObjs = [];
+const attribState = { sites: false, text: null }; // 늘 보이는 출처 줄(#map-attrib) — 구역·행정 경계
 let drawn = [];                  // 다시 그릴 때 지울 지도 객체들
 let labelDrawn = [];             // F-UI2 이름표·대표점 — 고른 사업장이 바뀌면 이것만 다시 그린다
 // F-UI2 사업장 id → { objects: 도형들, label: 이름표 요소, pos: 이름표 위치 }. 표 버튼이 id로 찾는다(이름표 문자열 아님)
@@ -234,13 +251,60 @@ function renderLegend(legendEl, vm, text) {
     li.append(it.text);
     legendEl.append(li);
   }
-  // F-27 구역을 그렸으면 출처(약관 제13조 ⑧) — 범례 항목이 아니라 늘 보이는 작은 줄(UI-5)
-  const attrib = document.getElementById('map-attrib');
-  if (attrib) {
-    const on = !!text.siteAttribution && vm.facilities.some((f) => f.shapes?.some((s) => s.origin === 'vworld'));
-    attrib.textContent = on ? text.siteAttribution : '';
-    attrib.hidden = !on;
+  // F-27 구역을 그렸으면 출처(약관 제13조 ⑧) — 범례 항목이 아니라 늘 보이는 작은 줄(UI-5). UI-7 행정 경계 출처도 같은 줄
+  attribState.sites = vm.facilities.some((f) => f.shapes?.some((s) => s.origin === 'vworld'));
+  updateAttrib(text);
+}
+
+// UI-7 2절 출처 줄 문구(순수 함수) — 구역(siteAttribution)·행정 경계(ui.map.mask.attribution)를 " · "로 합침. 둘 다 없으면 ''
+export function attributionText({ sites, boundary }, text) {
+  const parts = [];
+  if (sites && text.siteAttribution) parts.push(text.siteAttribution);
+  if (boundary && text.ui?.map?.mask?.attribution) parts.push(text.ui.map.mask.attribution);
+  return parts.join(' · ');
+}
+
+// 행정 경계는 지도에 경계선을 실제로 그렸을 때만(상자 덮개·지도 실패면 표기하지 않음)
+function updateAttrib(text = attribState.text) {
+  attribState.text = text ?? attribState.text;
+  const el = document.getElementById('map-attrib');
+  if (!el || !attribState.text) return;
+  const s = attributionText({ sites: attribState.sites, boundary: !!(map && maskSpec?.outline?.length) }, attribState.text);
+  el.textContent = s;
+  el.hidden = !s;
+}
+
+// UI-7 1·2절 덮개(구멍 뚫린 다각형 1개)·경계선·최대 축소 수준 — 지도 객체에 한 번 그리고 결과를 다시 그려도 남긴다
+// 덮개에는 이벤트를 달지 않는다(사업장 누르기는 덮개 위 도형·이름표가 받음)
+function drawMask(maps) {
+  maskObjs.forEach((o) => o.setMap(null));
+  maskObjs = [];
+  if (!map || !maskSpec) { updateAttrib(); return; }
+  if (maskSpec.maxLevel) map.setMaxLevel(maskSpec.maxLevel);
+  const L = (p) => new maps.LatLng(p.lat, p.lng);
+  maskObjs.push(new maps.Polygon({ map, path: maskSpec.rings.map((r) => r.map(L)), strokeWeight: 0,
+    fillColor: MASK_COLOR, fillOpacity: maskSpec.opacity, zIndex: Z_MASK }));
+  for (const r of maskSpec.outline ?? []) {
+    maskObjs.push(new maps.Polyline({ map, path: [...r, r[0]].map(L), strokeWeight: OUTLINE_WEIGHT,
+      strokeColor: OUTLINE_COLOR, strokeOpacity: OUTLINE_OPACITY, zIndex: Z_OUTLINE }));
   }
+  updateAttrib();
+}
+
+// UI-7 1절 지도 중심이 울산 범위 상자 밖이면 상자 안 가장 가까운 점으로 부드럽게 되돌림(dragend·zoom_changed)
+function keepInBox() {
+  const box = maskSpec?.box;
+  if (!map || !mapsRef || !box) return;
+  const c = map.getCenter();
+  const p = { lat: c.getLat(), lng: c.getLng() };
+  const q = clampToBox(p, box);
+  if (q.lat !== p.lat || q.lng !== p.lng) map.panTo(new mapsRef.LatLng(q.lat, q.lng));
+}
+
+// UI-7 main.js 입구 — 처음엔 상자 덮개, 경계가 오면 경계 덮개로 바꿔 그림(판정은 다시 하지 않음). 지도가 아직 없으면 만들 때 그린다
+export function setMapMask(spec) {
+  maskSpec = spec ?? null;
+  if (map && mapsRef) { drawMask(mapsRef); keepInBox(); }
 }
 
 // UI-2 "지도 자세히" 켜고 끄기 — 지도를 다시 그리지 않고 층만 붙였다 뗀다(F-UI2 이름표·강조·연결은 그대로)
@@ -427,8 +491,10 @@ async function ensureMap(mapEl, center, level, text, isCurrent, fallback = text.
     console.warn(e.message);
     // 대체 문구가 지도 DOM을 지우므로 다음에 SDK가 준비되면 지도를 새로 만든다
     drawn = [];
+    maskObjs = [];
     map = null;
     focusState.map = null;
+    updateAttrib(); // 경계선이 없어졌으므로 행정 경계 출처를 뺀다(UI-7 검토 R1)
     mapEl.replaceChildren();
     const p = document.createElement('p');
     p.className = 'map-fallback';
@@ -438,9 +504,14 @@ async function ensureMap(mapEl, center, level, text, isCurrent, fallback = text.
     return null;
   }
   if (!isCurrent()) return null;
+  mapsRef = maps;
   if (!map) {
     mapEl.replaceChildren(); // 이전 실패 때 넣은 대체 문구를 지운다
     map = new maps.Map(mapEl, { center: new maps.LatLng(center.lat, center.lng), level });
+    // UI-7 덮개·최대 축소·되돌림 — 지도 객체마다 한 번(덮개가 아직 없으면 setMapMask가 나중에 그림)
+    maps.event.addListener(map, 'dragend', keepInBox);
+    maps.event.addListener(map, 'zoom_changed', keepInBox);
+    drawMask(maps);
     // UI-1 컨테이너 크기가 바뀌면(격자 폭·창 크기·숨김 → 보임) 다시 맞춘다 — 지도가 잘리거나 회색으로 남지 않게
     // 지도를 다시 만들면(SDK 실패 뒤 재시도) 앞 옵저버는 끊는다(검토: 누적 방지)
     if (typeof ResizeObserver === 'function') {
@@ -489,8 +560,8 @@ export async function renderPlainMap(mapEl, legendEl, { facilities = [], home = 
   };
   legendEl.replaceChildren(...(home ? [li('lg-home', '⌂', u.legendHomeShort)] : []),
     ...(facilities.length ? [li('lg-zone lg-neutral', '', u.legendFacilityShort)] : []));
-  const attrib = document.getElementById('map-attrib');
-  if (attrib) { attrib.hidden = true; attrib.textContent = ''; }
+  attribState.sites = false; // 판정 없는 지도는 구역 출처 없음(행정 경계 출처는 경계선을 그렸으면 남김, UI-7)
+  updateAttrib(text);
   renderWindBox(document.getElementById('map-wind'), null, text);
   infoState.byId = new Map();
   showInfo(null);
@@ -503,7 +574,7 @@ export async function renderPlainMap(mapEl, legendEl, { facilities = [], home = 
   focusState.map = map;
   const L = (p) => new maps.LatLng(p.lat, p.lng);
   const keep = (o) => { o.setMap(map); drawn.push(o); return o; };
-  const style = { strokeWeight: 1.5, strokeColor: FAC_NEUTRAL, strokeOpacity: START_STROKE_OPACITY, fillColor: FAC_NEUTRAL, fillOpacity: START_FILL_OPACITY };
+  const style = { strokeWeight: 1.5, strokeColor: FAC_NEUTRAL, strokeOpacity: START_STROKE_OPACITY, fillColor: FAC_NEUTRAL, fillOpacity: START_FILL_OPACITY, zIndex: Z_ABOVE };
   for (const f of facilities) {
     for (const s of f.shapes ?? []) {
       if (s.type === 'circle') keep(new maps.Circle({ center: L(s), radius: s.r_km * 1000, ...style }));
@@ -543,7 +614,7 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
   focusState.map = map;
   const keep = (o) => { o.setMap(map); drawn.push(o); return o; };
 
-  // 거리 링 (선택 반경 이하만) — UI-2 "지도 자세히"에서만 보임(applyDetail)
+  // 거리 링 (선택 반경 이하만) — UI-2 "지도 자세히"에서만 보임(applyDetail). UI-7 zIndex 기본값 = 덮개 아래(사람 결정 12/11)
   for (const km of RING_KM.filter((k) => k <= vm.radius_km)) {
     detailObjs.rings.push(keep(new maps.Circle({ center: L(home), radius: km * 1000, strokeWeight: 1, strokeColor: '#374151',
       strokeOpacity: 0.6, strokeStyle: 'dash', fillOpacity: 0 })));
@@ -554,9 +625,9 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
   if (!vm.wind.calm) {
     const { vec, phi } = vm.wind;
     detailObjs.adjacent.push(keep(new maps.Polygon({ path: sectorPath(home, vec, phi + ADJACENT_EXTRA_DEG, vm.radius_km).map(L),
-      strokeWeight: 0, fillColor: SECTOR_COLOR, fillOpacity: ADJ_OPACITY })));
+      strokeWeight: 0, fillColor: SECTOR_COLOR, fillOpacity: ADJ_OPACITY, zIndex: Z_ABOVE })));
     keep(new maps.Polygon({ path: sectorPath(home, vec, phi, vm.radius_km).map(L),
-      strokeWeight: 1, strokeColor: SECTOR_COLOR, strokeOpacity: 0.5, fillColor: SECTOR_COLOR, fillOpacity: SECTOR_OPACITY }));
+      strokeWeight: 1, strokeColor: SECTOR_COLOR, strokeOpacity: 0.5, fillColor: SECTOR_COLOR, fillOpacity: SECTOR_OPACITY, zIndex: Z_ABOVE }));
   }
 
   // 사업장 대략 위치 — 원·구역(핀 금지). 도형은 모두 그린다. 이름표·대표점은 아래 drawLabels(F-UI2 3단계)
@@ -564,7 +635,7 @@ export async function renderMap(mapEl, legendEl, vm, text, isCurrent = () => tru
     const lv = levelStyle(f.level_pct);
     const objects = [];
     for (const s of f.shapes) {
-      const style = { strokeWeight: FAC_STROKE, strokeColor: lv.color, strokeOpacity: 0.9, fillColor: lv.color, fillOpacity: 0.2 };
+      const style = { strokeWeight: FAC_STROKE, strokeColor: lv.color, strokeOpacity: 0.9, fillColor: lv.color, fillOpacity: 0.2, zIndex: Z_ABOVE };
       const obj = s.type === 'circle'
         ? keep(new maps.Circle({ center: L(s), radius: s.r_km * 1000, ...style }))
         : keep(new maps.Polygon({ path: s.rings.map((r) => r.map(L)), ...style }));

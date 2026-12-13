@@ -59,6 +59,14 @@
   <button id="runNext" type="button" disabled>② 다음 쪽</button>
   <p class="muted">문서: 상자(BOX)·다각형은 면적 2km²를 넘으면 안 되고, size는 최대 1000. 한 변 1.4km = 1.96km².</p>
 
+  <h2>2-1. 시도 경계 (UI-7)</h2>
+  <p class="muted">
+    광역시도 경계 <code>LT_C_ADSIDO_INFO</code>를 <code>POINT(129.31 35.54)</code>로 조회한다. fetch는 막히는 것이 확인됐으므로(12/4) <b>JSONP 1회만</b> 보낸다.
+    요청 형식·필드 근거: 브이월드 개발자센터 「2D데이터 API 2.0 › 광역시도」 <code>https://www.vworld.kr/dev/v4dv_2ddataguide2_s002.do?svcIde=adsido</code> (2026-12-11 확인).
+    경계 좌표는 이 화면의 메모리에서만 세고, 요약에는 개수·크기·예/아니요만 남긴다.
+  </p>
+  <button id="runSido" type="button">③ 시도 경계 조회</button>
+
   <h2>3. 보고서용 요약 (키 없음)</h2>
   <button id="copy" type="button" disabled>요약 복사</button>
   <p class="muted">요약에는 지번 예시가 들어 있다 — 보고서에 붙일 때는 가짜 지번 예시로 바꾼다(원문은 저장하지 않음).</p>
@@ -73,10 +81,17 @@
 // 응답 구조(status·record·page·result.featureCollection, error.code)도 같은 문서 기준이며, 실제 모양은 이 도구로 확인한다.
 // 이 도구는 연결 가능 여부를 보려고 fetch를 직접 부른다(앱 런타임은 브이월드를 부르지 않는다).
 
+import { featureRings, simplifyRing, polygonAreaKm2 } from '../js/core/sites.js';
+
 const ENDPOINT = 'https://api.vworld.kr/req/data';
 const LAYER = 'LP_PA_CBND_BUBUN';
 const CRS = 'EPSG:4326';
 const HOME = { name: '고려아연㈜온산제련소', lat: 35.430406, lng: 129.346188 };
+// UI-7 시도 경계 확인용 — 카드(tasks/UI-7.md 2장)의 후보값·제안값
+const SIDO_LAYER = 'LT_C_ADSIDO_INFO';
+const SIDO_POINT = { lat: 35.54, lng: 129.31 };
+const ULSAN_BOX = { south: 35.32, west: 128.96, north: 35.73, east: 129.47 };
+const SIMPLIFY_M = [20, 50, 100];
 const TIMEOUT_MS = 15000;
 const RAW_HEAD = 3000; // 화면에 보일 원문 앞부분 글자 수
 const KEY_ERRORS = new Set(['INVALID_KEY', 'INCORRECT_KEY', 'UNAVAILABLE_KEY', 'OVER_REQUEST_LIMIT']);
@@ -168,6 +183,53 @@ function summarize(j) {
   };
 }
 
+// UI-7 시도 경계 응답 → 이름·조각·꼭짓점·크기·단순화 결과(좌표는 돌려주지 않음)
+function summarizeSido(j) {
+  const feats = j?.response?.result?.featureCollection?.features ?? [];
+  return feats.map((f) => {
+    const rings = featureRings(f).sort((a, b) => polygonAreaKm2(b) - polygonAreaKm2(a));
+    const pts = rings.flat();
+    const polys = f?.geometry?.type === 'MultiPolygon' ? f.geometry.coordinates : [f?.geometry?.coordinates ?? []];
+    // 부호 있는 넓이(경도 = x, 위도 = y): 양수면 반시계 방향
+    const signed = (r) => r.reduce((a, p, i) => { const q = r[(i + 1) % r.length]; return a + p.lng * q.lat - q.lng * p.lat; }, 0);
+    const out = [];
+    if (pts.some((p) => p.lat < ULSAN_BOX.south)) out.push('남');
+    if (pts.some((p) => p.lat > ULSAN_BOX.north)) out.push('북');
+    if (pts.some((p) => p.lng < ULSAN_BOX.west)) out.push('서');
+    if (pts.some((p) => p.lng > ULSAN_BOX.east)) out.push('동');
+    const t0 = performance.now();
+    const simplified = SIMPLIFY_M.map((m) => {
+      const left = rings.map((r) => simplifyRing(r, m)).filter((r) => r.length >= 3);
+      return { m, rings: left.length, vertices: left.reduce((a, r) => a + r.length, 0), largest: left[0]?.length ?? 0 };
+    });
+    return {
+      props: f?.properties ?? {},
+      geomType: f?.geometry?.type ?? '(없음)',
+      pieces: rings.length,
+      innerRings: polys.reduce((a, p) => a + Math.max(0, (p?.length ?? 0) - 1), 0),
+      vertices: pts.length,
+      largestVertices: rings[0]?.length ?? 0,
+      areasKm2: rings.slice(0, 5).map((r) => Math.round(polygonAreaKm2(r) * 100) / 100),
+      direction: rings[0] ? (signed(rings[0]) > 0 ? '반시계' : '시계') : '(없음)',
+      outsideBox: out,
+      simplified,
+      simplifyMs: Math.round(performance.now() - t0),
+    };
+  });
+}
+
+// UI-7 화면·요약 공통 줄 [제목, 값]
+function sidoRows(sido) {
+  return sido.flatMap((x, i) => [
+    [`시도 ${i + 1} 속성`, JSON.stringify(x.props)],
+    ['도형', `${x.geomType} · 조각 ${x.pieces}개 · 안쪽 링 ${x.innerRings}개 · 가장 큰 조각 ${x.direction} 방향`],
+    ['꼭짓점', `모두 ${x.vertices}개 · 가장 큰 조각 ${x.largestVertices}개`],
+    ['조각 넓이 km² (큰 순서 5개까지)', x.areasKm2.join(' / ')],
+    ['단순화', `${x.simplified.map((v) => `${v.m}m → 조각 ${v.rings}개·꼭짓점 ${v.vertices}개(가장 큰 조각 ${v.largest})`).join(' / ')} · 계산 ${x.simplifyMs} ms`],
+    ['울산 상자(카드 제안값) 안에 모두 들어오나', x.outsideBox.length ? `아니요 — ${x.outsideBox.join('·')}쪽이 상자 밖` : '예'],
+  ]);
+}
+
 function hasNext(sum) {
   const cur = Number(sum.page?.current), tot = Number(sum.page?.total);
   return Number.isFinite(cur) && Number.isFinite(tot) && cur < tot;
@@ -183,7 +245,7 @@ function verdictOf(sum) {
   return [`알 수 없는 상태 (${sum.status})`, 'mid'];
 }
 
-async function run(label, params) {
+async function run(label, params, { jsonpOnly = false } = {}) {
   const raw = $('key').value.trim();
   if (!raw) { $('status').textContent = '키를 먼저 넣어 주세요.'; return null; }
   const domain = $('domain').value.trim();
@@ -194,7 +256,10 @@ async function run(label, params) {
 
   const t0 = performance.now();
   const out = { label, params, domain, url: safeUrl, transport: 'fetch', http: null, verdict: '', cls: 'mid', bodyText: '', json: null, sum: null, note: '' };
-  try {
+  if (jsonpOnly) {
+    try { out.json = await jsonp(url); out.transport = 'jsonp'; }
+    catch (e) { out.transport = 'jsonp'; out.verdict = e.message; out.cls = 'bad'; }
+  } else try {
     const res = await timedFetch(url, {});
     out.http = res.status;
     out.bodyText = await res.text();
@@ -216,11 +281,19 @@ async function run(label, params) {
   if (out.json) {
     out.sum = summarize(out.json);
     const [v, c] = verdictOf(out.sum);
-    out.verdict = out.transport === 'jsonp' ? `${out.verdict} · JSONP: ${v}` : v;
-    out.cls = out.transport === 'jsonp' ? 'mid' : c;
+    const afterFetch = out.transport === 'jsonp' && !jsonpOnly;
+    out.verdict = afterFetch ? `${out.verdict} · JSONP: ${v}` : v;
+    out.cls = afterFetch ? 'mid' : c;
     if (!out.bodyText) out.bodyText = JSON.stringify(out.json);
   }
-  out.ms = Math.round(performance.now() - t0);
+  out.ms = Math.round(performance.now() - t0); // 단순화 계산 시간은 넣지 않는다
+  if (out.json && params.data === SIDO_LAYER) {
+    out.sido = [['응답 크기', `${out.bodyText.length.toLocaleString('ko-KR')}자`], ...sidoRows(summarizeSido(out.json))];
+    // UI-7 검토 C2(사람 결정 12/13): 시도 경계는 요약만 — 원문·첫 좌표를 화면·메모리에 남기지 않는다(약관 제19조 ⑥)
+    out.bodyText = '';
+    out.json = null;
+    if (out.sum) out.sum.firstCoord = null;
+  }
 
   render(out, raw);
   record(out, raw);
@@ -255,6 +328,7 @@ function render(out, raw) {
     row('요청 URL (키 가림)', out.url),
   );
   if (out.note) t.append(row('비고', mask(out.note, raw)));
+  if (out.sido) t.append(...out.sido.map(([k, v]) => row(k, v)));
   if (s) {
     t.append(
       row('status / error', `${s.status}${s.error ? ` / ${mask(JSON.stringify(s.error), raw)}` : ''}`),
@@ -271,7 +345,9 @@ function render(out, raw) {
     );
   }
   const pre = document.createElement('pre');
-  pre.textContent = mask(out.bodyText.slice(0, RAW_HEAD), raw) + (out.bodyText.length > RAW_HEAD ? `\n… (전체 ${out.bodyText.length}자 중 앞 ${RAW_HEAD}자)` : '');
+  pre.textContent = out.sido
+    ? '(시도 경계 원문은 보이지 않음 — 위 요약만, UI-7 검토 C2)'
+    : mask(out.bodyText.slice(0, RAW_HEAD), raw) + (out.bodyText.length > RAW_HEAD ? `\n… (전체 ${out.bodyText.length}자 중 앞 ${RAW_HEAD}자)` : '');
   sec.append(h, t, pre);
   $('runs').prepend(sec);
 }
@@ -284,6 +360,7 @@ function record(out, raw) {
     `- 판정: ${out.verdict} (전송 ${out.transport}, HTTP ${out.http ?? '읽을 수 없음'}, ${out.ms} ms)`,
     `- 요청: ${out.url}`,
     ...(out.note ? [`- 비고: ${mask(out.note, raw)}`] : []),
+    ...(out.sido ? out.sido.map(([k, v]) => `- ${k}: ${mask(v, raw)}`) : []),
     ...(s ? [
       `- status ${s.status}${s.error ? ` / error ${JSON.stringify(s.error)}` : ''} · record ${JSON.stringify(s.record)} · page ${JSON.stringify(s.page)} · 다음 쪽 ${s.page ? (hasNext(s) ? '있음' : '없음') : '판단 불가'}`,
       `- 필지 ${s.count}건 · 도형 ${s.geomTypes.join(',')} · featureCollection.crs ${JSON.stringify(s.fcCrs)}`, // 첫 좌표는 넣지 않는다 — 보고서에 붙이면 좌표가 저장소에 남음(검토 12/4)
@@ -300,6 +377,8 @@ function record(out, raw) {
 
 $('runPoint').addEventListener('click', () => run('① 점 조회 (경도 위도)', { geomFilter: `POINT(${HOME.lng} ${HOME.lat})`, size: '10', page: '1' }));
 $('runPointSwap').addEventListener('click', () => run('①′ 점 조회 (위도 경도 — 축 순서 확인용)', { geomFilter: `POINT(${HOME.lat} ${HOME.lng})`, size: '10', page: '1' }));
+
+$('runSido').addEventListener('click', () => run('③ 시도 경계 조회 (UI-7)', { data: SIDO_LAYER, geomFilter: `POINT(${SIDO_POINT.lng} ${SIDO_POINT.lat})`, size: '10', page: '1' }, { jsonpOnly: true }));
 
 $('runBox').addEventListener('click', async () => {
   const side = Number($('side').value);
