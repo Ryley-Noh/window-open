@@ -173,7 +173,7 @@ test('UI7-MASK rules.json ui.map 덮개 설정(카드 1·2·3장 값)', () => {
   assert.equal(MASK.sidoName, '울산');
   assert.deepEqual(MASK.sidoPoint, { lat: 35.54, lng: 129.31 });
   assert.equal(UI.map.maxLevel, 10);
-  assert.deepEqual(UI.map.ulsanBox, { south: 35.32, west: 128.96, north: 35.73, east: 129.47 });
+  assert.deepEqual(UI.map.ulsanBox, { south: 35.32, west: 128.96, north: 35.73, east: 129.58 });
   // 시도 조회 점·처음 지도 중심이 상자 안, 상자가 바깥 사각형 안
   const inBox = (p, b) => p.lat >= b.south && p.lat <= b.north && p.lng >= b.west && p.lng <= b.east;
   assert.ok(inBox(MASK.sidoPoint, UI.map.ulsanBox) && inBox(UI.map.initialView, UI.map.ulsanBox));

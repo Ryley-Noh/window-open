@@ -326,8 +326,11 @@ button { font: inherit; }
 .tile-level { font-size: var(--fs-base); color: var(--ink); line-height: 1.3; }
 .tile-name { font-size: var(--fs-xs); color: var(--muted); overflow-wrap: anywhere; }
 .tile[data-grade="none"] .tile-level { font-weight: 600; color: var(--muted); }
-.grade-legend { list-style: none; margin: var(--space-2) 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--fs-xs); color: var(--ink-2); }
+.tile-foot { margin-top: var(--space-4); border-top: 1px solid var(--line); padding-top: var(--space-3); }
+.grade-legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1) 0; font-size: var(--fs-xs); color: var(--ink-2); }
 .grade-legend li { display: inline-flex; align-items: center; gap: 2px; }
+.tile-foot > .muted { margin: var(--space-2) 0 0; text-align: center; }
+.tile-foot > .advice-note { margin-top: var(--space-2); text-align: center; }
 .station-card .muted { font-size: var(--fs-xs); }
 
 /* 지금 살펴볼 사업장 — 남은 높이를 채움(두 열 아래 끝선 맞춤) */

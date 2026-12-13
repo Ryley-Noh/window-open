@@ -191,10 +191,11 @@ test('UI8-UNLOC 기본 해설(템플릿)에 위치 미확인 문장 없음 + 템
   assert.ok(!all.includes('위치를 확인하지 못한'), all);
 });
 
-test('UI8-UNLOC 프롬프트(규칙 11)에 unlocated_facility_count 없음, 앞문장 "대략적인 위치"는 그대로', () => {
+test('UI8-UNLOC 프롬프트에 unlocated_facility_count 없음, 사업장 위치는 대략적인 위치로 안내', () => {
   const p = read(RULES.explain.promptFile);
   assert.ok(!p.includes('unlocated_facility_count'));
-  assert.match(p, /11\. 사업장 위치는 location_precision에 적힌 대로 "대략적인 위치"라고 말하고, 정확한 굴뚝 위치처럼 표현하지 않는다\./);
+  assert.match(p, /사업장 위치는 대략적인 위치다/);
+  assert.match(p, /정확히 어디에 있다/);
 });
 
 // ---------- UI8-AI ----------

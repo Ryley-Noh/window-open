@@ -37,7 +37,7 @@ import { buildExplainInput, resolveExplain } from './core/explain.js';
 import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
 import { renderMap, renderPlainMap, focusFacility, focusLabel, setMapDetail, mapDetail, setMapMask } from './ui/map.js';
 import { createPanelState, renderPanel, renderWhy, renderTopCard, summaryTiles, emptyView } from './ui/panel.js';
-import { buildSite, toZone, sidoBoundary, maskRings } from './core/sites.js';
+import { buildSite, toZone, sidoBoundary, maskRings, withSea } from './core/sites.js';
 import { fetchComplexParcels, loadVworldKey, fetchSidoFeatures } from './api/vworld.js';
 
 // F-UI 가상 시나리오 (판정 결과가 파일에 들어 있음)
@@ -1161,7 +1161,15 @@ async function startMask() {
     return; // 규칙을 못 읽으면 화면 전체가 오류 안내 — 덮개 없이 둔다
   }
   const m = u.mask;
-  const spec = (boundary) => ({ rings: maskRings(boundary, u.ulsanBox, m.outerBox), outline: boundary, box: u.ulsanBox, maxLevel: u.maxLevel, opacity: m.opacity });
+  const spec = (boundary) => {
+    let holes = boundary;
+    if (boundary?.length && Array.isArray(m.sea)) {
+      const merged = withSea(boundary, m.sea);
+      if (merged.failure) console.warn(`[울산 경계] 앞바다 합치기 실패: ${merged.failure}`);
+      holes = merged.rings;
+    }
+    return { rings: maskRings(holes, u.ulsanBox, m.outerBox), outline: boundary, box: u.ulsanBox, maxLevel: u.maxLevel, opacity: m.opacity };
+  };
   setMapMask(spec(null)); // 2.1 상자 덮개(경계를 받기 전·못 받으면 그대로)
   const key = await loadVworldKey();
   if (!key) { console.info('울산 경계: 조회 안 함(브이월드 키 없음) — 상자 덮개'); return; }

@@ -527,19 +527,21 @@ export function renderStationCard(root, vm, text) {
   if (notice) root.append(el('p', { class: 'tile-notice' }, el('span', { class: 'badge badge-warn', text: notice })));
   if (tiles.length) {
     root.append(tileList(tiles));
+    const foot = el('div', { class: 'tile-foot' });
     // 등급 범례 — 칩(색 + 채움 모양) + 에어코리아 등급 이름
-    root.append(el('ul', { class: 'grade-legend', 'aria-label': text.ui.why.gradeLegend },
+    foot.append(el('ul', { class: 'grade-legend', 'aria-label': text.ui.why.gradeLegend },
       GRADE_RANK.map((g) => el('li', {}, gradeChip(gradeKey(g)), ` ${g}`))));
+    // UI-5 R4: 응답이 없으면 위 배지(badges.noStation) 하나로 알린다 — 같은 뜻의 stationFailed 문장은 붙이지 않음(카드 3.3)
+    // UI-3 측정 시각은 "… 측정"(공장 상세 패널과 같게), 저장 데이터는 "저장 자료"(바꿀 말 표)
+    if (st?.ok && st.time) {
+      const kind = isStored(vm) ? u.kindStored : u.kindLive;
+      foot.append(el('p', { class: 'muted', text: fillTemplate(u.stationTime, { time: dayHourLabel(st.time), kind }) }));
+    }
+    // F-01 도로변대기·항만 측정소 안내(PRD 10.6) — 문구 키가 없으면 생략
+    const mang = st?.roadside ? text.stationMangNote?.[st.mang] : null;
+    if (mang) foot.append(el('p', { class: 'advice-note', text: mang }));
+    if (foot.children.length) root.append(foot);
   }
-  // UI-5 R4: 응답이 없으면 위 배지(badges.noStation) 하나로 알린다 — 같은 뜻의 stationFailed 문장은 붙이지 않음(카드 3.3)
-  // UI-3 측정 시각은 "… 측정"(공장 상세 패널과 같게), 저장 데이터는 "저장 자료"(바꿀 말 표)
-  if (st?.ok && st.time) {
-    const kind = isStored(vm) ? u.kindStored : u.kindLive;
-    root.append(el('p', { class: 'muted', text: fillTemplate(u.stationTime, { time: dayHourLabel(st.time), kind }) }));
-  }
-  // F-01 도로변대기·항만 측정소 안내(PRD 10.6) — 문구 키가 없으면 생략
-  const mang = st?.roadside ? text.stationMangNote?.[st.mang] : null;
-  if (mang) root.append(el('p', { class: 'advice-note', text: mang }));
 }
 
 // ---------- 계산식·등급 구간 (F-UI2, PRD 9장 "계산식 펼치기", 8.3 (8)(9), 8.4) ----------

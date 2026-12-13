@@ -384,6 +384,94 @@ export function maskRings(boundaryRings, box, outerBox) {
   return [withSign(boxRing(outerBox), false), ...holes.map((r) => withSign(r, true))];
 }
 
+const pointInRing = (p, ring) => {
+  let hit = false;
+  for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
+    const a = ring[i], b = ring[j];
+    if (((a.lat > p.lat) !== (b.lat > p.lat)) && p.lng < (b.lng - a.lng) * (p.lat - a.lat) / (b.lat - a.lat) + a.lng) hit = !hit;
+  }
+  return hit;
+};
+
+const cross2 = (a, b) => a.lng * b.lat - a.lat * b.lng;
+
+function segmentCrossing(a, b, c, d) {
+  const r = { lng: b.lng - a.lng, lat: b.lat - a.lat };
+  const s = { lng: d.lng - c.lng, lat: d.lat - c.lat };
+  const den = cross2(r, s);
+  if (Math.abs(den) < 1e-12) return null;
+  const q = { lng: c.lng - a.lng, lat: c.lat - a.lat };
+  const t = cross2(q, s) / den;
+  const u = cross2(q, r) / den;
+  if (t < -1e-9 || t > 1 + 1e-9 || u < -1e-9 || u > 1 + 1e-9) return null;
+  return { point: { lat: a.lat + (b.lat - a.lat) * t, lng: a.lng + (b.lng - a.lng) * t }, t, u };
+}
+
+function insertCrossings(ring, crossings, ringKey) {
+  const out = [];
+  for (let i = 0; i < ring.length; i++) {
+    out.push({ p: ring[i], id: null });
+    crossings.filter((x) => x[ringKey] === i).sort((a, b) => a[`${ringKey}T`] - b[`${ringKey}T`])
+      .forEach((x) => out.push({ p: x.point, id: x.id }));
+  }
+  return out;
+}
+
+function pathBetween(entries, from, to) {
+  const out = [entries[from]];
+  for (let i = (from + 1) % entries.length; i !== (to + 1) % entries.length; i = (i + 1) % entries.length) out.push(entries[i]);
+  return out;
+}
+
+function midpointInside(path, ring) {
+  let score = 0;
+  for (let i = 0; i < path.length - 1; i++) {
+    const a = path[i].p, b = path[i + 1].p;
+    if (pointInRing({ lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 }, ring)) score++;
+  }
+  return score;
+}
+
+// UI-9 2절 울산 경계와 앞바다를 단순 이어 붙이기 — 실패하면 기존 경계만 반환(판정 입력 아님)
+export function withSea(boundaryRings, seaRing) {
+  const original = Array.isArray(boundaryRings) ? boundaryRings.map((r) => r.slice()) : [];
+  if (!original.length || !Array.isArray(seaRing) || seaRing.length < 3) return { rings: original, failure: 'crossings=0' };
+  const largest = original.reduce((best, r, i) => Math.abs(signedArea(r)) > Math.abs(signedArea(original[best])) ? i : best, 0);
+  const city = original[largest];
+  const crossings = [];
+  for (let i = 0; i < city.length; i++) {
+    const a = city[i], b = city[(i + 1) % city.length];
+    for (let j = 0; j < seaRing.length; j++) {
+      const c = seaRing[j], d = seaRing[(j + 1) % seaRing.length];
+      const hit = segmentCrossing(a, b, c, d);
+      if (hit && !crossings.some((x) => Math.hypot(x.point.lat - hit.point.lat, x.point.lng - hit.point.lng) < 1e-9)) {
+        crossings.push({ ...hit, cityEdge: i, cityEdgeT: hit.t, seaEdge: j, seaEdgeT: hit.u, id: crossings.length });
+      }
+    }
+  }
+  if (crossings.length !== 2) return { rings: original, failure: `crossings=${crossings.length}` };
+  const [a, b] = crossings;
+  const cityEntries = insertCrossings(city, crossings, 'cityEdge');
+  const seaEntries = insertCrossings(seaRing, crossings, 'seaEdge');
+  const cityA = cityEntries.findIndex((x) => x.id === a.id), cityB = cityEntries.findIndex((x) => x.id === b.id);
+  const seaA = seaEntries.findIndex((x) => x.id === a.id), seaB = seaEntries.findIndex((x) => x.id === b.id);
+  if ([cityA, cityB, seaA, seaB].some((i) => i < 0)) return { rings: original, failure: 'crossings=2' };
+  const cityAB = pathBetween(cityEntries, cityA, cityB);
+  const cityBA = pathBetween(cityEntries, cityB, cityA);
+  // UI-9 2-보완 (2): keep = 앞바다 밖으로 남길 울산 경계(시작 → 끝), add = keep의 끝에서 시작해 시작으로 돌아오는 바다 쪽 경로
+  const keep = midpointInside(cityAB, seaRing) >= midpointInside(cityBA, seaRing) ? cityBA : cityAB;
+  const sStart = keep[0].id === a.id ? seaA : seaB;
+  const sEnd = keep[keep.length - 1].id === a.id ? seaA : seaB;
+  const fwd = pathBetween(seaEntries, sEnd, sStart); // 끝 → 시작 (바다 고리 순서)
+  const back = pathBetween(seaEntries, sStart, sEnd).reverse(); // 끝 → 시작 (거꾸로)
+  const add = midpointInside(fwd, city) <= midpointInside(back, city) ? fwd : back;
+  const merged = [...keep.map((x) => x.p), ...add.slice(1, -1).map((x) => x.p)]; // 끝점·시작점 중복 없이
+  if (merged.length < 4 || Math.abs(signedArea(merged)) < 1e-12) return { rings: original, failure: 'crossings=2' };
+  const result = original.filter((_, i) => i !== largest && !original[i].every((p) => pointInRing(p, seaRing)));
+  result.unshift(merged);
+  return { rings: result, failure: null };
+}
+
 // UI-7 1절 지도 중심 되돌림 — 상자 안(경계 포함)이면 그대로, 밖이면 상자 위 가장 가까운 점(위도·경도 각각 자르기)
 export function clampToBox(p, box) {
   return { lat: Math.min(box.north, Math.max(box.south, p.lat)), lng: Math.min(box.east, Math.max(box.west, p.lng)) };
