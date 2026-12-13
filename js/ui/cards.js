@@ -78,6 +78,22 @@ export function isDemoMode(search) {
   try { return new URLSearchParams(search ?? '').has('demo'); } catch { return false; }
 }
 
+// UI-8 1-2(사람 12/13) 지금 자료를 받지 못했을 때 — 'live'(지금 자료로 판정) | 'snapshot'(저장 자료로 판정) | 'error'(판정 안 함, 오류 안내)
+// 일반 화면: 키가 없거나 굴뚝(TMS) 지금 자료가 없으면 error. 바람·측정소·대기정체·경보 실패는 지금처럼 각자의 안내(여기서 보지 않음)
+// 발표 화면(?demo): 키가 없으면 저장 자료(F-19 폴백). 키가 있으면 live — 굴뚝 실패는 decideLiveSources가 저장 자료로 대신한다
+export function liveFailMode({ hasKey, tmsOk, demo }) {
+  if (!hasKey) return demo ? 'snapshot' : 'error';
+  if (!tmsOk && !demo) return 'error';
+  return 'live';
+}
+
+// UI-8 4 "AI 해설 보기"를 열 때만, 해설 카드가 대기(idle)일 때만 바로 부른다(PRD 11장 버튼을 눌렀을 때만 호출).
+// 다른 펼치기를 열 때·닫을 때·만드는 중·이미 나온 뒤·실패 뒤("다시 시도"를 사람이 누른다)에는 부르지 않는다
+export const EXPLAIN_FOLD = 'fold-explain';
+export function shouldAutoExplain(openedFold, status) {
+  return openedFold === EXPLAIN_FOLD && status === 'idle';
+}
+
 // UI-6 펼치기 버튼 3개 — 한 번에 하나, 같은 버튼을 다시 누르면 닫힘. 반환 = 열 내용 id(없으면 null)
 export function nextFold(current, clicked) {
   return current === clicked ? null : clicked;
@@ -415,10 +431,7 @@ export function renderAdviceCard(root, vm, text) {
       el('p', { text: text.w1LowNote })));
   }
 
-  // 위치 미확인 사업장 안내 (PRD 6장 예외 흐름, 8.3 (11))
-  if (vm.unlocated > 0) {
-    root.append(el('p', { class: 'advice-note', text: fillTemplate(text.unlocatedNote, { n: vm.unlocated }) }));
-  }
+  // UI-8 3(사람 12/13): 위치 미확인 사업장 안내는 답 카드에서 뺐다 — "계산 과정 보기" 근거 표 아래에만(renderEvidence, PRD 8.3 (11)·Q-17)
 }
 
 // F-POLISH 대기정체 한 줄(DOM 없음 — 테스트용, PRD 10.4). 발표 시각은 pickStagnation() 결과 issuedAt('YYYYMMDDHH')의 시
@@ -728,7 +741,8 @@ export function renderEvidence(root, vm, text, bounds = GRADE_DEFAULTS) {
 }
 
 // ---------- AI 해설 카드 (F-15·F-16, PRD 11장) ----------
-// state: { status: 'idle', onRequest } | { status: 'loading' } | { status: 'done', result: { source: 'ai'|'template', reason, output } }
+// state: { status: 'idle' } | { status: 'loading' } | { status: 'retry', onRequest } | { status: 'done', result: { source: 'ai'|'template', reason, output } }
+// UI-8 4: 대기(idle)는 빈 칸 — 펼치기를 열면 main.js가 바로 부른다(버튼 두 번 누르지 않게). 만드는 중엔 문구만, 실패 뒤에만 "다시 시도" 버튼
 // 해설 내용은 받은 그대로 textContent로만 넣는다. 등급·창문 안내는 위 카드가 정본이고 이 카드는 설명만 한다
 const EXPLAIN_NOTE = { quota: 'quota', noKey: 'no_key' }; // 사유 코드 → text.explain 문구 키(다른 사유는 콘솔에만)
 
@@ -737,11 +751,12 @@ export function renderExplainCard(root, state, text) {
   root.className = 'card explain-card';
   root.setAttribute('aria-live', 'polite');
   root.replaceChildren();
-  if (state.status === 'idle' || state.status === 'loading') {
-    const btn = el('button', { type: 'button', class: 'explain-btn', disabled: state.status === 'loading', text: t.button });
+  if (state.status === 'idle') return;
+  if (state.status === 'loading') { root.append(el('p', { class: 'muted', text: t.loading })); return; }
+  if (state.status === 'retry') {
+    const btn = el('button', { type: 'button', class: 'explain-btn', text: t.retry });
     if (state.onRequest) btn.addEventListener('click', () => { btn.disabled = true; state.onRequest(); });
     root.append(btn);
-    if (state.status === 'loading') root.append(el('p', { class: 'muted', text: t.loading }));
     return;
   }
   const { source, reason, output } = state.result;

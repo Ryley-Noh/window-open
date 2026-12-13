@@ -3,6 +3,8 @@
 //         → parseTms·parseNcst·parseSidoRealtime → circleRing·구역 링 → judge() → decideWindowAdvice() → 뷰 모델 → ui/*
 // F-LIVE: 키(js/config.js)가 있으면 예시 위치는 지금 자료(API 4종)로 판정. 자료별로 실패하면 decideLiveSources 규칙대로
 //         굴뚝·하늘상태는 저장 자료로 대체, 측정소는 W-0, 바람은 판정하지 않음. 키가 없으면 F-REAL처럼 저장 자료로.
+// UI-8(사람 12/13): 일반 화면은 키가 없거나 굴뚝(TMS) 지금 자료가 없으면 판정하지 않고 오류 안내(renderLiveError).
+//         저장 자료로 대신하는 것(키 없음·굴뚝 실패)은 발표 화면(?demo)에서만 — liveFailMode
 // F-01: 도로명 주소 검색(카카오) → 울산이면 그 위치의 기상청 격자(latLonToGrid)·가까운 측정소(nearestStation)로 같은 흐름.
 //       예시 3곳도 같은 규칙(고정 격자·직접 지정 측정소 없음). 검색어·좌표는 저장하지 않는다(F-14 전까지).
 // F-UI 시나리오(가상 사업장, data/fallback/demo-*.json)는 "시나리오 보기"로 그대로 남긴다.
@@ -30,7 +32,7 @@ import { fetchStagnationItem } from './api/kmaLifeIndex.js';
 import { stagIssueTimes, pickStagnation } from './core/stagnation.js';
 import { alertState, kstYear } from './core/alert.js';
 import { fetchTms } from './api/tms.js';
-import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderAdviceEmpty, renderSummary, renderStationCard, renderStationEmpty, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct, isFolded, createFontScale, fontStorage, applyLevelColors, siteFailedText, isDemoMode, nextFold, openFold, currentFold } from './ui/cards.js';
+import { fillTemplate, hourLabel, dayHourLabel, renderAlertBanner, renderAdviceCard, renderAdviceEmpty, renderSummary, renderStationCard, renderStationEmpty, renderEvidence, renderSourceBadge, precisionLabel, renderExplainCard, createFacilityLink, markFacilityRows, displayPct, isFolded, createFontScale, fontStorage, applyLevelColors, siteFailedText, isDemoMode, nextFold, openFold, currentFold, liveFailMode, shouldAutoExplain, EXPLAIN_FOLD } from './ui/cards.js';
 import { buildExplainInput, resolveExplain } from './core/explain.js';
 import { requestExplain, loadGeminiKey, explainErrorCode } from './api/gemini.js';
 import { renderMap, renderPlainMap, focusFacility, focusLabel, setMapDetail, mapDetail, setMapMask } from './ui/map.js';
@@ -317,7 +319,8 @@ function liveStatus(live, stationName) {
   const air = val('air');
   const fcst = val('fcst');
   return {
-    tms: { ok: tms != null, time: spaceIso(tms?.measuredAt) },
+    // UI-8 1-2: 응답 객체만 있고 사업장 행이 비어 있으면 지금 굴뚝 자료를 받은 것으로 보지 않는다.
+    tms: { ok: Array.isArray(tms?.facilities) && tms.facilities.length > 0, time: spaceIso(tms?.measuredAt) },
     ncst: { ok: ncst != null, time: kmaIso(ncst?.baseDate, ncst?.baseTime) },
     air: { ok: air?.[stationName] != null, time: spaceIso(air?.[stationName]?.time) },
     fcst: { ok: fcst?.sky != null, time: kmaIso(fcst?.fcstDate, fcst?.fcstTime) },
@@ -623,11 +626,44 @@ function renderWindError(vm, text, isCurrent = () => true) {
   if (info) { info.hidden = true; info.replaceChildren(); }
   explainGen++; // 진행 중인 해설 요청이 이 화면에 그려지지 않게(검토 S1). 해설 카드는 아래 showJudgeParts로 숨김
   explainShown = null;
+  explainStart = null;
   // UI-5: 측정소 6타일은 첫 화면(측정소 이름·거리·측정망 안내 포함) — 펼치지 않아도 보인다(F-07 결정 B)
   renderStationCard($('station-card'), vm, text);
   renderTopCard($('top-card'), vm, text); // 판정이 없으므로 오류 문구
   showJudgeParts(false);
   renderPlainMap($('map'), $('map-legend'), { home: vm.home }, text, isCurrent);
+  fresh($('advice-card'), $('station-card'), $('top-card'));
+}
+
+// UI-8 1-2(사람 12/13) 지금 자료(키·굴뚝)를 받지 못함 — 일반 화면에서는 저장 자료로 대신하지 않고 판정도 하지 않는다.
+// 큰 글씨·작은 글씨 = text.ui.error, "다시 시도"(retry = 같은 위치로 다시 showPlace). 창문 그림은 "확인"(물음표),
+// 요약 3칸·측정소·사업장 카드는 처음 상태(기다림), 지도는 우리 집만, 펼치기 버튼은 숨김
+function renderLiveError(home, text, isCurrent, retry) {
+  const view = emptyView(text, false);
+  facilityLink.reset();
+  panelState.sync(null);
+  panelView = null;
+  const info = $('map-info');
+  if (info) { info.hidden = true; info.replaceChildren(); }
+  explainGen++; // 진행 중인 해설 요청이 이 화면에 그려지지 않게
+  explainShown = null;
+  explainStart = null;
+  $('source-badge').replaceChildren();
+  $('source-times')?.replaceChildren();
+  renderAlertBanner($('alert-banner'), {}, text);
+  const body = $('advice-body');
+  renderAdviceEmpty(body, { headline: text.ui.error.headline, reason: text.ui.error.reason });
+  const btn = document.createElement('button');
+  btn.type = 'button';
+  btn.className = 'explain-btn retry-btn';
+  btn.textContent = text.ui.error.retry;
+  btn.addEventListener('click', retry);
+  body.querySelector('.advice-main')?.append(btn);
+  renderSummary($('summary'), view.summary);
+  renderStationEmpty($('station-card'), view, text);
+  renderTopCard($('top-card'), null, text, view.top);
+  showJudgeParts(false);
+  renderPlainMap($('map'), $('map-legend'), { home }, text, isCurrent);
   fresh($('advice-card'), $('station-card'), $('top-card'));
 }
 
@@ -785,7 +821,7 @@ function renderAll(vm, text, isCurrent) {
   // renderMap의 동기 구간(renderList)까지 끝나 근거 표·지도 표가 모두 새 결과인 지금 그 사업장 표 버튼으로(재확인 고칠 것 1·2).
   // 새 결과에 없으면 지도 아래 "지도 자세히" 버튼으로
   if (focusInPanel && prevPanelId != null) (tableButtonOf(prevPanelId) ?? $('map-detail'))?.focus({ preventScroll: true });
-  // F-15 AI 해설 — 결과가 새로 그려지면 버튼 상태로 되돌린다(버튼을 눌렀을 때만 호출, 무료 한도)
+  // F-15 AI 해설 — 결과가 새로 그려지면 대기 상태로 되돌린다(UI-8: "AI 해설 보기"를 열 때만 호출, 무료 한도)
   resetExplainCard(vm, text);
 }
 
@@ -797,19 +833,30 @@ let explainAssetsPromise = null;
 // 요청은 누른 때의 번호를 갖고, 번호가 바뀌었으면 카드에 아무것도 그리지 않는다(검토 S1: 늦게 온 해설이 다른 판정 화면을 덮지 않게)
 let explainGen = 0;
 
-let explainShown = null; // 지금 화면 결과의 { vm, text } — 전환을 시작할 때 버튼을 다시 그리는 데 쓴다
+let explainShown = null; // 지금 화면 결과의 { vm, text } — 전환을 시작할 때 대기 상태를 다시 그리는 데 쓴다
+// UI-8 4: 지금 해설 카드 상태(idle | loading | retry | done)와 지금 결과로 해설을 시작하는 함수 — "AI 해설 보기"를 열 때 쓴다
+let explainStatus = 'idle';
+let explainStart = null;
 
+function paintExplain(state, text) {
+  explainStatus = state.status;
+  renderExplainCard($('explain-card'), state, text);
+}
+
+// 새 결과 → 대기(빈 칸). "AI 해설 보기"가 열려 있었으면 닫는다 — 다음에 열 때 새 결과로 부른다(UI-8 4-4, 열려 있다고 저절로 부르지 않음)
 function resetExplainCard(vm, text) {
   const gen = ++explainGen;
   explainShown = { vm, text };
-  renderExplainCard($('explain-card'), { status: 'idle', onRequest: () => runExplain(vm, text, gen) }, text);
+  explainStart = () => runExplain(vm, text, gen);
+  paintExplain({ status: 'idle' }, text);
+  if (currentFold() === EXPLAIN_FOLD) openFold(null);
 }
 
 // 다른 위치·시나리오를 고르기 시작하면 진행 중인 해설 요청을 무효로 한다(Codex 재검토 S1).
-// 화면에는 아직 앞 결과가 있으므로 그 결과의 버튼으로 되돌린다(새 결과가 실패해도 다시 누를 수 있게)
+// 화면에는 아직 앞 결과가 있으므로 그 결과의 대기 상태로 되돌린다(새 결과가 실패해도 다시 열면 부를 수 있게)
 function cancelExplain() {
   if (explainShown) resetExplainCard(explainShown.vm, explainShown.text);
-  else explainGen++;
+  else { explainGen++; explainStart = null; }
 }
 
 // 시스템 프롬프트(정본 data/prompt_explain.v1.txt)·템플릿 — 파일 이름은 config/rules.json explain
@@ -820,16 +867,16 @@ function loadExplainAssets(cfg) {
   return explainAssetsPromise;
 }
 
-// 버튼 → 입력 만들기 → (메모리에 있으면 그대로) → Gemini → 검사 → AI 해설(실명) / 기본 해설
+// "AI 해설 보기" 열기(UI-8 4) → 입력 만들기 → (메모리에 있으면 그대로) → Gemini → 검사 → AI 해설(실명) / 기본 해설
 // 판정·창문 안내는 vm 그대로다. LLM 출력은 검사를 통과해야만 쓰고, 실명은 그 뒤에 코드가 되돌린다
-// 실패·예외면 버튼으로 되돌려 다시 누를 수 있게 한다(검토 S1)
+// 실패·예외면 "다시 시도" 버튼으로(검토 S1, UI-8 4-2)
 async function runExplain(vm, text, gen) {
-  const card = $('explain-card');
   const live = () => gen === explainGen;
   const backToButton = () => {
-    if (live()) renderExplainCard(card, { status: 'idle', onRequest: () => runExplain(vm, text, gen) }, text);
+    if (live()) paintExplain({ status: 'retry', onRequest: () => runExplain(vm, text, gen) }, text);
   };
-  renderExplainCard(card, { status: 'loading' }, text);
+  if (!live()) return;
+  paintExplain({ status: 'loading' }, text);
   try {
     const [rulesRes, keyRes, snapRes] = await Promise.allSettled([
       loadRules(), loadGeminiKey(), vm.source === 'fallback' ? Promise.resolve(null) : loadSnapshot(),
@@ -875,7 +922,7 @@ async function runExplain(vm, text, gen) {
       console.info('[AI 해설]', { source: result.source, reason: result.reason, model: cfg.model, modelVersion: result.modelVersion ?? null, ms: result.ms ?? null });
     }
     if (!live()) return;
-    renderExplainCard(card, { status: 'done', result }, text);
+    paintExplain({ status: 'done', result }, text);
   } catch (e) {
     console.error('AI 해설을 만들지 못함:', e?.message ?? e);
     backToButton();
@@ -891,7 +938,8 @@ function pressed(button) {
   document.querySelectorAll('[data-example], [data-demo]').forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
 }
 
-// 위치(예시 또는 검색한 울산 주소) — PRD 9.3. 키가 있으면 지금 자료(F-LIVE), 없으면 저장 자료(F-REAL)
+// 위치(예시 또는 검색한 울산 주소) — PRD 9.3. 키가 있으면 지금 자료(F-LIVE). 키가 없거나 굴뚝 지금 자료가 없으면
+// 일반 화면은 오류 안내(UI-8), 발표 화면(?demo)은 저장 자료(F-REAL·F-19)
 // place = { label, lat, lng }. 격자·측정소는 resolvePlace로 계산(F-01)
 // UI-6 1.2: 페이지 이동·스크롤 없이 같은 칸이 "불러오는 중" → 결과로 바뀐다. focus면 결과를 그린 뒤 답 카드 큰 글씨로
 async function showPlace(place, button, { focus = false } = {}) {
@@ -924,13 +972,27 @@ async function showPlace(place, button, { focus = false } = {}) {
   const phiCfg = { sigmaYRatio, windUncertDeg, phiMin };
   const snap = snapRes.value;
   const hasKey = cfgRes.status === 'fulfilled' && cfgRes.value != null;
+  const demo = isDemoMode(location.search);
+  // UI-8 1-2 일반 화면에서 지금 자료가 없으면 — 판정하지 않고 오류 안내. 콘솔에는 사유 코드만(키·URL 없음)
+  const showLiveError = (code) => {
+    console.warn('지금 자료를 받지 못함 — 오류 안내(판정 안 함):', code);
+    lastPlace = null; // 구역이 늦게 와도 이 위치를 다시 판정하지 않는다
+    setBusy(false);
+    renderLiveError({ label: ex.label, area: ex.area ?? null, lat: ex.lat, lng: ex.lng }, text, isCurrent,
+      () => showPlace(place, button, { focus: true }));
+    setStatus(text.ui.error.headline);
+    if (focus) focusHeadline();
+  };
 
   let vm;
   let placeData;
   let renderBadges;
   let note = '';
-  if (!hasKey) {
-    // 키 파일이 없거나 자리표시자 그대로 → 호출하지 않고 저장 자료로 판정(F-LIVE 카드)
+  // 여기서는 키만 본다 — 굴뚝 실패는 지금 자료를 받은 뒤 아래에서 따로 판단(tmsOk: true로 넘겨 굴뚝 조건을 빼 둔다)
+  const keyMode = liveFailMode({ hasKey, tmsOk: true, demo });
+  if (keyMode === 'error') { showLiveError('NO_KEY'); return; }
+  if (keyMode === 'snapshot') {
+    // 발표 화면(?demo)에서 키 파일이 없거나 자리표시자 그대로 → 호출하지 않고 저장 자료로 판정(F-LIVE 카드, F-19 폴백)
     placeData = snapshotData(snap);
     vm = buildRealView(ex, placeData, phiCfg);
     renderBadges = (root, times) => {
@@ -942,7 +1004,10 @@ async function showPlace(place, button, { focus = false } = {}) {
     const now = new Date();
     const live = await fetchLive(now, ex.grid, ex.areaNo);
     if (!isCurrent()) return;
-    const plan = decideLiveSources({ live: liveStatus(live, ex.station), snapshot: snapshotTimes(snap) });
+    const status = liveStatus(live, ex.station);
+    // UI-8 1-2 굴뚝(TMS) 지금 자료가 없으면 일반 화면은 오류 안내. ?demo만 decideLiveSources대로 저장 굴뚝 자료로 대신
+    if (liveFailMode({ hasKey, tmsOk: status.tms.ok, demo }) === 'error') { showLiveError('TMS_FAILED'); return; }
+    const plan = decideLiveSources({ live: status, snapshot: snapshotTimes(snap) });
     placeData = liveData(snap, live, plan, now);
     vm = buildRealView(ex, placeData, phiCfg);
     renderBadges = (root, times) => renderLiveBadge(root, times, plan, ex.grid, text);
@@ -1124,15 +1189,25 @@ document.querySelectorAll('[data-demo]').forEach((btn) => {
 });
 
 // UI-6 1.3 발표용 줄(예시 3곳 + 가상 시나리오 6개) — 주소에 ?demo가 있을 때만(일반 화면에는 두지 않음, 사람 결정 12/8 D6)
-if (isDemoMode(location.search)) $('demo-row').hidden = false;
+// UI-8 1-1 면책 전문의 가상 예시 설명(#demo-note)도 ?demo일 때만
+if (isDemoMode(location.search)) {
+  $('demo-row').hidden = false;
+  const demoNote = $('demo-note');
+  if (demoNote) demoNote.hidden = false;
+}
 
 // UI-6 펼치기 버튼 3개 — 한 번에 하나, 같은 버튼을 다시 누르면 닫힘. 내용·동작은 그대로(지도에서 고르면 markFacilityRows가 "계산 과정 보기"를 연다)
+// UI-8 4: "AI 해설 보기"를 열 때 해설 카드가 대기면 바로 부른다(한 번 누르면 해설). 다른 펼치기를 열 때는 부르지 않는다
 for (const b of document.querySelectorAll('button.fold-btn[data-fold]')) {
-  b.addEventListener('click', () => openFold(nextFold(currentFold(), b.dataset.fold)));
+  b.addEventListener('click', () => {
+    const opened = openFold(nextFold(currentFold(), b.dataset.fold));
+    if (shouldAutoExplain(opened, explainStatus)) explainStart?.();
+  });
 }
 
 // ---------- 주소 검색 (F-01, PRD 10.8) ----------
 // 12/3 사람 결정: 도로명 주소(ROAD_ADDR)만 후보. 울산 밖이면 안내만. 검색어·좌표는 저장하지 않는다.
+// UI-8 2: 카카오에는 "울산"을 붙여 보내고 울산 후보만 받는다(kakaoLocal.js). 울산 후보 0건이면 notUlsan → addressUlsanOnly
 // 안내 문구는 config/rules.json text.addressRoadOnly·addressUlsanOnly·addressUnavailable·addressSearchFailed·addressNotFound(사람 승인).
 // 설정을 읽지 못하면 문구 없이 둔다(입력칸 placeholder가 도로명 예시를 보여 준다)
 
@@ -1186,6 +1261,7 @@ function showAddrMsg(msg) {
 }
 
 // 후보를 고르면: 후보 상자를 닫고, 울산이 아니면 안내 후 처음 상태로, 울산이면 그 위치로 판정(포커스는 답 카드 큰 글씨로)
+// UI-8 2-4: 후보가 이제 울산만이라 울산 밖 분기는 거의 타지 않는다 — 안전장치로 남김
 // 울산 밖: 진행 중인 판정을 무효로 하고(requestSeq) 앞 결과를 지운다 — 앞 결과가 이 주소 결과처럼 보이지 않게(F-01 검토 A).
 // UI-6: 칸은 숨기지 않고 처음 상태(1.1)로 되돌린다
 async function pickCandidate(c) {
@@ -1250,8 +1326,9 @@ async function onSearch() {
     renderCandidates(r.candidates);
     return;
   }
-  // 오류·시간 초과 / 0건 / 결과는 있으나 도로명 아님(12/4 사람 결정: 0건은 addressNotFound)
-  const key = r.status === 'error' ? 'addressSearchFailed' : r.status === 'zero' ? 'addressNotFound' : 'addressRoadOnly';
+  // 오류·시간 초과 / 0건 / 울산 밖만(UI-8) / 결과는 있으나 도로명 아님(12/4 사람 결정: 0건은 addressNotFound)
+  const key = r.status === 'error' ? 'addressSearchFailed' : r.status === 'zero' ? 'addressNotFound'
+    : r.status === 'notUlsan' ? 'addressUlsanOnly' : 'addressRoadOnly';
   const msg = await addrText(key);
   if (seq === searchSeq) showAddrMsg(msg);
 }

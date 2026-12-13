@@ -86,7 +86,7 @@ test('EXPL-1a PRD 11.2 필드가 모두 있고 창문 안내는 판정 결과 �
   const v = baseView();
   const { input } = build(v);
   for (const k of ['address_display', 'base_time', 'grade', 'total_score', 'window_advice', 'window_rule', 'window_reason', 'wind',
-    'stagnation_index', 'station', 'alert', 'top_facilities', 'aligned_facility_count', 'unlocated_facility_count', 'limits']) {
+    'stagnation_index', 'station', 'alert', 'top_facilities', 'aligned_facility_count', 'limits']) {
     assert.ok(k in input, `필드 ${k}`);
   }
   for (const k of ['from_deg', 'from_text', 'speed_ms', 'calm', 'half_angle_deg', 'stability_class', 'phi_plume_deg', 'phi_wind_deg', 'phi_source']) {
@@ -126,9 +126,9 @@ test('EXPL-1c 주소는 동 단위만 — 도로명·번지 없음', need(m, 'bu
   assert.ok(!s.includes('삼산로') && !s.includes('274'), '도로명 주소가 입력에 있음');
 });
 
-test('EXPL-1d 위치 미확인 수·제외 사업장·일치 수', need(m, 'buildExplainInput'), () => {
+test('EXPL-1d 제외 사업장·일치 수 (위치 미확인 수는 UI-8에서 입력에서 뺌)', need(m, 'buildExplainInput'), () => {
   const { input } = build(baseView());
-  assert.equal(input.unlocated_facility_count, 1);
+  assert.ok(!('unlocated_facility_count' in input)); // UI-8 3(사람 12/13)
   assert.equal(input.aligned_facility_count, 0);
   assert.ok(input.top_facilities.every((f) => f.excluded && f.excluded_reason === '바람 방향 아님'));
   // 판정에 쓴 일치 수(aligned_count)가 있으면 그대로
@@ -319,7 +319,7 @@ test('EXPL-6b 템플릿 내용 — 상황별 문장', needTpl('buildExplainInput
   assert.match(fill('정온 + W-0').summary, /측정소 값을 불러오지 못해/);
   const ex = fill('제외 + 위치 미확인 + 허용각').summary;
   assert.match(ex, /약 5\.1km 떨어져 있지만/);
-  assert.match(ex, /사업장 2곳은 바람 판정에 넣지 않았어요/);
+  assert.ok(!ex.includes('바람 판정에 넣지 않았어요'), 'UI-8 3: 위치 미확인 문장이 남음');
   assert.match(ex, /±29\.7°/);
   assert.match(ex, /9\.8°/);
   assert.match(fill('구역 안').summary, /구역 안에 있어/);

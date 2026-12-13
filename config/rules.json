@@ -81,6 +81,7 @@
       "tiles": { "title": "근처 측정소 공기", "place": "{name} 측정소 · 우리 집에서 약 {km}km", "placeBare": "{name} 측정소", "chip": "{time} 측정" },
       "summary": { "wind": "바람", "air": "동네 공기", "stay": "공기 머무름", "waiting": "주소를 고르면 보여요", "airUnknown": "확인하지 못했어요", "stayHint": "높을수록 공기가 잘 안 흩어져요" },
       "empty": { "headline": "우리 집 주소를 넣어 주세요", "reason": "울산 지역 주소를 고르면 지금 창문을 열어도 될지 알려 드려요", "loading": "불러오는 중이에요…" },
+      "error": { "headline": "지금 자료를 불러오지 못했어요", "reason": "잠시 뒤 다시 시도해 주세요. 지금 자료가 없으면 창문 안내를 하지 않아요.", "retry": "다시 시도" },
       "demo": {
         "label": "발표용 예시:",
         "fallbackLabel": "예시 위치로 보기",
@@ -240,6 +241,7 @@
     "explain": {
       "button": "AI 해설 보기",
       "loading": "해설을 만들고 있어요…",
+      "retry": "다시 시도",
       "source_ai": "AI 해설(Gemini)",
       "source_template": "기본 해설",
       "quota": "AI 해설 사용량이 다 되어 기본 해설을 보여 드려요",

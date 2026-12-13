@@ -83,7 +83,7 @@ export function buildExplainInput(view, { area, dirNames, limits = [], limitW1 =
     top_facilities: top,
     // PRD 11.2 — judge()의 alignedCount(뷰 모델 aligned_count, 데모 파일에도 저장)를 그대로. 다시 세지 않는다(검토 S7)
     aligned_facility_count: isNum(view.aligned_count) ? view.aligned_count : null,
-    unlocated_facility_count: isNum(view.unlocated) ? view.unlocated : 0,
+    // UI-8 3(사람 12/13): 위치 미확인 사업장 수는 넣지 않는다 — "계산 과정 보기" 근거 표 아래에만(PRD 8.3 (11)·Q-17)
     limits: advice.rule === 'W-1' && limitW1 ? [limitW1, ...limits] : [...limits],
   };
   return { input, nameMap };
@@ -207,7 +207,6 @@ export function fillTemplate(input, templates, { itemNames = {} } = {}) {
     grade: input.grade,
     radius: input.radius_km,
     aligned: input.aligned_facility_count,
-    unlocated: input.unlocated_facility_count,
     stagnation: input.stagnation_index,
     phi: w.half_angle_deg,
     phi_plume: w.phi_plume_deg,
@@ -250,13 +249,13 @@ export function fillTemplate(input, templates, { itemNames = {} } = {}) {
   }
   if (rule === 'W-0' && !stationNoted) add(T.noStation);
 
-  // 2. 덧붙임 — 구역 안(정온 아닐 때만, 검토 S4), 제외(전체 중 가장 가까운 곳이 제외일 때만, 검토 S5), 위치 미확인, 허용각
+  // 2. 덧붙임 — 구역 안(정온 아닐 때만, 검토 S4), 제외(전체 중 가장 가까운 곳이 제외일 때만, 검토 S5), 허용각
+  //    (위치 미확인 문장은 UI-8 3에서 뺌 — 사람 12/13)
   if (!w.calm) {
     if (top.some(isInside)) add(T.inside);
     const nearest = minBy(top.filter((f) => isNum(f.distance_km)), 'distance_km');
     if (nearest?.excluded) add(T.excluded, { distance: nearest.distance_km });
   }
-  if (input.unlocated_facility_count > 0) add(T.unlocated);
   if (!w.calm && w.phi_source === 'v0.6' && isNum(w.half_angle_deg) && isNum(w.phi_plume_deg) && isNum(w.phi_wind_deg)) {
     add(T.phi);
   }
