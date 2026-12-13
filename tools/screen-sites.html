@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>사업장 전수 비교 — 원 ↔ 지적도 구역 (F-02d, 숫자·이름만)</title>
+  <style>
+    body { font-family: system-ui, "Malgun Gothic", sans-serif; color: #1d1d1f; margin: 0 auto; padding: 16px; max-width: 1100px; line-height: 1.5; }
+    h1 { font-size: 1.3rem; }
+    .muted { color: #555; font-size: .9rem; }
+    .warn { background: #fff4e0; color: #8a4b00; padding: 8px; border-radius: 4px; }
+    button { font-size: .95rem; padding: 6px 12px; margin: 4px 6px 4px 0; }
+    pre { background: #f2f2f2; padding: 8px; white-space: pre-wrap; font-size: .82rem; }
+  </style>
+</head>
+<body>
+  <h1>사업장 전수 비교 — 원 ↔ 지적도 구역 (F-02d)</h1>
+  <p class="muted">
+    위치를 아는 사업장마다 앱과 같은 코드로 지적도 구역을 메모리에서 만들어 원과 비교한다(PRD 10.2.5). TMS 목록을 다시 빌드할 때마다 돌린다.
+    화면에는 <b>숫자와 이름만</b> 나온다. 구역 좌표·필지 속성은 보여 주지도 저장하지도 않는다(약관 제19조 ⑥). 키는 앱처럼 <code>js/config.js</code>에서 읽고 화면에 내지 않는다.
+  </p>
+  <p class="warn">Live Server(<code>http://127.0.0.1:5500/tools/screen-sites.html</code>)로 연다. 한 번 실행하면 브이월드를 <b>수백 번</b> 부른다(12/9 시험 474회). 필요할 때만 누른다.</p>
+  <button id="run" type="button">전수 비교 시작</button>
+  <button id="copy" type="button" disabled>결과 복사</button>
+  <span id="status" class="muted" role="status"></span>
+  <pre id="out" class="muted">아직 실행하지 않음</pre>
+
+<script type="module">
+// tools/screen-sites.html — F-02d 6단계(1회성, 런타임 아님). 분류·측정은 screen-sites.js, 조회·구역은 앱 코드 그대로
+import { getJSON } from '../js/util/http.js';
+import { fetchComplexParcels, loadVworldKey } from '../js/api/vworld.js';
+import { classifySite, mixedGroups, measureSite, CLASSES, FAR_OUT_KM } from './screen-sites.js';
+
+const $ = (id) => document.getElementById(id);
+const lines = [];
+const out = (s = '') => { lines.push(s); $('out').textContent = lines.join('\n'); };
+const fmt = (v) => (v == null ? '—' : v.toFixed(2));
+
+async function run() {
+  $('run').disabled = true;
+  $('copy').disabled = true;
+  lines.length = 0;
+  $('out').classList.remove('muted');
+  $('status').textContent = '자료 읽는 중…';
+  const [def, fac, key] = await Promise.all([getJSON('../data/complexes.json'), getJSON('../data/facilities.json'), loadVworldKey()]);
+  if (!key) { out('js/config.js에 VWORLD_KEY가 없어 비교할 수 없음'); $('status').textContent = '멈춤 — 키 없음'; return; }
+  const members = new Map(def.complexes.flatMap((c) => c.members.map((m) => [m, c.label])));
+  const sites = fac.facilities.filter((f) => f.shapes[0]?.type === 'circle')
+    .map((f) => ({ name: f.tms_name, center: { lat: f.shapes[0].lat, lng: f.shapes[0].lng }, rKm: f.shapes[0].r_km }));
+  const t0 = performance.now();
+  let calls = 0;
+  let stopped = null; // 키·도메인·한도 오류로 전체 중단된 코드 — 그때까지 받은 결과는 버리지 않고 보여 준다(검토 (다))
+  // 사업장마다 그 원 중심 둘레 grid×grid 타일 조회 → 숫자만 남긴다(필지는 이 함수 밖으로 나가지 않음)
+  const measure = async (list, grid) => {
+    const res = await fetchComplexParcels(list.map((s) => ({ site_id: s.name, label: s.name, center: s.center, grid })), { key, domain: location.origin, params: def.params });
+    calls += res.calls;
+    stopped ??= res.stopped; // 중단 뒤 못 보낸 사업장은 결과에 오류 코드로 남아 '조회 실패'로 분류된다
+    return new Map(res.results.map((r) => [r.complex.site_id, { ...measureSite(r, sites, def.params), grid }]));
+  };
+  $('status').textContent = `1차 조회 중(${sites.length}곳, 타일 1개씩)…`;
+  const measured = await measure(sites, 1);
+  const stoppedFirst = stopped != null; // 1차에서 멈췄으면 넓혀서 다시 조회하지 않는다
+  const wide = stoppedFirst ? [] : sites.filter((s) => measured.get(s.name).code === 'edge');
+  if (wide.length) {
+    $('status').textContent = `2차 조회 중(가장자리에 닿은 ${wide.length}곳, 3×3 타일)…`;
+    for (const [k, v] of await measure(wide, 3)) measured.set(k, v);
+  }
+  const rows = sites.map((s) => {
+    const m = measured.get(s.name);
+    return { ...m, name: s.name, rKm: s.rKm, cls: classifySite({ ...m, member: members.has(s.name), rKm: s.rKm }) };
+  });
+
+  out(`조회: 사업장 ${fac.facilities.length}곳 중 위치를 아는 ${sites.length}곳 · 호출 ${calls}회 · ${((performance.now() - t0) / 1000).toFixed(1)}초 · 넓혀서 다시 조회 ${wide.length}곳`);
+  if (stopped) {
+    const when = stoppedFirst ? '1차 조회 중 — 넓혀서 다시 조회하지 않음' : '넓혀서 다시 조회하던 중 — 그 단계에서 못 받은 곳은 1차 결과 대신 \'조회 실패\'';
+    out(`멈춤: ${stopped} — 브이월드가 전체 조회를 멈췄다(${when}). 받은 결과만 아래에 있고, 못 받은 곳은 '조회 실패'로 표시`);
+  }
+  out(`기준(가정): 이어 붙임 ${def.params.link_tol_m}m · ② 구역 안에 다른 TMS 사업장 좌표가 있음 · ③ 안 섞였지만 경계가 원 밖으로 ${FAR_OUT_KM}km 이상 · ① 안 섞였고 구역이 원보다 큼(③이면 ③) · ④ 구역을 만들 수 없음`);
+  for (const [cls, title] of Object.entries(CLASSES)) {
+    const list = rows.filter((r) => r.cls === cls);
+    out('');
+    out(`## ${title} — ${list.length}곳`);
+    if (!list.length || cls === 'keep') continue;
+    out('| 사업장 | 구역 km² | 원 km² | 가장 먼 경계 km | 원 r km | 필지 | 타일 | 구역 안 다른 사업장 | 사유 |');
+    out('|---|---|---|---|---|---|---|---|---|');
+    for (const r of list) {
+      const name = members.has(r.name) ? `${r.name} (${members.get(r.name)})` : r.name;
+      out(`| ${name} | ${fmt(r.areaKm2)} | ${fmt(Math.PI * r.rKm ** 2)} | ${fmt(r.farKm)} | ${r.rKm} | ${r.parcels ?? '—'} | ${r.grid}×${r.grid} | ${r.others.join(', ') || '없음'} | ${r.code ?? '—'} |`);
+    }
+    if (cls === 'mixed') {
+      const groups = mixedGroups(rows);
+      out(`묶음 ${groups.length}개: ${groups.map((g) => g.join(' + ')).join(' / ')}`);
+    }
+  }
+  $('copy').disabled = false;
+  $('status').textContent = stopped ? `멈춤(${stopped}) — 받은 결과까지 표시함` : '끝 — 결과를 복사해 보고서에 붙여 주세요.';
+}
+
+$('run').addEventListener('click', () => run().catch((e) => {
+  // 오류는 코드만(키·URL 없음)
+  out(`멈춤: ${typeof e?.code === 'string' ? e.code : (e?.name ?? '오류')}`);
+  $('status').textContent = '멈춤';
+}).finally(() => { $('run').disabled = false; }));
+$('copy').addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText($('out').textContent); $('status').textContent = '복사했습니다.'; }
+  catch { $('status').textContent = '복사 실패 — 직접 선택해 복사하세요.'; }
+});
+</script>
+</body>
+</html>

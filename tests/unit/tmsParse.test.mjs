@@ -2,7 +2,9 @@
 // 함수(F-04 승인 2026-11-29): TMS_ITEMS, toNumber(raw), parseStack(item), parseTms(items) → Facility[]
 // 결정: 이름은 원문 그대로(trim 안 함), 같은 배출구 키는 mesure_dt가 더 최근인 것을 남김,
 //       문자열 전체가 숫자일 때만 숫자, "70% 이상"·"자료 없음"은 배출구 단위로 센다.
-// fixture: tests/fixtures/tms_ulsan.sample.json (2026-11-23 23:30 울산, 배출구 420개·사업장 92곳)
+// fixture: tests/fixtures/tms_ulsan.sample.json (2026-12-10 23:30 울산, 배출구 494개·사업장 94곳)
+// fixture 기대값은 앱 파서를 쓰지 않고 원본에서 따로 센 값(F-02d, 사람 결정 12/11).
+// 새 응답에 없는 상황(시각 섞임, 전부 가동중지)은 이전 저장본(2026-11-23)의 실제 값을 아래 OLD_1123에 옮겨 시험한다
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
@@ -35,8 +37,20 @@ function rec(name, code, values = {}, dt = '2026-11-23 23:30') {
   }
   return r;
 }
+// 2026-11-23 실제 응답에서 옮긴 레코드(값·순서 그대로, git 이력의 이전 fixture)
+const OFF = '측정자료확인중(가동중지)';
+const CHECKING = '측정자료확인중';
+const OLD_1123 = [
+  rec('(주)에너지파크', '1', { tsp: [OFF, '8'], sox: [CHECKING, '20'], nox: [CHECKING, '50'], hcl: [CHECKING, '12'], co: [CHECKING, '45'] }),
+  rec('NC울산㈜', '1', { tsp: [OFF, '15'], sox: [OFF, '20'], nox: [OFF, '50'], hcl: [OFF, '12'], co: [OFF, '40'] }),
+  rec('NC울산㈜', '2', { tsp: ['0.56', '20'], sox: ['4.26', '30'], nox: ['51.69', '70'], hcl: ['2.80', '15'], co: ['1.31', '160'] }),
+  rec('롯데이네오스화학㈜', '16', { nox: ['28.51', '70'] }, '2026-11-23 23:00'),
+  rec('롯데이네오스화학㈜', '47', { nox: ['18.57', '70'], co: ['1.68', '200'] }),
+  rec('롯데이네오스화학㈜', '9', { nox: ['40.69', '50'], co: ['1.21', '50'] }),
+];
 const byName = (list, name) => list.find((f) => f.name === name);
 const fixtureFacility = (name) => byName(T.parseTms(ITEMS), name);
+const oldFacility = (name) => byName(T.parseTms(OLD_1123), name);
 
 test('항목 이름표 7종 = 응답 필드 접두어', need(tmsMod, 'parseTms'), () => {
   assert.deepEqual(T.TMS_ITEMS, KEYS);
@@ -91,17 +105,17 @@ test('T24 배출구 N개 중 1개만 P=75%, 나머지 10% 미만 → 사업장 P
   assert.equal(R.levelScore(f.levelPct), 2);
   assert.deepEqual(f.summary, { n: 5, over70: 1, noData: 0 });
 
-  // fixture 교차 확인 — PRD 9.2 S4 "배출구 51개 · 70%↑ 2 · 자료없음 5"
+  // fixture 교차 확인 — PRD 9.2 S4 요약 형식(배출구 n개 · 70%↑ · 자료없음). S4의 2·5는 11/23 값, 아래는 12/10 값
   const sk = fixtureFacility('(주)에스케이에너지');
-  assert.deepEqual(sk.summary, { n: 51, over70: 2, noData: 5 });
-  close(sk.levelPct, 78.94 / 98.7 * 100); // #20 nox
+  assert.deepEqual(sk.summary, { n: 51, over70: 6, noData: 2 });
+  close(sk.levelPct, 81.43 / 98.7 * 100); // #20 nox
   const lotte = fixtureFacility('롯데케미칼㈜ 울산1공장');
   assert.deepEqual(lotte.summary, { n: 7, over70: 1, noData: 6 });
-  close(lotte.levelPct, 71.94 / 91 * 100); // #3 nox
+  close(lotte.levelPct, 77.46 / 91 * 100); // #3 nox
 });
 
 test('T25 "측정자료확인중(가동중지)" 항목 → P 계산 제외·상태 보관, 전부 비숫자면 P=null', need(tmsMod, 'parseTms'), () => {
-  const ep = fixtureFacility('(주)에너지파크');
+  const ep = oldFacility('(주)에너지파크');
   assert.equal(ep.levelPct, null);
   assert.deepEqual(ep.summary, { n: 1, over70: 0, noData: 1 });
   const [s] = ep.stacks;
@@ -113,7 +127,7 @@ test('T25 "측정자료확인중(가동중지)" 항목 → P 계산 제외·상�
   assert.deepEqual([...s.statuses].sort(), ['측정자료확인중', '측정자료확인중(가동중지)'].sort());
 
   // 섞인 경우: #1 전부 가동중지, #2 nox 51.69/70
-  const nc = fixtureFacility('NC울산㈜');
+  const nc = oldFacility('NC울산㈜');
   close(nc.levelPct, 51.69 / 70 * 100);
   assert.deepEqual(nc.summary, { n: 2, over70: 1, noData: 1 });
 });
@@ -163,7 +177,7 @@ test('배출구 키 = fact_manage_nm + stack_code (사업장끼리 stack_code가
 });
 
 test('사업장 측정 시각 = 배출구 mesure_dt 중 가장 최근, 배출구별 시각은 보관', need(tmsMod, 'parseTms'), () => {
-  const f = fixtureFacility('롯데이네오스화학㈜'); // #16이 23:00으로 먼저 나온다
+  const f = oldFacility('롯데이네오스화학㈜'); // #16이 23:00으로 먼저 나온다
   assert.equal(f.latestTime, '2026-11-23 23:30');
   const s16 = f.stacks.find((s) => s.stackCode === '16');
   assert.equal(s16.time, '2026-11-23 23:00');
@@ -175,19 +189,19 @@ test('items가 빈 배열이거나 없으면 빈 배열 (0건 응답·누락, PR
   assert.deepEqual(T.parseTms(null), []);
 });
 
-test('fixture 전체 420건 → 사업장 92곳, P 분포', need(tmsMod, 'parseTms'), () => {
+test('fixture 전체 494건 → 사업장 94곳, P 분포', need(tmsMod, 'parseTms'), () => {
   const list = T.parseTms(ITEMS);
-  assert.equal(list.length, 92);
+  assert.equal(list.length, 94);
   const stacks = list.flatMap((f) => f.stacks);
-  assert.equal(stacks.length, 420);
-  assert.equal(list.reduce((a, f) => a + f.summary.n, 0), 420);
+  assert.equal(stacks.length, 494);
+  assert.equal(list.reduce((a, f) => a + f.summary.n, 0), 494);
 
   const ps = list.map((f) => f.levelPct);
-  assert.equal(ps.filter((p) => p == null).length, 6);
-  assert.equal(ps.filter((p) => p != null && p < 30).length, 33);
-  assert.equal(ps.filter((p) => p != null && p >= 30 && p < 70).length, 40);
-  assert.equal(ps.filter((p) => p != null && p >= 70 && p < 100).length, 13);
-  assert.equal(ps.filter((p) => p != null && p >= 100).length, 0);
-  assert.equal(list.reduce((a, f) => a + f.summary.over70, 0), 14);
-  assert.equal(list.reduce((a, f) => a + f.summary.noData, 0), 92);
+  assert.equal(ps.filter((p) => p == null).length, 4);
+  assert.equal(ps.filter((p) => p != null && p < 30).length, 37);
+  assert.equal(ps.filter((p) => p != null && p >= 30 && p < 70).length, 37);
+  assert.equal(ps.filter((p) => p != null && p >= 70 && p < 100).length, 15);
+  assert.equal(ps.filter((p) => p != null && p >= 100).length, 1);
+  assert.equal(list.reduce((a, f) => a + f.summary.over70, 0), 28);
+  assert.equal(list.reduce((a, f) => a + f.summary.noData, 0), 87);
 });

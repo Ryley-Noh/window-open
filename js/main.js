@@ -8,7 +8,7 @@
 // F-UI 시나리오(가상 사업장, data/fallback/demo-*.json)는 "시나리오 보기"로 그대로 남긴다.
 // F-12·F-13: 키가 있으면 대기정체지수(구·군 코드, data/stagnation_areas.json)와 울산 미세먼지 경보·오존 주의보도 함께 부른다.
 //       대기정체 → judge 지역 가산·calmStagnant, 경보 → decideWindowAdvice W-1 + 배너. 실패하면 가산 0·"확인 불가"(PRD 10.4, 8.4.1)
-// F-27(PRD v0.8.4 10.2.8): 페이지가 열리면 대형 단지 3곳(data/complexes.json)의 연속지적도를 브이월드에서 받아(JSONP, js/api/vworld.js)
+// F-27(PRD v0.8.4 10.2.8): 페이지가 열리면 대형 단지 4곳(data/complexes.json)의 연속지적도를 브이월드에서 받아(JSONP, js/api/vworld.js)
 //       메모리에서만 구역을 만든다(약관 제19조 ⑥ — 저장하지 않음). 오기 전·실패한 단지는 원으로 판정하고, 오면 다시 판정한다.
 // 판정·점수·φ는 js/core가 계산하고, 여기서는 표시용 반올림과 모양 맞추기만 한다.
 import { getJSON, getText, loadDataGoKrConfig } from './util/http.js';
@@ -328,6 +328,29 @@ function snapshotTimes(snap) {
   return { tms: snap.tms != null ? snapshotData(snap).times.tms : null };
 }
 
+// PRD 8.3 (11) v0.8.6 — TMS 응답에 있는데 facilities.json에 이름이 없는 사업장을 도형 없이 덧붙인다 → judge()가 위치 미확인으로 센다
+// 없으면 받은 목록을 그대로 돌려준다. 점수·등급은 바뀌지 않는다(위치 미확인은 판정에서 빠짐)
+export function addUnlisted(facilities, tms) {
+  const listed = new Set(facilities.map((f) => f.tms_name));
+  const unlisted = [...new Set((tms ?? []).map((t) => t.name))].filter((n) => !listed.has(n));
+  if (!unlisted.length) return { facilities, unlisted };
+  return { facilities: [...facilities, ...unlisted.map((n) => ({ tms_name: n, shapes: [] }))], unlisted };
+}
+
+// PRD 11.4 안전망 — AI 해설에 나오면 안 되는 실명 = facilities.json 이름 + TMS 응답 이름(목록 밖 사업장 포함)
+export function mergeRealNames(facilities, tmsNames) {
+  return [...new Set([...(facilities ?? []).map((f) => f.tms_name), ...(tmsNames ?? [])])];
+}
+
+// PRD 10.2.7 v0.8.6 — 목록 밖 사업장이 있으면 다시 빌드해야 한다. 같은 목록은 콘솔에 한 번만 알린다(구역이 늦게 와 다시 판정해도)
+let unlistedWarned = '';
+function warnUnlisted(names) {
+  const key = names.join(', ');
+  if (!names.length || key === unlistedWarned) return;
+  unlistedWarned = key;
+  console.warn(`facilities.json에 없는 TMS 사업장 ${names.length}곳 — 위치 미확인으로 셈:`, key);
+}
+
 // PRD 6장 단계 2~4 — 판정. 바람이 없으면 windError로 돌려준다(F-07 결정 B, F-LIVE 바람 실패)
 // data = snapshotData() 또는 liveData() 결과
 // phiCfg = config/rules.json의 { sigmaYRatio, windUncertDeg, phiMin } (halfAngle의 cfg, PRD 8.3 (6))
@@ -335,8 +358,10 @@ function buildRealView(ex, data, phiCfg) {
   const snap = data; // 아래 판정 코드는 F-REAL 그대로(snap.* 이름)
   const levelByName = new Map((snap.tms ?? []).map((t) => [t.name, t.levelPct]));
   const tmsByName = new Map((snap.tms ?? []).map((t) => [t.name, t])); // UI-2 패널 표(같은 응답, 새 호출 없음)
+  const listed = addUnlisted(snap.facilities, snap.tms); // 목록 밖 TMS 사업장 → 위치 미확인(PRD 8.3 (11))
+  warnUnlisted(listed.unlisted);
   // F-27 지금 메모리에 있는 구역만 붙인다(없거나 조회 중·실패한 단지는 원 그대로, PRD 10.2.8)
-  const located = attachSites(snap.facilities, siteState.zones);
+  const located = attachSites(listed.facilities, siteState.zones);
   const facilities = located.map((f) => toJudgeFacility(f, levelByName));
   const home = { lat: ex.lat, lng: ex.lng };
   const station = stationView(ex.station, snap.stations);
@@ -360,6 +385,7 @@ function buildRealView(ex, data, phiCfg) {
     loaded: { tms: snap.tms != null, ncst: snap.ncst != null, airkorea: snap.stations != null, fcst: snap.fcst?.sky != null },
     home: { ...home, label: ex.label, area: ex.area ?? null },
     radius_km: RADIUS_KM,
+    tms_names: (snap.tms ?? []).map((t) => t.name), // AI 해설 실명 검사용(runExplain). LLM 입력·화면에는 쓰지 않는다
     station: { ...station, time: spaceIso(station.time), km: ex.near?.km ?? null, mang: ex.near?.mang ?? null, roadside: ex.near?.roadside ?? false },
     grid: data.source === 'snapshot' ? SNAPSHOT_GRID : ex.grid,
     alert,
@@ -812,9 +838,9 @@ async function runExplain(vm, text, gen) {
     const cfg = rulesRes.value.explain;
     const assets = await loadExplainAssets(cfg);
     if (!live()) return;
-    // 가상 시나리오(fallback)는 실명이 없다. 실제 자료면 facilities.json의 모든 이름이 출력에 나오면 안 된다(PRD 11.4 안전망)
+    // 가상 시나리오(fallback)는 실명이 없다. 실제 자료면 facilities.json과 TMS 응답의 모든 이름이 출력에 나오면 안 된다(PRD 11.4 안전망)
     // 저장 자료를 못 읽어도 nameMap의 실명은 resolveExplain이 함께 검사한다(검토 S6)
-    const realNames = snapRes.status === 'fulfilled' && snapRes.value ? snapRes.value.facilities.map((f) => f.tms_name) : [];
+    const realNames = mergeRealNames(snapRes.status === 'fulfilled' ? snapRes.value?.facilities : null, vm.tms_names);
     const area = vm.home?.area ?? (vm.source === 'fallback' ? vm.home?.label : null) ?? null;
     const { input, nameMap } = buildExplainInput(vm, {
       area, dirNames: text.validation?.dirNames, limits: cfg.limits, limitW1: cfg.limitW1, precisionLabel,

@@ -267,6 +267,14 @@ check('data/facilities.json·sites.geojson 형식', ({ fail, warn }) => {
       }
     });
     const unknown = list.filter((r) => r.grade === 'unknown').length;
+    // PRD 10.2.7 v0.8.6 — 기준 TMS fixture와 사업장 이름 집합이 같아야 한다(F-02d). 다르면 tools/build-facilities.html로 다시 빌드
+    const tmsFixture = 'tests/fixtures/tms_ulsan.sample.json';
+    if (exists(tmsFixture)) {
+      const tmsNames = new Set((JSON.parse(read(tmsFixture)).response?.body?.items || []).map((r) => r.fact_manage_nm));
+      const facNames = new Set(list.map((r) => r.tms_name));
+      for (const n of tmsNames) if (!facNames.has(n)) fail(`"${n}" — TMS fixture에 있는데 facilities.json에 없음 (다시 빌드)`);
+      for (const n of facNames) if (!tmsNames.has(n)) fail(`"${n}" — facilities.json에 있는데 TMS fixture에 없음 (다시 빌드)`);
+    }
     if (list.length) warn(`위치 확보 ${list.length - unknown}/${list.length}곳 (${Math.round(((list.length - unknown) / list.length) * 100)}%, 목표 90% 이상)`);
   }
   if (exists('data/sites.geojson')) {
@@ -297,7 +305,7 @@ check('data/facilities.json·sites.geojson 형식', ({ fail, warn }) => {
 // ---------- 9b. 브이월드 (PRD v0.8.4 10.2.8, F-27 D-c) ----------
 // 약관 제19조 ④·⑥: 브이월드 응답·구역은 메모리에서만. JSONP는 js/api/vworld.js 한 곳(.claude/rules/api.md 예외)
 // main.js(구역 상태 siteState)·map.js(구역 그리기)도 포함(검토 F4)
-const VWORLD_FILES = ['js/api/vworld.js', 'js/core/sites.js', 'js/core/siteShapes.js', 'js/util/limit.js', 'js/main.js', 'js/ui/map.js', 'tools/compare-sites.html', 'tools/vworld-probe.html'];
+const VWORLD_FILES = ['js/api/vworld.js', 'js/core/sites.js', 'js/core/siteShapes.js', 'js/util/limit.js', 'js/main.js', 'js/ui/map.js', 'tools/compare-sites.html', 'tools/screen-sites.html', 'tools/screen-sites.js', 'tools/vworld-probe.html'];
 check('브이월드 저장 금지 (localStorage·sessionStorage·IndexedDB·Cache·파일 내려받기)', ({ fail }) => {
   const banned = [/\blocalStorage\b/, /\bsessionStorage\b/, /\bindexedDB\b/i, /\bcaches\s*\./, /\bnew\s+Blob\b/, /\.download\s*=/, /createObjectURL/];
   let any = false;

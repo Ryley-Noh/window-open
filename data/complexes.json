@@ -1,5 +1,5 @@
 {
-  "$comment": "F-27 대형 단지 3곳 정의와 브이월드 조회 설정(사람 결정 12/4, PRD v0.8.4 10.2.5·10.2.8). 브이월드 자료는 들어 있지 않다 — 구역은 앱 실행 때 메모리에서만 만든다(약관 제19조 ⑥). members는 data/facilities.json tms_name 그대로, center는 그 인허가 좌표(원 중심). max_area_km2는 구역 면적 상한(SITE-7 ②, 넘으면 원) — 값은 사람이 정함, null이면 검사 안 함",
+  "$comment": "F-27 대형 단지 4곳 정의와 브이월드 조회 설정(사람 결정 12/4·12/9, PRD v0.8.6 10.2.5·10.2.8). 브이월드 자료는 들어 있지 않다 — 구역은 앱 실행 때 메모리에서만 만든다(약관 제19조 ⑥). members는 data/facilities.json tms_name 그대로, center는 그 인허가 좌표(원 중심). max_area_km2는 구역 면적 상한(SITE-7 ②, 넘으면 원) — 값은 사람이 정함, null이면 검사 안 함",
   "params": {
     "tile_km": 1.4,
     "link_tol_m": 3,
@@ -19,13 +19,13 @@
     "max_pages": "가정: 1단계 1km² 66건·1쪽(size 1000) → 타일당 10쪽을 넘으면 그 단지는 실패(원 유지)",
     "timeout_ms": "F-27 카드: 요청당 8초(PRD 13장 시간 초과와 같은 값)",
     "concurrency": "F-27 카드: 동시 요청 4개 제한",
-    "max_area_km2": "12/4 3m 측정값 × 약 1.5 — 지적 변경으로 이웃과 이어지면 원으로 되돌리는 안전망(SK 3.94→6.0, 고려아연 0.46→0.7, 현대 2.05→3.1)"
+    "max_area_km2": "12/4 3m 측정값 × 약 1.5 — 지적 변경으로 이웃과 이어지면 원으로 되돌리는 안전망(SK 3.94→6.0, 고려아연 0.46→0.7, 현대 2.05→3.1). 에쓰오일 1.24→1.9는 12/11 compare-sites 확인 뒤 사람이 확정(F-02d)"
   },
   "complexes": [
     {
       "site_id": "complex-sk-ulsan",
       "label": "SK 울산 단지",
-      "members": ["(주)에스케이에너지", "SK지오센트릭(주)"],
+      "members": ["(주)에스케이에너지", "SK지오센트릭(주)", "에스케이온㈜SK엔무브울산CLX", "SK picglobal㈜"],
       "center": { "lat": 35.503341, "lng": 129.35631 },
       "grid": 3,
       "max_area_km2": 6.0
@@ -45,6 +45,14 @@
       "center": { "lat": 35.538079, "lng": 129.385107 },
       "grid": 3,
       "max_area_km2": 3.1
+    },
+    {
+      "site_id": "complex-soil-onsan",
+      "label": "에쓰오일 온산공장",
+      "members": ["S-OIL㈜ 온산공장"],
+      "center": { "lat": 35.444101, "lng": 129.34011 },
+      "grid": 2,
+      "max_area_km2": 1.9
     }
   ]
 }

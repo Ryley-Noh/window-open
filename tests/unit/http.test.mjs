@@ -35,7 +35,7 @@ const kindOf = (fn) => { try { fn(); } catch (e) { return e.kind; } return 'none
 
 test('LIVE-2a 정상 JSON — TMS fixture("0") → items 배열', need(m, 'interpretDataGoKr'), () => {
   const r = H.interpretDataGoKr(TMS, OPT_TMS);
-  assert.equal(r.items.length, 420);
+  assert.equal(r.items.length, 494);
   assert.equal(r.json.response.header.resultCode, '0');
 });
 

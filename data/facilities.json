@@ -1,5 +1,5 @@
 {
-  "built_at": "2026-12-06",
+  "built_at": "2026-12-10",
   "facilities": [
     {
       "tms_name": "(주)비아이티",
@@ -116,6 +116,29 @@
       "note": "인허가 좌표 없음 — 인허가 주소를 카카오 주소 좌표로(울산광역시 남구 용잠로 339 (용잠동))"
     },
     {
+      "tms_name": "S-OIL㈜ 온산공장",
+      "match": {
+        "permit_name": "S-Oil(주) 온산공장",
+        "method": "exact"
+      },
+      "grade": "A",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.444101,
+          "lng": 129.34011,
+          "r_km": 1,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973",
+        "kakao:address"
+      ],
+      "stack_split": "unknown",
+      "note": "A — 인허가·카카오 주소 좌표 585m 차이(PRD 10.2.4) · 대형 단지(도형은 F-27, 원 대체 r 1km)"
+    },
+    {
       "tms_name": "SK picglobal㈜",
       "match": {
         "permit_name": "SK picglobal(주)",
@@ -127,7 +150,7 @@
           "type": "circle",
           "lat": 35.496468,
           "lng": 129.359721,
-          "r_km": 0.5,
+          "r_km": 1,
           "origin": "permit"
         }
       ],
@@ -136,7 +159,7 @@
         "kakao:address"
       ],
       "stack_split": "unknown",
-      "note": "A — 인허가·카카오 주소 좌표 383m 차이(PRD 10.2.4)"
+      "note": "A — 인허가·카카오 주소 좌표 383m 차이(PRD 10.2.4) · 대형 단지(도형은 F-27, 원 대체 r 1km)"
     },
     {
       "tms_name": "SK지오센트릭(주)",
@@ -1272,7 +1295,7 @@
         "kakao:address"
       ],
       "stack_split": "unknown",
-      "note": "B — 인허가·카카오 주소 좌표 1472m 차이(PRD 10.2.4)"
+      "note": "B — 인허가·카카오 주소 좌표 1472m 차이(PRD 10.2.4) · 대형 단지(도형은 F-27, 원 대체 r 1km)"
     },
     {
       "tms_name": "에스케이케미칼(주)",
@@ -1431,6 +1454,29 @@
       ],
       "stack_split": "unknown",
       "note": "A — 인허가·카카오 주소 좌표 389m 차이(PRD 10.2.4)"
+    },
+    {
+      "tms_name": "울산광역시 하수슬러지처리시설",
+      "match": {
+        "permit_name": "울산광역시 하수슬러지처리시설",
+        "method": "exact"
+      },
+      "grade": "A",
+      "shapes": [
+        {
+          "type": "circle",
+          "lat": 35.480444,
+          "lng": 129.345439,
+          "r_km": 0.5,
+          "origin": "permit"
+        }
+      ],
+      "source": [
+        "permit:15154973",
+        "kakao:address"
+      ],
+      "stack_split": "unknown",
+      "note": "A — 인허가·카카오 주소 좌표 71m 차이(PRD 10.2.4)"
     },
     {
       "tms_name": "울산아로마틱스(주)",

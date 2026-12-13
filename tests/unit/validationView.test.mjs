@@ -131,7 +131,7 @@ test('VIEW-6 보조 자료(R) 결론 = "비교 불가", 약함 판단 없음', n
 
 test('출처·시각: generatedAt을 KST로, 반경은 method.radiusKm', need(vv, 'buildValidationView'), () => {
   const v = V.buildValidationView(L);
-  assert.equal(v.generatedAtKst, '2026-12-06 18:58'); // F-02c(12/6) 저장본 다시 저장(사람 승인 — L --write에 따른 시각)
+  assert.equal(v.generatedAtKst, '2026-12-11 01:27'); // F-02d(12/11) 저장본 다시 저장(사람 승인 12/13 — L --write에 따른 시각)
   assert.equal(v.radiusKm, L.method.radiusKm);
 });
 

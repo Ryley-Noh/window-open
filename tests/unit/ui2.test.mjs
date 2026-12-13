@@ -74,7 +74,7 @@ test('UI2-ROWS 측정 시각 — 고른 행들의 시각(중복 없이, 오름�
 });
 
 // 판정 level_pct(main.js = displayPct(parseTms levelPct))가 패널 표 어딘가에 같은 값으로 보이는지 — 실제 fixture 전체
-test('UI2-ROWS 실제 저장 응답 92곳 — 패널 표의 가장 높은 기준 대비(표시값) = 판정 level_pct', NR.skip ? NR : need(cards, 'displayPct'), () => {
+test('UI2-ROWS 실제 저장 응답 94곳 — 패널 표의 가장 높은 기준 대비(표시값) = 판정 level_pct', NR.skip ? NR : need(cards, 'displayPct'), () => {
   const raw = readJson('tests/fixtures/tms_ulsan.sample.json');
   const facilities = tmsParse.mod.parseTms(raw.response.body.items);
   assert.ok(facilities.length > 50);
